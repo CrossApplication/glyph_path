@@ -1,0 +1,22 @@
+/// Parser for the OpenType `maxp` (Maximum Profile) table.
+import '../binary_reader.dart';
+
+/// Parsed data from the OpenType `maxp` table.
+class MaxpTable {
+
+  /// Creates a [MaxpTable] with the given glyph count.
+  MaxpTable({required this.numGlyphs});
+  /// Total number of glyphs in the font.
+  final int numGlyphs;
+}
+
+// maxp version 0.5: version(4) + numGlyphs(2) = 6 bytes
+// maxp version 1.0: version(4) + numGlyphs(2) + more fields = 32 bytes
+
+/// Reads the `maxp` table from [reader] at its current position.
+MaxpTable parseMaxp(BinaryReader reader) {
+  final int base = reader.position;
+  final int numGlyphs = reader.readUint16At(base + 4);
+  reader.seek(base + 6);
+  return MaxpTable(numGlyphs: numGlyphs);
+}

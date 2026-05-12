@@ -1,0 +1,378 @@
+import 'dart:typed_data';
+import 'package:test/test.dart';
+import 'package:glyph_path/src/binary_reader.dart';
+import 'package:glyph_path/src/tables/gpos.dart';
+
+// ---------------------------------------------------------------------------
+// Binary builders
+// ---------------------------------------------------------------------------
+
+/// Wraps a pre-built subtable in a minimal GPOS table structure.
+///
+/// The GPOS has one feature with [featureTag] referencing one lookup of
+/// [lookupType]. The subtable bytes are appended after the lookup header.
+Uint8List _buildGposTable({
+  required Uint8List subtable,
+  String featureTag = 'kern',
+  int lookupType = 2,
+}) {
+  // Fixed positions (all absolute within the output binary):
+  const int scriptListOff = 10; // 2 bytes: ScriptCount=0
+  const int featureListOff = 12; // 8 bytes: Count + 1 FeatureRecord
+  const int featureDataOff = 20; // 6 bytes: Params + LookupCount + LookupIndex
+  const int lookupListOff = 26; // 4 bytes: Count + 1 Offset
+  const int lookupOff = 30; // 8 bytes: Type + Flag + SubCount + 1 SubOffset
+  const int subtableOff = 38;
+  final int totalSize = subtableOff + subtable.length;
+
+  final Uint8List bytes = Uint8List(totalSize);
+  final ByteData v = ByteData.sublistView(bytes);
+
+  // GPOS header
+  v.setUint16(0, 1, Endian.big); // MajorVersion
+  v.setUint16(2, 0, Endian.big); // MinorVersion
+  v.setUint16(4, scriptListOff, Endian.big);
+  v.setUint16(6, featureListOff, Endian.big);
+  v.setUint16(8, lookupListOff, Endian.big);
+
+  // ScriptList: 0 scripts
+  v.setUint16(scriptListOff, 0, Endian.big);
+
+  // FeatureList: 1 feature
+  v.setUint16(featureListOff, 1, Endian.big);
+  final List<int> tag = featureTag.codeUnits;
+  bytes[featureListOff + 2] = tag[0];
+  bytes[featureListOff + 3] = tag[1];
+  bytes[featureListOff + 4] = tag[2];
+  bytes[featureListOff + 5] = tag[3];
+  v.setUint16(featureListOff + 6, featureDataOff - featureListOff, Endian.big);
+
+  // Feature data: references lookup index 0
+  v.setUint16(featureDataOff, 0, Endian.big); // FeatureParamsOffset
+  v.setUint16(featureDataOff + 2, 1, Endian.big); // LookupIndexCount
+  v.setUint16(featureDataOff + 4, 0, Endian.big); // LookupListIndex[0]
+
+  // LookupList: 1 lookup
+  v.setUint16(lookupListOff, 1, Endian.big);
+  v.setUint16(lookupListOff + 2, lookupOff - lookupListOff, Endian.big);
+
+  // Lookup header
+  v.setUint16(lookupOff, lookupType, Endian.big);
+  v.setUint16(lookupOff + 2, 0, Endian.big); // LookupFlag
+  v.setUint16(lookupOff + 4, 1, Endian.big); // SubTableCount
+  v.setUint16(lookupOff + 6, subtableOff - lookupOff, Endian.big);
+
+  // Subtable payload
+  bytes.setRange(subtableOff, subtableOff + subtable.length, subtable);
+
+  return bytes;
+}
+
+/// Builds a PairPosFormat 1 subtable binary.
+///
+/// [pairs] is a list of (leftGlyphId, rightGlyphId, xAdvance).
+/// ValueFormat1 = 0x0004 (XAdvance only), ValueFormat2 = 0.
+Uint8List _buildFormat1Subtable(
+  List<(int left, int right, int xAdv)> pairs, {
+  int valueFormat1 = 0x0004,
+}) {
+  // Group by left glyph (sorted for Coverage).
+  final Map<int, List<(int, int)>> byLeft = <int, List<(int, int)>>{};
+  for (final (int, int, int) p in pairs) {
+    byLeft.putIfAbsent(p.$1, () => <(int, int)>[]).add((p.$2, p.$3));
+  }
+  final List<int> leftGlyphs = byLeft.keys.toList()..sort();
+
+  // Compute sizes and relative offsets (all relative to subtable start = 0).
+  // Header: PosFormat(2) + CoverageOffset(2) + VF1(2) + VF2(2) + PairSetCount(2)
+  //         + PairSetOffset[n](2 each)
+  final int headerSize = 10 + leftGlyphs.length * 2;
+  final int coverageRelOff = headerSize;
+  final int coverageSize = 4 + leftGlyphs.length * 2;
+
+  int pairSetBase = headerSize + coverageSize;
+  final List<int> pairSetRelOffsets = <int>[];
+  for (final int lg in leftGlyphs) {
+    pairSetRelOffsets.add(pairSetBase);
+    // valueRecord size = number of set bits in valueFormat1 * 2 bytes
+    final int vrSize = _valueRecordSize(valueFormat1);
+    pairSetBase += 2 + byLeft[lg]!.length * (2 + vrSize);
+  }
+  final int totalSize = pairSetBase;
+
+  final Uint8List bytes = Uint8List(totalSize);
+  final ByteData v = ByteData.sublistView(bytes);
+  int pos = 0;
+
+  // PairPosFormat1 header
+  v.setUint16(pos, 1, Endian.big); pos += 2;
+  v.setUint16(pos, coverageRelOff, Endian.big); pos += 2;
+  v.setUint16(pos, valueFormat1, Endian.big); pos += 2;
+  v.setUint16(pos, 0, Endian.big); pos += 2; // VF2
+  v.setUint16(pos, leftGlyphs.length, Endian.big); pos += 2;
+  for (final int off in pairSetRelOffsets) {
+    v.setUint16(pos, off, Endian.big); pos += 2;
+  }
+
+  // Coverage Format 1
+  v.setUint16(pos, 1, Endian.big); pos += 2;
+  v.setUint16(pos, leftGlyphs.length, Endian.big); pos += 2;
+  for (final int g in leftGlyphs) {
+    v.setUint16(pos, g, Endian.big); pos += 2;
+  }
+
+  // PairSets
+  for (final int lg in leftGlyphs) {
+    final List<(int, int)> rPairs = byLeft[lg]!;
+    v.setUint16(pos, rPairs.length, Endian.big); pos += 2;
+    for (final (int right, int xAdv) in rPairs) {
+      v.setUint16(pos, right, Endian.big); pos += 2;
+      // Write ValueRecord1 fields in order based on valueFormat1.
+      if (valueFormat1 & 0x0001 != 0) { v.setInt16(pos, 0, Endian.big); pos += 2; }
+      if (valueFormat1 & 0x0002 != 0) { v.setInt16(pos, 0, Endian.big); pos += 2; }
+      if (valueFormat1 & 0x0004 != 0) { v.setInt16(pos, xAdv, Endian.big); pos += 2; }
+      if (valueFormat1 & 0x0008 != 0) { v.setInt16(pos, 0, Endian.big); pos += 2; }
+    }
+  }
+
+  return bytes;
+}
+
+int _valueRecordSize(int valueFormat) {
+  int count = 0;
+  for (int bit = 0; bit < 8; bit++) {
+    if (valueFormat & (1 << bit) != 0) count++;
+  }
+  return count * 2;
+}
+
+/// Builds a ClassDef table (Format 2) from a glyph→class map.
+Uint8List _buildClassDef2(Map<int, int> classDef) {
+  if (classDef.isEmpty) {
+    final Uint8List b = Uint8List(4);
+    ByteData.sublistView(b).setUint16(0, 2, Endian.big);
+    return b;
+  }
+  final List<MapEntry<int, int>> sorted = classDef.entries.toList()..sort((MapEntry<int, int> a, MapEntry<int, int> b) => a.key.compareTo(b.key));
+  final List<(int, int, int)> ranges = <(int, int, int)>[];
+  int rStart = sorted[0].key;
+  int rEnd = sorted[0].key;
+  int rCls = sorted[0].value;
+  for (int i = 1; i < sorted.length; i++) {
+    if (sorted[i].key == rEnd + 1 && sorted[i].value == rCls) {
+      rEnd++;
+    } else {
+      ranges.add((rStart, rEnd, rCls));
+      rStart = sorted[i].key;
+      rEnd = sorted[i].key;
+      rCls = sorted[i].value;
+    }
+  }
+  ranges.add((rStart, rEnd, rCls));
+
+  final Uint8List bytes = Uint8List(4 + ranges.length * 6);
+  final ByteData v = ByteData.sublistView(bytes);
+  int pos = 0;
+  v.setUint16(pos, 2, Endian.big); pos += 2;
+  v.setUint16(pos, ranges.length, Endian.big); pos += 2;
+  for (final (int s, int e, int c) in ranges) {
+    v.setUint16(pos, s, Endian.big); pos += 2;
+    v.setUint16(pos, e, Endian.big); pos += 2;
+    v.setUint16(pos, c, Endian.big); pos += 2;
+  }
+  return bytes;
+}
+
+/// Builds a PairPosFormat 2 subtable binary.
+///
+/// [classDef1] maps left glyph IDs to class1 indices (non-zero only).
+/// [classDef2] maps right glyph IDs to class2 indices (non-zero only).
+/// [matrix] is row-major: matrix[c1][c2] = xAdvance.
+/// [coverage] lists all covered left glyph IDs.
+Uint8List _buildFormat2Subtable({
+  required Map<int, int> classDef1,
+  required Map<int, int> classDef2,
+  required List<List<int>> matrix,
+  required List<int> coverage,
+}) {
+  final int class1Count = matrix.length;
+  final int class2Count = matrix.isEmpty ? 0 : matrix[0].length;
+
+  final Uint8List cd1Bytes = _buildClassDef2(classDef1);
+  final Uint8List cd2Bytes = _buildClassDef2(classDef2);
+
+  // Coverage Format 1
+  final Uint8List covBytes = Uint8List(4 + coverage.length * 2);
+  final ByteData cv = ByteData.sublistView(covBytes);
+  cv.setUint16(0, 1, Endian.big);
+  cv.setUint16(2, coverage.length, Endian.big);
+  for (int i = 0; i < coverage.length; i++) {
+    cv.setUint16(4 + i * 2, coverage[i], Endian.big);
+  }
+
+  // Layout (all relative to subtable start):
+  // Header:  16 bytes
+  // Matrix:  class1Count * class2Count * 2 bytes  (VF1=XAdvance only, VF2=0)
+  // Coverage, ClassDef1, ClassDef2 follow
+  const int headerSize = 16;
+  final int matrixSize = class1Count * class2Count * 2;
+  final int coverageRelOff = headerSize + matrixSize;
+  final int cd1RelOff = coverageRelOff + covBytes.length;
+  final int cd2RelOff = cd1RelOff + cd1Bytes.length;
+  final int totalSize = cd2RelOff + cd2Bytes.length;
+
+  final Uint8List bytes = Uint8List(totalSize);
+  final ByteData v = ByteData.sublistView(bytes);
+  int pos = 0;
+
+  v.setUint16(pos, 2, Endian.big); pos += 2; // PosFormat
+  v.setUint16(pos, coverageRelOff, Endian.big); pos += 2;
+  v.setUint16(pos, 0x0004, Endian.big); pos += 2; // VF1 = XAdvance
+  v.setUint16(pos, 0, Endian.big); pos += 2; // VF2
+  v.setUint16(pos, cd1RelOff, Endian.big); pos += 2;
+  v.setUint16(pos, cd2RelOff, Endian.big); pos += 2;
+  v.setUint16(pos, class1Count, Endian.big); pos += 2;
+  v.setUint16(pos, class2Count, Endian.big); pos += 2;
+
+  for (int c1 = 0; c1 < class1Count; c1++) {
+    for (int c2 = 0; c2 < class2Count; c2++) {
+      v.setInt16(pos, matrix[c1][c2], Endian.big); pos += 2;
+    }
+  }
+  bytes.setRange(pos, pos + covBytes.length, covBytes); pos += covBytes.length;
+  bytes.setRange(pos, pos + cd1Bytes.length, cd1Bytes); pos += cd1Bytes.length;
+  bytes.setRange(pos, pos + cd2Bytes.length, cd2Bytes);
+
+  return bytes;
+}
+
+// ---------------------------------------------------------------------------
+// Tests
+// ---------------------------------------------------------------------------
+
+void main() {
+  group('parseGpos PairPosFormat1', () {
+    test('returns a Map for a valid PairPosFormat1 GPOS table', () {
+      final Uint8List subtable = _buildFormat1Subtable(<(int, int, int)>[(1, 2, -80)]);
+      final Uint8List gposBytes = _buildGposTable(subtable: subtable);
+      final Map<int, int> result = parseGpos(BinaryReader(gposBytes), 0);
+      expect(result, isA<Map<int, int>>());
+    });
+
+    test('extracts XAdvance for a specific glyph pair', () {
+      final Uint8List subtable = _buildFormat1Subtable(<(int, int, int)>[(1, 2, -80)]);
+      final Uint8List gposBytes = _buildGposTable(subtable: subtable);
+      final Map<int, int> result = parseGpos(BinaryReader(gposBytes), 0);
+      expect(result[(1 << 16) | 2], equals(-80));
+      expect(result.length, equals(1));
+    });
+
+    test('extracts multiple pairs across multiple left glyphs', () {
+      final Uint8List subtable = _buildFormat1Subtable(<(int, int, int)>[
+        (1, 2, -80),
+        (1, 3, -40),
+        (4, 5, 20),
+      ]);
+      final Uint8List gposBytes = _buildGposTable(subtable: subtable);
+      final Map<int, int> result = parseGpos(BinaryReader(gposBytes), 0);
+      expect(result[(1 << 16) | 2], equals(-80));
+      expect(result[(1 << 16) | 3], equals(-40));
+      expect(result[(4 << 16) | 5], equals(20));
+    });
+
+    test('respects tableOffset parameter', () {
+      final Uint8List subtable = _buildFormat1Subtable(<(int, int, int)>[(1, 2, -80)]);
+      final Uint8List gposBytes = _buildGposTable(subtable: subtable);
+      // Prepend 10 garbage bytes before the GPOS table.
+      final Uint8List padded = Uint8List(10 + gposBytes.length);
+      padded.setRange(10, 10 + gposBytes.length, gposBytes);
+      final Map<int, int> result = parseGpos(BinaryReader(padded), 10);
+      expect(result[(1 << 16) | 2], equals(-80));
+    });
+
+    test('ignores XPlacement and YPlacement fields in ValueRecord', () {
+      // ValueFormat1 = 0x0007: XPlacement(0) + YPlacement(0) + XAdvance(-80)
+      final Uint8List subtable =
+          _buildFormat1Subtable(<(int, int, int)>[(1, 2, -80)], valueFormat1: 0x0007);
+      final Uint8List gposBytes = _buildGposTable(subtable: subtable);
+      final Map<int, int> result = parseGpos(BinaryReader(gposBytes), 0);
+      expect(result[(1 << 16) | 2], equals(-80));
+    });
+  });
+
+  group('parseGpos PairPosFormat2', () {
+    test('extracts non-zero XAdvance from class matrix', () {
+      // glyph 10 → class1=1, glyph 20 → class2=1; matrix[1][1] = -50
+      final Uint8List subtable = _buildFormat2Subtable(
+        classDef1: <int, int>{10: 1},
+        classDef2: <int, int>{20: 1},
+        matrix: <List<int>>[
+          <int>[0, 0],  // class1=0 (default): no kern
+          <int>[0, -50], // class1=1: glyph10 + class2=1 → -50
+        ],
+        coverage: <int>[10],
+      );
+      final Uint8List gposBytes = _buildGposTable(subtable: subtable);
+      final Map<int, int> result = parseGpos(BinaryReader(gposBytes), 0);
+      expect(result[(10 << 16) | 20], equals(-50));
+    });
+
+    test('zero XAdvance entries are not included in the map', () {
+      final Uint8List subtable = _buildFormat2Subtable(
+        classDef1: <int, int>{10: 1, 11: 2},
+        classDef2: <int, int>{20: 1},
+        matrix: <List<int>>[
+          <int>[0, 0],
+          <int>[0, -50],
+          <int>[0, 0], // class1=2 has no kern with class2=1
+        ],
+        coverage: <int>[10, 11],
+      );
+      final Uint8List gposBytes = _buildGposTable(subtable: subtable);
+      final Map<int, int> result = parseGpos(BinaryReader(gposBytes), 0);
+      expect(result[(10 << 16) | 20], equals(-50));
+      expect(result.containsKey((11 << 16) | 20), isFalse);
+    });
+
+    test('multiple class pairs with non-zero kern are all returned', () {
+      final Uint8List subtable = _buildFormat2Subtable(
+        classDef1: <int, int>{10: 1, 11: 2},
+        classDef2: <int, int>{20: 1, 21: 2},
+        matrix: <List<int>>[
+          <int>[0, 0, 0],
+          <int>[0, -50, -30],
+          <int>[0, -20, 0],
+        ],
+        coverage: <int>[10, 11],
+      );
+      final Uint8List gposBytes = _buildGposTable(subtable: subtable);
+      final Map<int, int> result = parseGpos(BinaryReader(gposBytes), 0);
+      expect(result[(10 << 16) | 20], equals(-50));
+      expect(result[(10 << 16) | 21], equals(-30));
+      expect(result[(11 << 16) | 20], equals(-20));
+      expect(result.containsKey((11 << 16) | 21), isFalse);
+    });
+  });
+
+  group('parseGpos edge cases', () {
+    test('returns empty map when kern feature is absent', () {
+      final Uint8List subtable = _buildFormat1Subtable(<(int, int, int)>[(1, 2, -80)]);
+      // Use 'liga' tag instead of 'kern'
+      final Uint8List gposBytes =
+          _buildGposTable(subtable: subtable, featureTag: 'liga');
+      final Map<int, int> result = parseGpos(BinaryReader(gposBytes), 0);
+      expect(result, isEmpty);
+    });
+
+    test('skips non-PairPos lookup without throwing', () {
+      // Lookup type 1 (SinglePos) instead of type 2: should be skipped.
+      final Uint8List gposBytes = _buildGposTable(
+        subtable: Uint8List(4), // placeholder, never parsed
+        lookupType: 1,
+      );
+      expect(() => parseGpos(BinaryReader(gposBytes), 0), returnsNormally);
+      final Map<int, int> result = parseGpos(BinaryReader(gposBytes), 0);
+      expect(result, isEmpty);
+    });
+  });
+}

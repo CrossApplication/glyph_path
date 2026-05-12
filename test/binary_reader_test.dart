@@ -1,0 +1,126 @@
+import 'dart:typed_data';
+import 'package:test/test.dart';
+import 'package:glyph_path/src/binary_reader.dart';
+
+void main() {
+  group('BinaryReader.readUint8', () {
+    test('reads correct value and advances cursor', () {
+      final BinaryReader reader = BinaryReader(Uint8List.fromList(<int>[0x42]));
+      expect(reader.readUint8(), equals(66));
+      expect(reader.position, equals(1));
+    });
+
+    test('throws RangeError when reading past end', () {
+      final BinaryReader reader = BinaryReader(Uint8List.fromList(<int>[0x01]));
+      reader.readUint8();
+      expect(() => reader.readUint8(), throwsA(isA<RangeError>()));
+    });
+  });
+
+  group('BinaryReader.readUint16', () {
+    test('reads [0x00, 0xFF] as 255 in BigEndian', () {
+      final BinaryReader reader = BinaryReader(Uint8List.fromList(<int>[0x00, 0xFF]));
+      expect(reader.readUint16(), equals(255));
+      expect(reader.position, equals(2));
+    });
+
+    test('reads [0x01, 0x00] as 256 in BigEndian', () {
+      final BinaryReader reader = BinaryReader(Uint8List.fromList(<int>[0x01, 0x00]));
+      expect(reader.readUint16(), equals(256));
+    });
+
+    test('throws RangeError when fewer than 2 bytes remain', () {
+      final BinaryReader reader = BinaryReader(Uint8List.fromList(<int>[0x01]));
+      expect(() => reader.readUint16(), throwsA(isA<RangeError>()));
+    });
+  });
+
+  group('BinaryReader.readInt16', () {
+    test('reads positive int16', () {
+      final BinaryReader reader = BinaryReader(Uint8List.fromList(<int>[0x00, 0x64]));
+      expect(reader.readInt16(), equals(100));
+    });
+
+    test('reads negative int16', () {
+      final BinaryReader reader = BinaryReader(Uint8List.fromList(<int>[0xFF, 0x9C]));
+      expect(reader.readInt16(), equals(-100));
+    });
+  });
+
+  group('BinaryReader.readUint32', () {
+    test('reads [0x00, 0x01, 0x86, 0xA0] as 100000', () {
+      final BinaryReader reader =
+          BinaryReader(Uint8List.fromList(<int>[0x00, 0x01, 0x86, 0xA0]));
+      expect(reader.readUint32(), equals(100000));
+      expect(reader.position, equals(4));
+    });
+
+    test('throws RangeError when fewer than 4 bytes remain', () {
+      final BinaryReader reader = BinaryReader(Uint8List.fromList(<int>[0x00, 0x01, 0x02]));
+      expect(() => reader.readUint32(), throwsA(isA<RangeError>()));
+    });
+  });
+
+  group('BinaryReader.readInt32', () {
+    test('reads negative int32', () {
+      final BinaryReader reader =
+          BinaryReader(Uint8List.fromList(<int>[0xFF, 0xFF, 0xFF, 0x9C]));
+      expect(reader.readInt32(), equals(-100));
+    });
+  });
+
+  group('BinaryReader.seek', () {
+    test('seeks to offset and reads correct byte', () {
+      final BinaryReader reader =
+          BinaryReader(Uint8List.fromList(<int>[0x00, 0x11, 0x22, 0x33]));
+      reader.seek(2);
+      expect(reader.readUint8(), equals(0x22));
+    });
+
+    test('throws RangeError on out-of-bounds seek', () {
+      final BinaryReader reader = BinaryReader(Uint8List.fromList(<int>[0x00, 0x01]));
+      expect(() => reader.seek(5), throwsA(isA<RangeError>()));
+    });
+  });
+
+  group('BinaryReader.readF2Dot14', () {
+    test('decodes 0x4000 to 1.0', () {
+      final BinaryReader reader = BinaryReader(Uint8List.fromList(<int>[0x40, 0x00]));
+      expect(reader.readF2Dot14(), equals(1.0));
+    });
+
+    test('decodes 0x0000 to 0.0', () {
+      final BinaryReader reader = BinaryReader(Uint8List.fromList(<int>[0x00, 0x00]));
+      expect(reader.readF2Dot14(), equals(0.0));
+    });
+
+    test('decodes 0xC000 to -1.0', () {
+      final BinaryReader reader = BinaryReader(Uint8List.fromList(<int>[0xC0, 0x00]));
+      expect(reader.readF2Dot14(), equals(-1.0));
+    });
+  });
+
+  group('BinaryReader random access', () {
+    test('readUint16At does not move cursor', () {
+      final Uint8List data = Uint8List.fromList(<int>[0x00, 0x00, 0x00, 0x00, 0x01, 0xFF]);
+      final BinaryReader reader = BinaryReader(data);
+      expect(reader.readUint16At(4), equals(0x01FF));
+      expect(reader.position, equals(0));
+    });
+
+    test('readUint32At does not move cursor', () {
+      final Uint8List data =
+          Uint8List.fromList(<int>[0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x86, 0xA0]);
+      final BinaryReader reader = BinaryReader(data);
+      expect(reader.readUint32At(4), equals(100000));
+      expect(reader.position, equals(0));
+    });
+
+    test('readInt16At does not move cursor', () {
+      final Uint8List data = Uint8List.fromList(<int>[0x00, 0x00, 0x00, 0x00, 0xFF, 0x9C]);
+      final BinaryReader reader = BinaryReader(data);
+      expect(reader.readInt16At(4), equals(-100));
+      expect(reader.position, equals(0));
+    });
+  });
+}

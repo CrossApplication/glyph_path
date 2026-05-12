@@ -1,0 +1,927 @@
+/// Parser for the OpenType `CFF ` (Compact Font Format) table and Type 2 charstring interpreter.
+import '../binary_reader.dart';
+import '../font_header.dart';
+import '../path_commands.dart';
+
+const int _kFdArrayKey = 36; // escape key for FDArray in Top DICT
+const int _kFdSelectKey = 37; // escape key for FDSelect in Top DICT
+
+/// Parsed CFF font data sufficient for path generation.
+class CffFont {
+
+  /// Creates a [CffFont] with the given charstring data and subroutine tables.
+  CffFont({
+    required this.glyphCount,
+    required this.charstrings,
+    required this.globalSubrs,
+    required this.localSubrs,
+    required this.defaultWidthX,
+    required this.nominalWidthX,
+    this.fdSelect,
+    this.fdLocalSubrs,
+    this.fdDefaultWidthX,
+    this.fdNominalWidthX,
+  });
+  /// Total number of glyphs (including .notdef at index 0).
+  final int glyphCount;
+
+  /// Raw Type 2 charstring bytes, one list per glyph ID.
+  final List<List<int>> charstrings;
+
+  /// Global subroutines shared across all glyphs.
+  final List<List<int>> globalSubrs;
+
+  /// Local subroutines from the Private DICT (non-CID fonts).
+  final List<List<int>> localSubrs;
+
+  /// Default advance width used when the charstring encodes no explicit width (non-CID).
+  final int defaultWidthX;
+
+  /// Nominal width added to a charstring-encoded delta to get the actual advance width (non-CID).
+  final int nominalWidthX;
+
+  /// FDSelect array mapping each glyph ID to its Font Dict index (CID fonts only; null for non-CID).
+  final List<int>? fdSelect;
+
+  /// Per-Font-Dict local subroutines for CID-keyed fonts (null for non-CID).
+  final List<List<List<int>>>? fdLocalSubrs;
+
+  /// Per-Font-Dict defaultWidthX values for CID-keyed fonts (null for non-CID).
+  final List<int>? fdDefaultWidthX;
+
+  /// Per-Font-Dict nominalWidthX values for CID-keyed fonts (null for non-CID).
+  final List<int>? fdNominalWidthX;
+
+  /// Returns the local subroutines for [glyphId], resolving via FDSelect for CID fonts.
+  List<List<int>> localSubrsForGlyph(int glyphId) {
+    final List<int>? sel = fdSelect;
+    final List<List<List<int>>>? perFd = fdLocalSubrs;
+    if (sel == null || perFd == null) return localSubrs;
+    final int fd = glyphId < sel.length ? sel[glyphId] : 0;
+    return fd < perFd.length ? perFd[fd] : const <List<int>>[];
+  }
+
+  /// Returns the defaultWidthX for [glyphId], resolving via FDSelect for CID fonts.
+  int defaultWidthXForGlyph(int glyphId) {
+    final List<int>? sel = fdSelect;
+    final List<int>? perFd = fdDefaultWidthX;
+    if (sel == null || perFd == null) return defaultWidthX;
+    final int fd = glyphId < sel.length ? sel[glyphId] : 0;
+    return fd < perFd.length ? perFd[fd] : 0;
+  }
+
+  /// Returns the nominalWidthX for [glyphId], resolving via FDSelect for CID fonts.
+  int nominalWidthXForGlyph(int glyphId) {
+    final List<int>? sel = fdSelect;
+    final List<int>? perFd = fdNominalWidthX;
+    if (sel == null || perFd == null) return nominalWidthX;
+    final int fd = glyphId < sel.length ? sel[glyphId] : 0;
+    return fd < perFd.length ? perFd[fd] : 0;
+  }
+}
+
+/// Parses the `CFF ` table starting at [tableOffset] in [reader].
+///
+/// Returns a [CffFont] for the first (and typically only) font in the file.
+/// Supports both simple CFF fonts and CID-keyed CFF fonts with FDArray/FDSelect.
+CffFont parseCff(BinaryReader reader, int tableOffset) {
+  // --- Header ---
+  reader.seek(tableOffset);
+  final int major = reader.readUint8();
+  if (major != 1) {
+    throw FontParseException('Unsupported CFF version: $major (only version 1 is supported).');
+  }
+  reader.readUint8(); // minor
+  final int hdrSize = reader.readUint8();
+  reader.readUint8(); // offSize (global, unused — offSize in each INDEX is independent)
+
+  // --- Name INDEX (skip) ---
+  reader.seek(tableOffset + hdrSize);
+  _skipIndex(reader);
+
+  // --- Top DICT INDEX ---
+  final List<List<int>> topDictData = _readIndexEntries(reader);
+  if (topDictData.isEmpty) {
+    throw FontParseException('CFF Top DICT INDEX is empty.');
+  }
+  final _TopDict topDict = _parseTopDict(topDictData[0]);
+
+  // --- String INDEX (skip) ---
+  _skipIndex(reader);
+
+  // --- Global Subr INDEX ---
+  final List<List<int>> globalSubrs = _readIndexEntries(reader);
+
+  // --- CharStrings INDEX ---
+  final int charStringsOffset = topDict.charStringsOffset;
+  if (charStringsOffset == 0) {
+    throw FontParseException('CFF Top DICT has no CharStrings offset.');
+  }
+  reader.seek(tableOffset + charStringsOffset);
+  final List<List<int>> charstrings = _readIndexEntries(reader);
+
+  if (topDict.fdArrayOffset != 0) {
+    // CID-keyed font: resolve Private DICT per FD.
+    return _parseCidFont(
+      reader: reader,
+      tableOffset: tableOffset,
+      topDict: topDict,
+      charstrings: charstrings,
+      globalSubrs: globalSubrs,
+    );
+  }
+
+  // --- Non-CID: Private DICT + Local Subrs ---
+  int defaultWidthX = 0;
+  int nominalWidthX = 0;
+  final List<List<int>> localSubrs = <List<int>>[];
+
+  if (topDict.privateDictSize > 0 && topDict.privateDictOffset > 0) {
+    final int privateStart = tableOffset + topDict.privateDictOffset;
+    final _PrivateDict privateDict = _parsePrivateDict(
+      reader,
+      privateStart,
+      topDict.privateDictSize,
+    );
+    defaultWidthX = privateDict.defaultWidthX;
+    nominalWidthX = privateDict.nominalWidthX;
+
+    if (privateDict.localSubrOffset > 0) {
+      reader.seek(privateStart + privateDict.localSubrOffset);
+      localSubrs.addAll(_readIndexEntries(reader));
+    }
+  }
+
+  return CffFont(
+    glyphCount: charstrings.length,
+    charstrings: charstrings,
+    globalSubrs: globalSubrs,
+    localSubrs: localSubrs,
+    defaultWidthX: defaultWidthX,
+    nominalWidthX: nominalWidthX,
+  );
+}
+
+// ---------------------------------------------------------------------------
+// CID-keyed font parsing
+// ---------------------------------------------------------------------------
+
+CffFont _parseCidFont({
+  required BinaryReader reader,
+  required int tableOffset,
+  required _TopDict topDict,
+  required List<List<int>> charstrings,
+  required List<List<int>> globalSubrs,
+}) {
+  final int glyphCount = charstrings.length;
+
+  // Parse FDSelect to map glyph IDs → FD indices.
+  List<int> fdSelect = List<int>.filled(glyphCount, 0);
+  if (topDict.fdSelectOffset != 0) {
+    fdSelect = _parseFdSelect(reader, tableOffset, topDict.fdSelectOffset, glyphCount);
+  }
+
+  // Parse FDArray to get per-FD Private DICT data.
+  reader.seek(tableOffset + topDict.fdArrayOffset);
+  final List<List<int>> fdDictEntries = _readIndexEntries(reader);
+
+  final List<List<List<int>>> fdLocalSubrs = <List<List<int>>>[];
+  final List<int> fdDefaultWidthX = <int>[];
+  final List<int> fdNominalWidthX = <int>[];
+
+  for (final List<int> fdDictData in fdDictEntries) {
+    final (int size, int offset) = _parseFontDictPrivate(fdDictData);
+    if (size > 0 && offset > 0) {
+      final int privateStart = tableOffset + offset;
+      final _PrivateDict priv = _parsePrivateDict(reader, privateStart, size);
+      fdDefaultWidthX.add(priv.defaultWidthX);
+      fdNominalWidthX.add(priv.nominalWidthX);
+      if (priv.localSubrOffset > 0) {
+        reader.seek(privateStart + priv.localSubrOffset);
+        fdLocalSubrs.add(_readIndexEntries(reader));
+      } else {
+        fdLocalSubrs.add(<List<int>>[]);
+      }
+    } else {
+      fdDefaultWidthX.add(0);
+      fdNominalWidthX.add(0);
+      fdLocalSubrs.add(<List<int>>[]);
+    }
+  }
+
+  return CffFont(
+    glyphCount: glyphCount,
+    charstrings: charstrings,
+    globalSubrs: globalSubrs,
+    localSubrs: const <List<int>>[],
+    defaultWidthX: 0,
+    nominalWidthX: 0,
+    fdSelect: fdSelect,
+    fdLocalSubrs: fdLocalSubrs,
+    fdDefaultWidthX: fdDefaultWidthX,
+    fdNominalWidthX: fdNominalWidthX,
+  );
+}
+
+/// Extracts the Private DICT (size, offset) from a Font DICT entry in the FDArray.
+(int size, int offset) _parseFontDictPrivate(List<int> data) {
+  int privateDictSize = 0;
+  int privateDictOffset = 0;
+
+  final List<num> stack = <num>[];
+  int i = 0;
+  while (i < data.length) {
+    final int b = data[i];
+    if (b == 28) {
+      stack.add(((data[i + 1] << 8) | data[i + 2]).toSigned(16));
+      i += 3;
+    } else if (b == 29) {
+      final int v = ((data[i + 1] << 24) | (data[i + 2] << 16) | (data[i + 3] << 8) | data[i + 4])
+          .toSigned(32);
+      stack.add(v);
+      i += 5;
+    } else if (b >= 32 && b <= 246) {
+      stack.add(b - 139);
+      i++;
+    } else if (b >= 247 && b <= 250) {
+      stack.add((b - 247) * 256 + data[i + 1] + 108);
+      i += 2;
+    } else if (b >= 251 && b <= 254) {
+      stack.add(-(b - 251) * 256 - data[i + 1] - 108);
+      i += 2;
+    } else if (b == 12) {
+      // Escape: two-byte operator — skip
+      i += 2;
+      stack.clear();
+    } else {
+      if (b == 18 && stack.length >= 2) { // Private: (size, offset)
+        privateDictSize = stack[stack.length - 2].toInt();
+        privateDictOffset = stack[stack.length - 1].toInt();
+      }
+      stack.clear();
+      i++;
+    }
+  }
+  return (privateDictSize, privateDictOffset);
+}
+
+/// Parses FDSelect data and returns a list of FD indices, one per glyph.
+List<int> _parseFdSelect(BinaryReader reader, int tableOffset, int fdSelectOffset, int glyphCount) {
+  reader.seek(tableOffset + fdSelectOffset);
+  final int format = reader.readUint8();
+
+  if (format == 0) {
+    // One byte per glyph, directly giving the FD index.
+    return List<int>.generate(glyphCount, (_) => reader.readUint8());
+  } else if (format == 3) {
+    // Ranges: nRanges × (first:uint16, fd:uint8), followed by sentinel uint16.
+    final int nRanges = reader.readUint16();
+    final List<int> fdSelect = List<int>.filled(glyphCount, 0);
+    final List<int> rangeStarts = <int>[];
+    final List<int> rangeFds = <int>[];
+    for (int i = 0; i < nRanges; i++) {
+      rangeStarts.add(reader.readUint16());
+      rangeFds.add(reader.readUint8());
+    }
+    final int sentinel = reader.readUint16();
+    for (int i = 0; i < nRanges; i++) {
+      final int start = rangeStarts[i];
+      final int end = i + 1 < nRanges ? rangeStarts[i + 1] : sentinel;
+      final int fd = rangeFds[i];
+      for (int g = start; g < end && g < glyphCount; g++) {
+        fdSelect[g] = fd;
+      }
+    }
+    return fdSelect;
+  }
+
+  // Unknown format: fall back to FD 0 for all glyphs.
+  return List<int>.filled(glyphCount, 0);
+}
+
+// ---------------------------------------------------------------------------
+// INDEX reader
+// ---------------------------------------------------------------------------
+
+/// Reads a CFF INDEX and returns a list of byte arrays, one per entry.
+List<List<int>> _readIndexEntries(BinaryReader reader) {
+  final int count = reader.readUint16();
+  if (count == 0) return <List<int>>[];
+
+  final int offSize = reader.readUint8();
+  final List<int> offsets = List<int>.generate(count + 1, (_) => _readOffset(reader, offSize));
+
+  final int dataStart = reader.position;
+  final List<List<int>> entries = <List<int>>[];
+  for (int i = 0; i < count; i++) {
+    final int start = offsets[i] - 1;
+    final int end = offsets[i + 1] - 1;
+    final int len = end - start;
+    final List<int> entry = List<int>.filled(len, 0);
+    for (int j = 0; j < len; j++) {
+      entry[j] = reader.readUint8At(dataStart + start + j);
+    }
+    entries.add(entry);
+  }
+  // Advance past the data
+  reader.seek(dataStart + offsets[count] - 1);
+  return entries;
+}
+
+void _skipIndex(BinaryReader reader) {
+  final int count = reader.readUint16();
+  if (count == 0) return;
+  final int offSize = reader.readUint8();
+  // Read all count+1 offsets and skip past the data
+  int lastOffset = 0;
+  for (int i = 0; i <= count; i++) {
+    lastOffset = _readOffset(reader, offSize);
+  }
+  // Advance position by (lastOffset - 1) bytes of data
+  reader.seek(reader.position + lastOffset - 1);
+}
+
+int _readOffset(BinaryReader reader, int offSize) {
+  int value = 0;
+  for (int i = 0; i < offSize; i++) {
+    value = (value << 8) | reader.readUint8();
+  }
+  return value;
+}
+
+// ---------------------------------------------------------------------------
+// Top DICT
+// ---------------------------------------------------------------------------
+
+class _TopDict {
+
+  _TopDict({
+    required this.charStringsOffset,
+    required this.charsetOffset,
+    required this.privateDictSize,
+    required this.privateDictOffset,
+    required this.fdArrayOffset,
+    required this.fdSelectOffset,
+  });
+  final int charStringsOffset;
+  final int charsetOffset;
+  final int privateDictSize;
+  final int privateDictOffset;
+  final int fdArrayOffset;   // 0 if absent (non-CID font)
+  final int fdSelectOffset;  // 0 if absent
+}
+
+_TopDict _parseTopDict(List<int> data) {
+  int charStringsOffset = 0;
+  int charsetOffset = 0;
+  int privateDictSize = 0;
+  int privateDictOffset = 0;
+  int fdArrayOffset = 0;
+  int fdSelectOffset = 0;
+
+  final List<num> stack = <num>[];
+  int i = 0;
+  while (i < data.length) {
+    final int b = data[i];
+    if (b == 28) {
+      // 2-byte signed int
+      final int v = ((data[i + 1] << 8) | data[i + 2]).toSigned(16);
+      stack.add(v);
+      i += 3;
+    } else if (b == 29) {
+      // 4-byte signed int
+      final int v = ((data[i + 1] << 24) | (data[i + 2] << 16) | (data[i + 3] << 8) | data[i + 4])
+          .toSigned(32);
+      stack.add(v);
+      i += 5;
+    } else if (b == 30) {
+      // Real number — skip until terminator nibble 0xF
+      i++;
+      while (i < data.length) {
+        final int byte = data[i++];
+        if ((byte & 0x0F) == 0x0F || (byte >> 4) == 0x0F) break;
+      }
+      stack.add(0.0); // We don't need real values for path generation
+    } else if (b >= 32 && b <= 246) {
+      stack.add(b - 139);
+      i++;
+    } else if (b >= 247 && b <= 250) {
+      stack.add((b - 247) * 256 + data[i + 1] + 108);
+      i += 2;
+    } else if (b >= 251 && b <= 254) {
+      stack.add(-(b - 251) * 256 - data[i + 1] - 108);
+      i += 2;
+    } else if (b == 12) {
+      // Escape: two-byte operator
+      i++;
+      final int op2 = data[i++];
+      if (op2 == _kFdArrayKey && stack.isNotEmpty) {
+        fdArrayOffset = stack.last.toInt();
+      } else if (op2 == _kFdSelectKey && stack.isNotEmpty) {
+        fdSelectOffset = stack.last.toInt();
+      }
+      stack.clear();
+    } else {
+      // Single-byte operator
+      switch (b) {
+        case 15: // charset
+          if (stack.isNotEmpty) charsetOffset = stack.last.toInt();
+        case 17: // CharStrings
+          if (stack.isNotEmpty) charStringsOffset = stack.last.toInt();
+        case 18: // Private: (size, offset)
+          if (stack.length >= 2) {
+            privateDictSize = stack[stack.length - 2].toInt();
+            privateDictOffset = stack[stack.length - 1].toInt();
+          }
+      }
+      stack.clear();
+      i++;
+    }
+  }
+
+  return _TopDict(
+    charStringsOffset: charStringsOffset,
+    charsetOffset: charsetOffset,
+    privateDictSize: privateDictSize,
+    privateDictOffset: privateDictOffset,
+    fdArrayOffset: fdArrayOffset,
+    fdSelectOffset: fdSelectOffset,
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Private DICT
+// ---------------------------------------------------------------------------
+
+class _PrivateDict {
+
+  _PrivateDict({
+    required this.defaultWidthX,
+    required this.nominalWidthX,
+    required this.localSubrOffset,
+  });
+  final int defaultWidthX;
+  final int nominalWidthX;
+  final int localSubrOffset;
+}
+
+_PrivateDict _parsePrivateDict(BinaryReader reader, int start, int size) {
+  reader.seek(start);
+  final List<int> data = List<int>.generate(size, (_) => reader.readUint8());
+
+  int defaultWidthX = 0;
+  int nominalWidthX = 0;
+  int localSubrOffset = 0;
+
+  final List<num> stack = <num>[];
+  int i = 0;
+  while (i < data.length) {
+    final int b = data[i];
+    if (b == 28) {
+      stack.add(((data[i + 1] << 8) | data[i + 2]).toSigned(16));
+      i += 3;
+    } else if (b == 29) {
+      final int v = ((data[i + 1] << 24) | (data[i + 2] << 16) | (data[i + 3] << 8) | data[i + 4])
+          .toSigned(32);
+      stack.add(v);
+      i += 5;
+    } else if (b >= 32 && b <= 246) {
+      stack.add(b - 139);
+      i++;
+    } else if (b >= 247 && b <= 250) {
+      stack.add((b - 247) * 256 + data[i + 1] + 108);
+      i += 2;
+    } else if (b >= 251 && b <= 254) {
+      stack.add(-(b - 251) * 256 - data[i + 1] - 108);
+      i += 2;
+    } else if (b == 12) {
+      // Escape: two-byte operator — skip
+      i += 2;
+      stack.clear();
+    } else {
+      switch (b) {
+        case 20: // defaultWidthX
+          if (stack.isNotEmpty) defaultWidthX = stack.last.toInt();
+        case 21: // nominalWidthX
+          if (stack.isNotEmpty) nominalWidthX = stack.last.toInt();
+        case 19: // Subrs (local subr offset, relative to Private DICT start)
+          if (stack.isNotEmpty) localSubrOffset = stack.last.toInt();
+      }
+      stack.clear();
+      i++;
+    }
+  }
+
+  return _PrivateDict(
+    defaultWidthX: defaultWidthX,
+    nominalWidthX: nominalWidthX,
+    localSubrOffset: localSubrOffset,
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Subroutine bias
+// ---------------------------------------------------------------------------
+
+int _subrBias(int count) {
+  if (count < 1240) return 107;
+  if (count < 33900) return 1131;
+  return 32768;
+}
+
+// ---------------------------------------------------------------------------
+// Type 2 charstring interpreter
+// ---------------------------------------------------------------------------
+
+/// Interprets a Type 2 [charstring] and returns a list of path commands.
+///
+/// [scale] is applied to all coordinates; [offsetX] shifts all x values.
+/// [globalSubrs] and [localSubrs] are used to resolve `callgsubr`/`callsubr`.
+List<PathCommand> interpretCharstring(
+  List<int> charstring,
+  double scale,
+  double offsetX, {
+  List<List<int>> globalSubrs = const <List<int>>[],
+  List<List<int>> localSubrs = const <List<int>>[],
+  int defaultWidthX = 0,
+  int nominalWidthX = 0,
+}) {
+  final List<PathCommand> commands = <PathCommand>[];
+  _interpretCs(
+    charstring,
+    commands,
+    scale,
+    offsetX,
+    globalSubrs,
+    localSubrs,
+    _State(),
+    defaultWidthX: defaultWidthX,
+    nominalWidthX: nominalWidthX,
+  );
+  return commands;
+}
+
+class _State {
+  double x = 0;
+  double y = 0;
+  bool hasWidth = false;
+  bool inContour = false;
+  int stemCount = 0; // total hint pairs (hstem + vstem) for hintmask byte count
+}
+
+void _interpretCs(
+  List<int> cs,
+  List<PathCommand> out,
+  double scale,
+  double offsetX,
+  List<List<int>> gSubrs,
+  List<List<int>> lSubrs,
+  _State state, {
+  required int defaultWidthX,
+  required int nominalWidthX,
+}) {
+  final List<double> stack = <double>[];
+  int i = 0;
+
+  void doMoveTo(double dx, double dy) {
+    if (state.inContour) out.add(ClosePath());
+    state.x += dx;
+    state.y += dy;
+    out.add(MoveTo(offsetX + state.x * scale, state.y * scale));
+    state.inContour = true;
+  }
+
+  // Handle optional width argument that precedes the first moveto/hmoveto/vmoveto
+  // If stack has an extra element, it is a width delta.
+  void consumeWidth(int expectedArgs) {
+    if (!state.hasWidth && stack.length > expectedArgs) {
+      state.hasWidth = true;
+      stack.removeAt(0); // discard width
+    }
+  }
+
+  while (i < cs.length) {
+    final int b = cs[i];
+
+    // Number decoding
+    if (b == 28) {
+      // Type 2 shortint: 3-byte encoding
+      final int v = ((cs[i + 1] << 8) | cs[i + 2]).toSigned(16);
+      stack.add(v.toDouble());
+      i += 3;
+      continue;
+    } else if (b == 255) {
+      // Type 2 fixedpt: 16.16 fixed-point (rare in practice)
+      final int hi = (cs[i + 1] << 8) | cs[i + 2];
+      final int lo = (cs[i + 3] << 8) | cs[i + 4];
+      stack.add(hi.toDouble() + lo / 65536.0);
+      i += 5;
+      continue;
+    } else if (b >= 32 && b <= 246) {
+      stack.add((b - 139).toDouble());
+      i++;
+      continue;
+    } else if (b >= 247 && b <= 250) {
+      stack.add(((b - 247) * 256 + cs[i + 1] + 108).toDouble());
+      i += 2;
+      continue;
+    } else if (b >= 251 && b <= 254) {
+      stack.add((-(b - 251) * 256 - cs[i + 1] - 108).toDouble());
+      i += 2;
+      continue;
+    }
+
+    i++;
+
+    switch (b) {
+      // --- Hint opcodes (count pairs, discard coordinates) ---
+      case 1: // hstem
+      case 18: // hstemhm
+        consumeWidth(0);
+        state.stemCount += stack.length ~/ 2;
+        stack.clear();
+
+      case 3: // vstem
+      case 23: // vstemhm
+        consumeWidth(0);
+        state.stemCount += stack.length ~/ 2;
+        stack.clear();
+
+      case 19: // hintmask
+      case 20: // cntrmask
+        consumeWidth(0);
+        // Any remaining stack elements are implicit vstemhm declarations.
+        state.stemCount += stack.length ~/ 2;
+        stack.clear();
+        // Skip ceil(stemCount / 8) mask bytes.
+        i += (state.stemCount + 7) ~/ 8;
+
+      // --- Move operators ---
+      case 21: // rmoveto
+        consumeWidth(2);
+        if (stack.length >= 2) {
+          doMoveTo(stack[stack.length - 2], stack[stack.length - 1]);
+        }
+        stack.clear();
+
+      case 22: // hmoveto
+        consumeWidth(1);
+        if (stack.isNotEmpty) doMoveTo(stack.last, 0);
+        stack.clear();
+
+      case 4: // vmoveto
+        consumeWidth(1);
+        if (stack.isNotEmpty) doMoveTo(0, stack.last);
+        stack.clear();
+
+      // --- Line operators ---
+      case 5: // rlineto — pairs of (dx, dy)
+        while (stack.length >= 2) {
+          state.x += stack.removeAt(0);
+          state.y += stack.removeAt(0);
+          out.add(LineTo(offsetX + state.x * scale, state.y * scale));
+        }
+
+      case 6: // hlineto — alternating h and v
+        bool horizontal = true;
+        while (stack.isNotEmpty) {
+          if (horizontal) {
+            state.x += stack.removeAt(0);
+          } else {
+            state.y += stack.removeAt(0);
+          }
+          out.add(LineTo(offsetX + state.x * scale, state.y * scale));
+          horizontal = !horizontal;
+        }
+
+      case 7: // vlineto — alternating v and h
+        bool vertical = true;
+        while (stack.isNotEmpty) {
+          if (vertical) {
+            state.y += stack.removeAt(0);
+          } else {
+            state.x += stack.removeAt(0);
+          }
+          out.add(LineTo(offsetX + state.x * scale, state.y * scale));
+          vertical = !vertical;
+        }
+
+      // --- Curve operators ---
+      case 8: // rrcurveto — groups of 6
+        while (stack.length >= 6) {
+          final double dx1 = stack.removeAt(0);
+          final double dy1 = stack.removeAt(0);
+          final double dx2 = stack.removeAt(0);
+          final double dy2 = stack.removeAt(0);
+          final double dx3 = stack.removeAt(0);
+          final double dy3 = stack.removeAt(0);
+          final double c1x = state.x + dx1;
+          final double c1y = state.y + dy1;
+          final double c2x = c1x + dx2;
+          final double c2y = c1y + dy2;
+          state.x = c2x + dx3;
+          state.y = c2y + dy3;
+          out.add(CubicTo(
+            offsetX + c1x * scale, c1y * scale,
+            offsetX + c2x * scale, c2y * scale,
+            offsetX + state.x * scale, state.y * scale,
+          ),);
+        }
+
+      case 27: // hhcurveto
+        // dy1? dx1 dx2 dy2 dx3  (repeating)
+        final bool hasLeadingDy = stack.length % 4 != 0;
+        if (hasLeadingDy) {
+          // First group: dy1 dx1 dx2 dy2 dx3
+          final double dy1 = stack.removeAt(0);
+          while (stack.length >= 4) {
+            final double dx1 = stack.removeAt(0);
+            final double dx2 = stack.removeAt(0);
+            final double dy2 = stack.removeAt(0);
+            final double dx3 = stack.removeAt(0);
+            final double c1x = state.x + dx1;
+            final double c1y = state.y + dy1;
+            final double c2x = c1x + dx2;
+            final double c2y = c1y + dy2;
+            state.x = c2x + dx3;
+            state.y = c2y;
+            out.add(CubicTo(
+              offsetX + c1x * scale, c1y * scale,
+              offsetX + c2x * scale, c2y * scale,
+              offsetX + state.x * scale, state.y * scale,
+            ),);
+          }
+        } else {
+          while (stack.length >= 4) {
+            final double dx1 = stack.removeAt(0);
+            final double dx2 = stack.removeAt(0);
+            final double dy2 = stack.removeAt(0);
+            final double dx3 = stack.removeAt(0);
+            final double c1x = state.x + dx1;
+            final double c1y = state.y;
+            final double c2x = c1x + dx2;
+            final double c2y = c1y + dy2;
+            state.x = c2x + dx3;
+            state.y = c2y;
+            out.add(CubicTo(
+              offsetX + c1x * scale, c1y * scale,
+              offsetX + c2x * scale, c2y * scale,
+              offsetX + state.x * scale, state.y * scale,
+            ),);
+          }
+        }
+
+      case 26: // vvcurveto
+        // dx1? dy1 dx2 dy2 dy3  (repeating)
+        final bool hasLeadingDx = stack.length % 4 != 0;
+        if (hasLeadingDx) {
+          final double dx1 = stack.removeAt(0);
+          if (stack.length >= 4) {
+            final double dy1 = stack.removeAt(0);
+            final double dx2 = stack.removeAt(0);
+            final double dy2 = stack.removeAt(0);
+            final double dy3 = stack.removeAt(0);
+            final double c1x = state.x + dx1;
+            final double c1y = state.y + dy1;
+            final double c2x = c1x + dx2;
+            final double c2y = c1y + dy2;
+            state.x = c2x;
+            state.y = c2y + dy3;
+            out.add(CubicTo(
+              offsetX + c1x * scale, c1y * scale,
+              offsetX + c2x * scale, c2y * scale,
+              offsetX + state.x * scale, state.y * scale,
+            ),);
+          }
+        } else {
+          while (stack.length >= 4) {
+            final double dy1 = stack.removeAt(0);
+            final double dx2 = stack.removeAt(0);
+            final double dy2 = stack.removeAt(0);
+            final double dy3 = stack.removeAt(0);
+            final double c1x = state.x;
+            final double c1y = state.y + dy1;
+            final double c2x = c1x + dx2;
+            final double c2y = c1y + dy2;
+            state.x = c2x;
+            state.y = c2y + dy3;
+            out.add(CubicTo(
+              offsetX + c1x * scale, c1y * scale,
+              offsetX + c2x * scale, c2y * scale,
+              offsetX + state.x * scale, state.y * scale,
+            ),);
+          }
+        }
+
+      case 30: // vhcurveto
+        bool vFirst = true;
+        while (stack.length >= 4) {
+          double dx1, dy1, dx2, dy2, dx3, dy3;
+          if (vFirst) {
+            dy1 = stack.removeAt(0);
+            dx2 = stack.removeAt(0);
+            dy2 = stack.removeAt(0);
+            dx3 = stack.removeAt(0);
+            dx1 = 0;
+            dy3 = stack.isEmpty ? 0 : stack.removeAt(0);
+          } else {
+            dx1 = stack.removeAt(0);
+            dx2 = stack.removeAt(0);
+            dy2 = stack.removeAt(0);
+            dy3 = stack.removeAt(0);
+            dy1 = 0;
+            dx3 = stack.isEmpty ? 0 : stack.removeAt(0);
+          }
+          final double c1x = state.x + dx1;
+          final double c1y = state.y + dy1;
+          final double c2x = c1x + dx2;
+          final double c2y = c1y + dy2;
+          state.x = c2x + dx3;
+          state.y = c2y + dy3;
+          out.add(CubicTo(
+            offsetX + c1x * scale, c1y * scale,
+            offsetX + c2x * scale, c2y * scale,
+            offsetX + state.x * scale, state.y * scale,
+          ),);
+          vFirst = !vFirst;
+        }
+
+      case 31: // hvcurveto
+        bool hFirst = true;
+        while (stack.length >= 4) {
+          double dx1, dy1, dx2, dy2, dx3, dy3;
+          if (hFirst) {
+            dx1 = stack.removeAt(0);
+            dx2 = stack.removeAt(0);
+            dy2 = stack.removeAt(0);
+            dy3 = stack.removeAt(0);
+            dy1 = 0;
+            dx3 = stack.isEmpty ? 0 : stack.removeAt(0);
+          } else {
+            dy1 = stack.removeAt(0);
+            dx2 = stack.removeAt(0);
+            dy2 = stack.removeAt(0);
+            dx3 = stack.removeAt(0);
+            dx1 = 0;
+            dy3 = stack.isEmpty ? 0 : stack.removeAt(0);
+          }
+          final double c1x = state.x + dx1;
+          final double c1y = state.y + dy1;
+          final double c2x = c1x + dx2;
+          final double c2y = c1y + dy2;
+          state.x = c2x + dx3;
+          state.y = c2y + dy3;
+          out.add(CubicTo(
+            offsetX + c1x * scale, c1y * scale,
+            offsetX + c2x * scale, c2y * scale,
+            offsetX + state.x * scale, state.y * scale,
+          ),);
+          hFirst = !hFirst;
+        }
+
+      // --- Subroutine calls ---
+      case 10: // callsubr
+        if (stack.isNotEmpty && lSubrs.isNotEmpty) {
+          final int bias = _subrBias(lSubrs.length);
+          final int idx = stack.removeLast().toInt() + bias;
+          if (idx >= 0 && idx < lSubrs.length) {
+            _interpretCs(lSubrs[idx], out, scale, offsetX, gSubrs, lSubrs, state,
+                defaultWidthX: defaultWidthX, nominalWidthX: nominalWidthX,);
+          }
+        }
+
+      case 29: // callgsubr
+        if (stack.isNotEmpty && gSubrs.isNotEmpty) {
+          final int bias = _subrBias(gSubrs.length);
+          final int idx = stack.removeLast().toInt() + bias;
+          if (idx >= 0 && idx < gSubrs.length) {
+            _interpretCs(gSubrs[idx], out, scale, offsetX, gSubrs, lSubrs, state,
+                defaultWidthX: defaultWidthX, nominalWidthX: nominalWidthX,);
+          }
+        }
+
+      case 11: // return (from subroutine)
+        return;
+
+      // --- End ---
+      case 14: // endchar
+        consumeWidth(0);
+        if (state.inContour) {
+          out.add(ClosePath());
+          state.inContour = false;
+        }
+        return;
+
+      // --- Escape prefix ---
+      case 12:
+        if (i < cs.length) {
+          i++; // consume the second byte of the two-byte opcode (most are flex/other — skip)
+        }
+        stack.clear();
+
+      default:
+        // Unknown opcode — clear stack and continue
+        stack.clear();
+    }
+  }
+}

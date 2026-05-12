@@ -1,0 +1,76 @@
+/// Parser for the OpenType `cmap` format 4 character-to-glyph mapping subtable.
+import '../binary_reader.dart';
+
+/// Parses a cmap format 4 subtable from [reader] at its current position.
+///
+/// Returns a map from Unicode code point to glyph ID. Unmapped code points
+/// should fall back to glyph 0 (.notdef) via `map[codePoint] ?? 0`.
+Map<int, int> parseCmapFormat4(BinaryReader reader) {
+  final int base = reader.position;
+  final int format = reader.readUint16();
+  if (format != 4) {
+    throw ArgumentError('Expected cmap format 4, got $format');
+  }
+  final int length = reader.readUint16();
+  reader.readUint16(); // language
+  final int segCountX2 = reader.readUint16();
+  final int segCount = segCountX2 >> 1;
+  reader.readUint16(); // searchRange
+  reader.readUint16(); // entrySelector
+  reader.readUint16(); // rangeShift
+
+  // endCode[segCount]
+  final List<int> endCodes = List<int>.generate(segCount, (_) => reader.readUint16());
+  reader.readUint16(); // reservedPad
+
+  // startCode[segCount]
+  final List<int> startCodes = List<int>.generate(segCount, (_) => reader.readUint16());
+
+  // idDelta[segCount]
+  final List<int> idDeltas = List<int>.generate(segCount, (_) => reader.readInt16());
+
+  // idRangeOffset[segCount] — record position of each entry for indirect lookup
+  final int idRangeOffsetPos = reader.position;
+  final List<int> idRangeOffsets = List<int>.generate(segCount, (_) => reader.readUint16());
+
+  // glyphIdArray starts here
+  final int glyphIdArrayBase = reader.position;
+  final int glyphIdArrayByteLen = (base + length) - glyphIdArrayBase;
+  final int glyphIdArrayLen = glyphIdArrayByteLen ~/ 2;
+  final List<int> glyphIdArray = List<int>.generate(
+      glyphIdArrayLen, (int i) => reader.readUint16At(glyphIdArrayBase + i * 2),);
+
+  final Map<int, int> result = <int, int>{};
+
+  for (int i = 0; i < segCount; i++) {
+    final int start = startCodes[i];
+    final int end = endCodes[i];
+    if (start == 0xFFFF) break;
+
+    for (int c = start; c <= end; c++) {
+      int glyphId;
+      if (idRangeOffsets[i] == 0) {
+        glyphId = (c + idDeltas[i]) & 0xFFFF;
+      } else {
+        // The offset stored is in bytes, relative to the position of idRangeOffset[i] entry.
+        // Position of idRangeOffset[i] = idRangeOffsetPos + i * 2
+        // glyphIdArray entry address = idRangeOffset[i] + pos(idRangeOffset[i]) + (c - start) * 2
+        final int entryPos = (idRangeOffsetPos + i * 2) +
+            idRangeOffsets[i] +
+            (c - start) * 2;
+        final int arrayIndex = (entryPos - glyphIdArrayBase) ~/ 2;
+        if (arrayIndex < 0 || arrayIndex >= glyphIdArray.length) {
+          glyphId = 0;
+        } else {
+          final int rawId = glyphIdArray[arrayIndex];
+          glyphId = rawId == 0 ? 0 : (rawId + idDeltas[i]) & 0xFFFF;
+        }
+      }
+      if (glyphId != 0) {
+        result[c] = glyphId;
+      }
+    }
+  }
+
+  return result;
+}

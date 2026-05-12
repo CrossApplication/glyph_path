@@ -1,0 +1,401 @@
+import 'dart:io';
+import 'dart:typed_data';
+import 'package:test/test.dart';
+import 'package:glyph_path/glyph_path.dart';
+
+// Builds a minimal TrueType font for layout testing.
+// unitsPerEm=1000, ascender=800, descender=-200, lineGap=0.
+// Glyphs: 0=notdef(empty, advance=500), 1='A'(triangle, advance=600).
+// Space (U+0020) maps to glyph 0 with advance 500.
+Uint8List _buildLayoutTestFont() {
+  final Map<String, Uint8List> tableData = <String, Uint8List>{};
+
+  // head (54 bytes)
+  final Uint8List head = Uint8List(54);
+  final ByteData hv = ByteData.sublistView(head);
+  hv.setUint32(0, 0x00010000, Endian.big);
+  hv.setUint32(12, 0x5F0F3CF5, Endian.big);
+  hv.setUint16(18, 1000, Endian.big); // unitsPerEm
+  hv.setInt16(50, 0, Endian.big);     // indexToLocFormat = 0 (short)
+  tableData['head'] = head;
+
+  // hhea (36 bytes)
+  final Uint8List hhea = Uint8List(36);
+  final ByteData hhv = ByteData.sublistView(hhea);
+  hhv.setUint32(0, 0x00010000, Endian.big);
+  hhv.setInt16(4, 800, Endian.big);   // ascender
+  hhv.setInt16(6, -200, Endian.big);  // descender
+  hhv.setInt16(8, 0, Endian.big);     // lineGap
+  hhv.setUint16(34, 2, Endian.big);   // numberOfHMetrics
+  tableData['hhea'] = hhea;
+
+  // maxp (6 bytes, v0.5)
+  final Uint8List maxp = Uint8List(6);
+  final ByteData mv = ByteData.sublistView(maxp);
+  mv.setUint32(0, 0x00005000, Endian.big);
+  mv.setUint16(4, 2, Endian.big); // numGlyphs
+  tableData['maxp'] = maxp;
+
+  // cmap: format 4, maps U+0041 ('A') → glyph 1
+  {
+    const int segCount = 2;
+    const int headerSize = 14;
+    const int arraysSize = (segCount * 4 + 1) * 2;
+    const int subtableLength = headerSize + arraysSize;
+    const int cmapHeaderSize = 12;
+    final Uint8List b = Uint8List(cmapHeaderSize + subtableLength);
+    final ByteData v = ByteData.sublistView(b);
+    int pos = 0;
+    v.setUint16(pos, 0, Endian.big); pos += 2;              // version
+    v.setUint16(pos, 1, Endian.big); pos += 2;              // numTables
+    v.setUint16(pos, 3, Endian.big); pos += 2;              // platformID=3
+    v.setUint16(pos, 1, Endian.big); pos += 2;              // encodingID=1
+    v.setUint32(pos, cmapHeaderSize, Endian.big); pos += 4; // offset
+    v.setUint16(pos, 4, Endian.big); pos += 2;              // format
+    v.setUint16(pos, subtableLength, Endian.big); pos += 2; // length
+    v.setUint16(pos, 0, Endian.big); pos += 2;              // language
+    v.setUint16(pos, segCount * 2, Endian.big); pos += 2;   // segCountX2
+    v.setUint16(pos, 0, Endian.big); pos += 2;
+    v.setUint16(pos, 0, Endian.big); pos += 2;
+    v.setUint16(pos, 0, Endian.big); pos += 2;
+    // endCode
+    v.setUint16(pos, 0x0041, Endian.big); pos += 2;
+    v.setUint16(pos, 0xFFFF, Endian.big); pos += 2;
+    v.setUint16(pos, 0, Endian.big); pos += 2;              // reservedPad
+    // startCode
+    v.setUint16(pos, 0x0041, Endian.big); pos += 2;
+    v.setUint16(pos, 0xFFFF, Endian.big); pos += 2;
+    // idDelta: 'A'=0x41 → glyph 1, delta = 1 - 0x41
+    v.setInt16(pos, 1 - 0x41, Endian.big); pos += 2;
+    v.setInt16(pos, 1, Endian.big); pos += 2;               // sentinel
+    // idRangeOffset
+    v.setUint16(pos, 0, Endian.big); pos += 2;
+    v.setUint16(pos, 0, Endian.big);
+    tableData['cmap'] = b;
+  }
+
+  // glyf: glyph 0 empty; glyph 1 = simple triangle (3 on-curve points)
+  {
+    final List<int> g = <int>[];
+    g.addAll(<int>[0x00, 0x01]);                         // numberOfContours=1
+    g.addAll(<int>[0x00, 0x00, 0x00, 0x00]);             // xMin=0, yMin=0
+    g.addAll(<int>[0x03, 0xE8, 0x03, 0xE8]);             // xMax=1000, yMax=1000
+    g.addAll(<int>[0x00, 0x02]);                         // endPtsOfContours=[2]
+    g.addAll(<int>[0x00, 0x00]);                         // instructionLength=0
+    g.addAll(<int>[0x37, 0x37, 0x37]);                   // flags: on-curve, short positive
+    g.addAll(<int>[0x00, 0x64, 0x64]);                   // x-deltas: 0,100,100 → abs: 0,100,200
+    g.addAll(<int>[0x00, 0x64, 0x00]);                   // y-deltas: 0,100,0  → abs: 0,100,100
+    Uint8List glyfData = Uint8List.fromList(g);
+    if (glyfData.length % 2 != 0) {
+      glyfData = Uint8List.fromList(<int>[...glyfData, 0]);
+    }
+    tableData['glyf'] = glyfData;
+
+    // loca (short): [0, 0, glyfLen/2]
+    final Uint8List loca = Uint8List(6);
+    final ByteData lv = ByteData.sublistView(loca);
+    lv.setUint16(0, 0, Endian.big);
+    lv.setUint16(2, 0, Endian.big);
+    lv.setUint16(4, glyfData.length ~/ 2, Endian.big);
+    tableData['loca'] = loca;
+  }
+
+  // hmtx: glyph 0 advance=500, glyph 1 advance=600
+  final Uint8List hmtx = Uint8List(8);
+  final ByteData hmv = ByteData.sublistView(hmtx);
+  hmv.setUint16(0, 500, Endian.big); hmv.setInt16(2, 0, Endian.big);
+  hmv.setUint16(4, 600, Endian.big); hmv.setInt16(6, 0, Endian.big);
+  tableData['hmtx'] = hmtx;
+
+  // Assemble font
+  final List<String> tableNames = tableData.keys.toList()..sort();
+  final int numTables = tableNames.length;
+  final int dirOffset = 12 + numTables * 16;
+  final Map<String, int> offsets = <String, int>{};
+  int cur = dirOffset;
+  for (final String name in tableNames) {
+    offsets[name] = cur;
+    cur += tableData[name]!.length;
+    if (cur % 4 != 0) cur += 4 - (cur % 4);
+  }
+  final Uint8List font = Uint8List(cur);
+  final ByteData fv = ByteData.sublistView(font);
+  fv.setUint32(0, 0x00010000, Endian.big); // sfVersion
+  fv.setUint16(4, numTables, Endian.big);
+  int dirPos = 12;
+  for (final String name in tableNames) {
+    final List<int> nb = name.codeUnits;
+    font[dirPos] = nb[0]; font[dirPos + 1] = nb[1];
+    font[dirPos + 2] = nb[2]; font[dirPos + 3] = nb[3];
+    fv.setUint32(dirPos + 4, 0, Endian.big);
+    fv.setUint32(dirPos + 8, offsets[name]!, Endian.big);
+    fv.setUint32(dirPos + 12, tableData[name]!.length, Endian.big);
+    dirPos += 16;
+  }
+  for (final String name in tableNames) {
+    final int off = offsets[name]!;
+    font.setRange(off, off + tableData[name]!.length, tableData[name]!);
+  }
+  return font;
+}
+
+List<double> _getYValues(List<PathCommand> commands) {
+  final List<double> ys = <double>[];
+  for (final PathCommand cmd in commands) {
+    switch (cmd) {
+      case MoveTo(:final double y):
+        ys.add(y);
+      case LineTo(:final double y):
+        ys.add(y);
+      case QuadTo(:final double controlY, :final double y):
+        ys.addAll(<double>[controlY, y]);
+      case CubicTo(:final double control1Y, :final double control2Y, :final double y):
+        ys.addAll(<double>[control1Y, control2Y, y]);
+      case ClosePath():
+        break;
+    }
+  }
+  return ys;
+}
+
+void main() {
+  late FontParser font;
+  late TextLayout layout;
+
+  setUp(() {
+    font = FontParser.parse(_buildLayoutTestFont());
+    layout = TextLayout(font);
+  });
+
+  group('TextLineResult construction', () {
+    test('can be constructed with empty commands', () {
+      const TextLineResult line = TextLineResult(commands: <PathCommand>[], baselineY: 0.0, lineWidth: 0.0);
+      expect(line.commands, isEmpty);
+      expect(line.baselineY, equals(0.0));
+      expect(line.lineWidth, equals(0.0));
+    });
+
+    test('can be constructed with non-empty commands', () {
+      final TextLineResult line = TextLineResult(
+        commands: <PathCommand>[MoveTo(0, 0)],
+        baselineY: 10.0,
+        lineWidth: 5.0,
+      );
+      expect(line.commands, hasLength(1));
+      expect(line.baselineY, equals(10.0));
+      expect(line.lineWidth, equals(5.0));
+    });
+  });
+
+  group('TextLayoutResult construction', () {
+    test('can be constructed with all required fields', () {
+      const TextLayoutResult result = TextLayoutResult(
+        lines: <TextLineResult>[],
+        totalHeight: 0.0,
+        unitsPerEm: 1000.0,
+        ascender: 800.0,
+        descender: -200.0,
+        alignment: TextAlign.left,
+      );
+      expect(result.lines, isEmpty);
+      expect(result.totalHeight, equals(0.0));
+      expect(result.unitsPerEm, equals(1000.0));
+    });
+  });
+
+  group('TextLayout explicit newline splitting', () {
+    test('"A\\nA" produces 2 lines', () {
+      final TextLayoutResult result = layout.layout('A\nA', fontSize: 1000.0);
+      expect(result.lines, hasLength(2));
+    });
+
+    test('"A\\n\\nA" produces 3 lines, middle is empty', () {
+      final TextLayoutResult result = layout.layout('A\n\nA', fontSize: 1000.0);
+      expect(result.lines, hasLength(3));
+      expect(result.lines[1].commands, isEmpty);
+      expect(result.lines[1].lineWidth, equals(0.0));
+    });
+
+    test('"A\\n" produces 2 lines, second is empty', () {
+      final TextLayoutResult result = layout.layout('A\n', fontSize: 1000.0);
+      expect(result.lines, hasLength(2));
+      expect(result.lines[1].lineWidth, equals(0.0));
+    });
+  });
+
+  // lineHeight = (800 - (-200) + 0) × (1000/1000) = 1000.0
+  group('TextLayout vertical baseline placement', () {
+    const double lineHeight = 1000.0; // (800 - (-200) + 0) × 1.0
+
+    test('lines[0].baselineY == 0.0', () {
+      final TextLayoutResult result = layout.layout('A\nA', fontSize: 1000.0);
+      expect(result.lines[0].baselineY, equals(0.0));
+    });
+
+    test('lines[1].baselineY == lineHeight', () {
+      final TextLayoutResult result = layout.layout('A\nA', fontSize: 1000.0);
+      expect(result.lines[1].baselineY, closeTo(lineHeight, 0.001));
+    });
+
+    test('totalHeight == N × lineHeight for N lines', () {
+      final TextLayoutResult result2 = layout.layout('A\nA', fontSize: 1000.0);
+      expect(result2.totalHeight, closeTo(2 * lineHeight, 0.001));
+
+      final TextLayoutResult result3 = layout.layout('A\nA\nA', fontSize: 1000.0);
+      expect(result3.totalHeight, closeTo(3 * lineHeight, 0.001));
+    });
+  });
+
+  // At fontSize=1000: 'A' advance=600, space advance=500
+  group('TextLayout word-wrap', () {
+    test('single word within maxWidth stays on one line', () {
+      // 'A' width=600 ≤ maxWidth=700 → 1 line
+      final TextLayoutResult result = layout.layout('A', fontSize: 1000.0, maxWidth: 700.0);
+      expect(result.lines, hasLength(1));
+    });
+
+    test('two words exceeding maxWidth split to two lines', () {
+      // 'A A': 600 + 500 + 600 = 1700 > 700 → 2 lines
+      final TextLayoutResult result = layout.layout('A A', fontSize: 1000.0, maxWidth: 700.0);
+      expect(result.lines, hasLength(2));
+    });
+
+    test('word wider than maxWidth stays on its own line without splitting', () {
+      // 'A' width=600 > maxWidth=100 → still 1 line (no char-level split)
+      final TextLayoutResult result = layout.layout('A', fontSize: 1000.0, maxWidth: 100.0);
+      expect(result.lines, hasLength(1));
+      expect(result.lines[0].lineWidth, greaterThan(100.0));
+    });
+
+    test('maxWidth: null disables word-wrap', () {
+      // 'A A' without maxWidth → 1 line
+      final TextLayoutResult result = layout.layout('A A', fontSize: 1000.0, maxWidth: null);
+      expect(result.lines, hasLength(1));
+    });
+  });
+
+  group('TextLayout per-line path commands', () {
+    test('y-coordinates are baseline-relative and equal across lines for same glyph', () {
+      final TextLayoutResult result = layout.layout('A\nA', fontSize: 1000.0);
+      final List<double> y0 = _getYValues(result.lines[0].commands);
+      final List<double> y1 = _getYValues(result.lines[1].commands);
+      expect(y0, isNotEmpty);
+      expect(y0, equals(y1));
+    });
+  });
+
+  group('Barrel export', () {
+    test('TextLayout, TextLayoutResult, TextLineResult resolve from glyph_path import', () {
+      // This test compiles and runs only if the types are exported.
+      // The imports at the top of this file use `package:glyph_path/glyph_path.dart`.
+      expect(TextLayout, isNotNull);
+      expect(TextLayoutResult, isNotNull);
+      expect(TextLineResult, isNotNull);
+    });
+  });
+
+  // At fontSize=1000, scale=1.0: 'A' advance=600, 'AA' advance=1200
+  group('TextLayout alignment', () {
+    test('left alignment: each line starts at x=0.0', () {
+      final TextLayoutResult result = layout.layout('A\nA', fontSize: 1000.0, alignment: TextAlign.left);
+      for (final TextLineResult line in result.lines) {
+        if (line.commands.isNotEmpty) {
+          final PathCommand firstCmd = line.commands.first;
+          expect(firstCmd, isA<MoveTo>());
+          expect((firstCmd as MoveTo).x, closeTo(0.0, 0.001));
+        }
+      }
+    });
+
+    test('center alignment without maxWidth: longest line at x=0, short line offset by half', () {
+      // 'AA' lineWidth=1200, 'A' lineWidth=600; referenceWidth=1200
+      final TextLayoutResult result = layout.layout('AA\nA', fontSize: 1000.0, alignment: TextAlign.center);
+      // Line 0 ('AA'): offset = (1200-1200)/2 = 0 → first MoveTo.x = 0.0
+      final MoveTo firstCmd0 = result.lines[0].commands.first as MoveTo;
+      expect(firstCmd0.x, closeTo(0.0, 0.001));
+      // Line 1 ('A'): offset = (1200-600)/2 = 300 → first MoveTo.x = 300.0
+      final MoveTo firstCmd1 = result.lines[1].commands.first as MoveTo;
+      expect(firstCmd1.x, closeTo(300.0, 0.001));
+    });
+
+    test('right alignment with maxWidth: first MoveTo.x == maxWidth - lineWidth', () {
+      const double maxWidth = 1000.0;
+      final TextLayoutResult result = layout.layout(
+        'A\nA',
+        fontSize: 1000.0,
+        alignment: TextAlign.right,
+        maxWidth: maxWidth,
+      );
+      for (final TextLineResult line in result.lines) {
+        if (line.commands.isNotEmpty) {
+          final MoveTo firstCmd = line.commands.first as MoveTo;
+          expect(firstCmd.x, closeTo(maxWidth - line.lineWidth, 0.001));
+        }
+      }
+    });
+
+    test('alignment omitted produces same result as TextAlign.left', () {
+      final TextLayoutResult withDefault = layout.layout('A\nA', fontSize: 1000.0);
+      final TextLayoutResult withLeft = layout.layout('A\nA', fontSize: 1000.0, alignment: TextAlign.left);
+      expect(withDefault.lines.length, equals(withLeft.lines.length));
+      for (int i = 0; i < withDefault.lines.length; i++) {
+        if (withDefault.lines[i].commands.isNotEmpty) {
+          final double x0 = (withDefault.lines[i].commands.first as MoveTo).x;
+          final double x1 = (withLeft.lines[i].commands.first as MoveTo).x;
+          expect(x0, closeTo(x1, 0.001));
+        }
+      }
+    });
+
+    test('right alignment offsets CubicTo control point x coordinates', () {
+      final File otfFile = File('test/fixtures/STIXSizThreeSymBol.otf');
+      if (!otfFile.existsSync()) return; // skip if fixture absent
+
+      final FontParser otfFont = FontParser.parse(otfFile.readAsBytesSync());
+      final TextLayout otfLayout = TextLayout(otfFont);
+      const double maxWidth = 200.0;
+
+      final TextLayoutResult baseline = otfLayout.layout('(', fontSize: 24.0);
+      final TextLayoutResult aligned = otfLayout.layout(
+        '(',
+        fontSize: 24.0,
+        alignment: TextAlign.right,
+        maxWidth: maxWidth,
+      );
+
+      // Gather original and aligned x values from CubicTo commands
+      final List<CubicTo> origCubics = baseline.lines
+          .expand((TextLineResult l) => l.commands)
+          .whereType<CubicTo>()
+          .toList();
+      final List<CubicTo> alignedCubics = aligned.lines
+          .expand((TextLineResult l) => l.commands)
+          .whereType<CubicTo>()
+          .toList();
+
+      expect(origCubics, isNotEmpty, reason: 'CFF font must produce CubicTo');
+      expect(alignedCubics.length, equals(origCubics.length));
+
+      final double lineWidth = baseline.lines.first.lineWidth;
+      final double dx = maxWidth - lineWidth;
+      for (int i = 0; i < origCubics.length; i++) {
+        expect(alignedCubics[i].control1X,
+            closeTo(origCubics[i].control1X + dx, 0.001),);
+        expect(alignedCubics[i].control2X,
+            closeTo(origCubics[i].control2X + dx, 0.001),);
+        expect(alignedCubics[i].x, closeTo(origCubics[i].x + dx, 0.001));
+      }
+    });
+
+    test('TextLayoutResult.alignment retains the specified alignment', () {
+      final TextLayoutResult resultLeft = layout.layout('A', fontSize: 1000.0, alignment: TextAlign.left);
+      expect(resultLeft.alignment, equals(TextAlign.left));
+
+      final TextLayoutResult resultCenter = layout.layout('A', fontSize: 1000.0, alignment: TextAlign.center);
+      expect(resultCenter.alignment, equals(TextAlign.center));
+
+      final TextLayoutResult resultRight = layout.layout('A', fontSize: 1000.0, alignment: TextAlign.right);
+      expect(resultRight.alignment, equals(TextAlign.right));
+    });
+  });
+}

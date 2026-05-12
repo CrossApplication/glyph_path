@@ -1,0 +1,28 @@
+name: glyph_path
+description: >-
+  A pure Dart OpenType/TrueType parser and text-to-path converter.
+version: 1.0.0
+repository: https://github.com/CrossApplication/glyph_path
+issue_tracker: https://github.com/CrossApplication/glyph_path/issues
+
+topics:
+  - font
+  - text
+  - svg
+  - opentype
+  - truetype
+
+platforms:
+  android:
+  ios:
+  linux:
+  macos:
+  web:
+  windows:
+
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+
+dev_dependencies:
+  test: ^1.25.0
+  pdf: ^3.10.0

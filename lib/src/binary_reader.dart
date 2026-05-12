@@ -1,0 +1,120 @@
+/// Sequential big-endian binary reader backed by a [Uint8List].
+import 'dart:typed_data';
+
+/// Reads primitive integer types from a byte buffer in big-endian order.
+///
+/// Maintains a [position] cursor that advances after each sequential read.
+/// Random-access reads (e.g. [readUint16At]) do not move the cursor.
+class BinaryReader {
+
+  /// Creates a reader over [data].
+  BinaryReader(this._data) : _view = ByteData.sublistView(_data) {
+    debugAllocationCount++;
+  }
+  final Uint8List _data;
+  final ByteData _view;
+
+  /// Number of [BinaryReader] instances created since the last [resetDebugAllocationCount] call.
+  static int debugAllocationCount = 0;
+
+  /// Resets [debugAllocationCount] to zero.
+  static void resetDebugAllocationCount() => debugAllocationCount = 0;
+
+  /// Current byte offset for sequential reads.
+  int position = 0;
+
+  /// Reads one unsigned byte and advances [position] by 1.
+  int readUint8() {
+    _checkBounds(1);
+    return _data[position++];
+  }
+
+  /// Reads a big-endian unsigned 16-bit integer and advances [position] by 2.
+  int readUint16() {
+    _checkBounds(2);
+    final int v = _view.getUint16(position, Endian.big);
+    position += 2;
+    return v;
+  }
+
+  /// Reads a big-endian signed 16-bit integer and advances [position] by 2.
+  int readInt16() {
+    _checkBounds(2);
+    final int v = _view.getInt16(position, Endian.big);
+    position += 2;
+    return v;
+  }
+
+  /// Reads a big-endian unsigned 32-bit integer and advances [position] by 4.
+  int readUint32() {
+    _checkBounds(4);
+    final int v = _view.getUint32(position, Endian.big);
+    position += 4;
+    return v;
+  }
+
+  /// Reads a signed byte and advances [position] by 1.
+  int readInt8() {
+    final int v = readUint8();
+    return v >= 128 ? v - 256 : v;
+  }
+
+  /// Reads a big-endian F2Dot14 fixed-point value and advances [position] by 2.
+  ///
+  /// F2Dot14 is a 16-bit signed fixed-point format with 2 integer bits and
+  /// 14 fractional bits. Decoded as `int16 / 16384.0`.
+  double readF2Dot14() => readInt16() / 16384.0;
+
+  /// Reads a big-endian signed 32-bit integer and advances [position] by 4.
+  int readInt32() {
+    _checkBounds(4);
+    final int v = _view.getInt32(position, Endian.big);
+    position += 4;
+    return v;
+  }
+
+  /// Moves [position] to [offset] without reading any data.
+  void seek(int offset) {
+    if (offset < 0 || offset > _data.length) {
+      throw RangeError.range(offset, 0, _data.length, 'offset');
+    }
+    position = offset;
+  }
+
+  /// Reads one unsigned byte at [offset] without moving [position].
+  int readUint8At(int offset) {
+    _checkBoundsAt(offset, 1);
+    return _data[offset];
+  }
+
+  /// Reads a big-endian unsigned 16-bit integer at [offset] without moving [position].
+  int readUint16At(int offset) {
+    _checkBoundsAt(offset, 2);
+    return _view.getUint16(offset, Endian.big);
+  }
+
+  /// Reads a big-endian unsigned 32-bit integer at [offset] without moving [position].
+  int readUint32At(int offset) {
+    _checkBoundsAt(offset, 4);
+    return _view.getUint32(offset, Endian.big);
+  }
+
+  /// Reads a big-endian signed 16-bit integer at [offset] without moving [position].
+  int readInt16At(int offset) {
+    _checkBoundsAt(offset, 2);
+    return _view.getInt16(offset, Endian.big);
+  }
+
+  void _checkBounds(int size) {
+    if (position + size > _data.length) {
+      throw RangeError.range(
+          position, 0, _data.length - size, 'position',);
+    }
+  }
+
+  void _checkBoundsAt(int offset, int size) {
+    if (offset < 0 || offset + size > _data.length) {
+      throw RangeError.range(offset, 0, _data.length - size, 'offset');
+    }
+  }
+}
