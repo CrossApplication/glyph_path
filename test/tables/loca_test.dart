@@ -28,7 +28,7 @@ void main() {
         () => parseLoca(reader, numGlyphs: 2, indexToLocFormat: 255),
         throwsA(
           isA<FontParseException>().having(
-            (e) => e.toString(),
+            (FontParseException e) => e.toString(),
             'message',
             contains('255'),
           ),
