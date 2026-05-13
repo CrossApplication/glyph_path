@@ -154,12 +154,8 @@ void main() {
       // charstring: 0 0 rmoveto  (-107) callgsubr  endchar
       // -107 + 139 = 32 → 0x20 (single byte encoding)
       final List<int> cs = <int>[0x8B, 0x8B, 0x15, 0x20, 0x1D, 0x0E];
-      final List<PathCommand> cmds = interpretCharstring(
-        cs,
-        1.0,
-        0.0,
-        globalSubrs: globalSubrs,
-      );
+      final List<PathCommand> cmds =
+          interpretCharstring(cs, 1.0, 0.0, globalSubrs: globalSubrs);
       expect(cmds.whereType<LineTo>(), isNotEmpty);
     });
 
@@ -169,12 +165,8 @@ void main() {
       ];
       // (-107) callsubr → index 0
       final List<int> cs = <int>[0x8B, 0x8B, 0x15, 0x20, 0x0A, 0x0E];
-      final List<PathCommand> cmds = interpretCharstring(
-        cs,
-        1.0,
-        0.0,
-        localSubrs: localSubrs,
-      );
+      final List<PathCommand> cmds =
+          interpretCharstring(cs, 1.0, 0.0, localSubrs: localSubrs);
       expect(cmds.whereType<LineTo>(), isNotEmpty);
     });
   });

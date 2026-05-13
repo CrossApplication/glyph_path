@@ -7,14 +7,14 @@ GsubTable _makeGsub(Map<int, List<(List<int>, int)>> sets) {
   final Map<int, List<LigatureRule>> ligatureSets = sets.map(
     (int firstGlyph, List<(List<int>, int)> rules) =>
         MapEntry<int, List<LigatureRule>>(
-          firstGlyph,
-          rules
-              .map(
-                ((List<int>, int) r) =>
-                    LigatureRule(components: r.$1, ligGlyph: r.$2),
-              )
-              .toList(),
-        ),
+      firstGlyph,
+      rules
+          .map(
+            ((List<int>, int) r) =>
+                LigatureRule(components: r.$1, ligGlyph: r.$2),
+          )
+          .toList(),
+    ),
   );
   return GsubTable(
     ligaLookupIndices: <int>[0],
@@ -24,7 +24,7 @@ GsubTable _makeGsub(Map<int, List<(List<int>, int)>> sets) {
 
 void main() {
   group('applyLigatures', () {
-    test('2グリフのリガチャが置換される', () {
+    test('substitutes a 2-glyph ligature', () {
       final GsubTable gsub = _makeGsub(<int, List<(List<int>, int)>>{
         36: <(List<int>, int)>[
           (<int>[74], 500),
@@ -33,7 +33,7 @@ void main() {
       expect(applyLigatures(<int>[36, 74], gsub), equals(<int>[500]));
     });
 
-    test('3グリフのリガチャが置換される', () {
+    test('substitutes a 3-glyph ligature', () {
       final GsubTable gsub = _makeGsub(<int, List<(List<int>, int)>>{
         36: <(List<int>, int)>[
           (<int>[36, 74], 501),
@@ -42,7 +42,7 @@ void main() {
       expect(applyLigatures(<int>[36, 36, 74], gsub), equals(<int>[501]));
     });
 
-    test('一致しないグリフはそのまま保持される', () {
+    test('keeps non-matching glyphs as they are', () {
       final GsubTable gsub = _makeGsub(<int, List<(List<int>, int)>>{
         36: <(List<int>, int)>[
           (<int>[74], 500),
@@ -51,11 +51,11 @@ void main() {
       expect(applyLigatures(<int>[36, 99], gsub), equals(<int>[36, 99]));
     });
 
-    test('gsubTableがnullの場合は入力をそのまま返す', () {
+    test('returns original input if gsubTable is null', () {
       expect(applyLigatures(<int>[36, 74], null), equals(<int>[36, 74]));
     });
 
-    test('enabled=falseで入力がそのまま返される', () {
+    test('returns original input when enabled=false', () {
       final GsubTable gsub = _makeGsub(<int, List<(List<int>, int)>>{
         36: <(List<int>, int)>[
           (<int>[74], 500),
@@ -67,7 +67,7 @@ void main() {
       );
     });
 
-    test('最長一致のリガチャが優先される（ffi > ff）', () {
+    test('prioritizes longest match (e.g., ffi > ff)', () {
       final GsubTable gsub = _makeGsub(<int, List<(List<int>, int)>>{
         36: <(List<int>, int)>[
           (<int>[36, 74], 501), // ffi (3 glyphs, 2 components)
@@ -78,7 +78,7 @@ void main() {
       expect(applyLigatures(<int>[36, 36, 74], gsub), equals(<int>[501]));
     });
 
-    test('置換後の残りシーケンスにも置換が適用される', () {
+    test('applies substitution to the remaining sequence', () {
       final GsubTable gsub = _makeGsub(<int, List<(List<int>, int)>>{
         36: <(List<int>, int)>[
           (<int>[74], 500),
@@ -93,7 +93,7 @@ void main() {
       );
     });
 
-    test('一致なしの場合は入力をそのまま返す（全体）', () {
+    test('returns original input when there are no matches (entire list)', () {
       final GsubTable gsub = _makeGsub(<int, List<(List<int>, int)>>{
         36: <(List<int>, int)>[
           (<int>[74], 500),
@@ -102,24 +102,22 @@ void main() {
       expect(applyLigatures(<int>[1, 2, 3], gsub), equals(<int>[1, 2, 3]));
     });
 
-    test('空リストを渡すと空リストを返す', () {
+    test('returns empty list when an empty list is provided', () {
       final GsubTable gsub = _makeGsub(<int, List<(List<int>, int)>>{
         36: <(List<int>, int)>[
           (<int>[74], 500),
         ],
       });
-      expect(applyLigatures(<int>[], gsub), equals(<dynamic>[]));
+      expect(applyLigatures(<int>[], gsub), equals(<int>[]));
     });
 
-    test('ルックアップなしのGsubTableは入力をそのまま返す', () {
-      const GsubTable gsub = GsubTable(
-        ligaLookupIndices: <int>[],
-        lookups: <GsubLookup>[],
-      );
+    test('returns original input if GsubTable has no lookups', () {
+      const GsubTable gsub =
+          GsubTable(ligaLookupIndices: <int>[], lookups: <GsubLookup>[]);
       expect(applyLigatures(<int>[36, 74], gsub), equals(<int>[36, 74]));
     });
 
-    test('部分一致: リガチャの後ろの文字はそのまま保持される', () {
+    test('partial match: keeps trailing characters as they are', () {
       final GsubTable gsub = _makeGsub(<int, List<(List<int>, int)>>{
         36: <(List<int>, int)>[
           (<int>[74], 500),
@@ -128,7 +126,7 @@ void main() {
       expect(applyLigatures(<int>[36, 74, 99], gsub), equals(<int>[500, 99]));
     });
 
-    test('先頭のみ一致: 残りはそのまま', () {
+    test('leading match: keeps subsequent characters as they are', () {
       final GsubTable gsub = _makeGsub(<int, List<(List<int>, int)>>{
         36: <(List<int>, int)>[
           (<int>[74], 500),

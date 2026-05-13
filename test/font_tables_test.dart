@@ -49,30 +49,24 @@ Uint8List _buildHheaTable({
 void main() {
   group('parseHead', () {
     test('reads unitsPerEm = 2048 from bytes 18-19', () {
-      final Uint8List bytes = _buildHeadTable(
-        unitsPerEm: 2048,
-        indexToLocFormat: 0,
-      );
+      final Uint8List bytes =
+          _buildHeadTable(unitsPerEm: 2048, indexToLocFormat: 0);
       final BinaryReader reader = BinaryReader(bytes);
       final HeadTable head = parseHead(reader);
       expect(head.unitsPerEm, equals(2048));
     });
 
     test('reads indexToLocFormat = 1 (long offsets)', () {
-      final Uint8List bytes = _buildHeadTable(
-        unitsPerEm: 1000,
-        indexToLocFormat: 1,
-      );
+      final Uint8List bytes =
+          _buildHeadTable(unitsPerEm: 1000, indexToLocFormat: 1);
       final BinaryReader reader = BinaryReader(bytes);
       final HeadTable head = parseHead(reader);
       expect(head.indexToLocFormat, equals(1));
     });
 
     test('reads indexToLocFormat = 0 (short offsets)', () {
-      final Uint8List bytes = _buildHeadTable(
-        unitsPerEm: 1000,
-        indexToLocFormat: 0,
-      );
+      final Uint8List bytes =
+          _buildHeadTable(unitsPerEm: 1000, indexToLocFormat: 0);
       final BinaryReader reader = BinaryReader(bytes);
       final HeadTable head = parseHead(reader);
       expect(head.indexToLocFormat, equals(0));
@@ -259,11 +253,8 @@ void main() {
       ); // glyph 1 offset = 0x0100 * 2 = 0x0200
       view.setUint16(4, 0x0200, Endian.big); // glyph 2 (sentinel)
       final BinaryReader reader = BinaryReader(bytes);
-      final List<int> loca = parseLoca(
-        reader,
-        numGlyphs: 2,
-        indexToLocFormat: 0,
-      );
+      final List<int> loca =
+          parseLoca(reader, numGlyphs: 2, indexToLocFormat: 0);
       expect(loca[1], equals(0x0200));
     });
 
@@ -274,11 +265,8 @@ void main() {
       view.setUint32(4, 0x00001234, Endian.big);
       view.setUint32(8, 0x00002000, Endian.big);
       final BinaryReader reader = BinaryReader(bytes);
-      final List<int> loca = parseLoca(
-        reader,
-        numGlyphs: 2,
-        indexToLocFormat: 1,
-      );
+      final List<int> loca =
+          parseLoca(reader, numGlyphs: 2, indexToLocFormat: 1);
       expect(loca[1], equals(0x00001234));
     });
 
@@ -289,11 +277,8 @@ void main() {
       view.setUint32(4, 100, Endian.big);
       view.setUint32(8, 100, Endian.big); // glyph 1 is zero-length
       final BinaryReader reader = BinaryReader(bytes);
-      final List<int> loca = parseLoca(
-        reader,
-        numGlyphs: 2,
-        indexToLocFormat: 1,
-      );
+      final List<int> loca =
+          parseLoca(reader, numGlyphs: 2, indexToLocFormat: 1);
       expect(loca[1], equals(loca[2]));
     });
   });
@@ -387,8 +372,7 @@ void main() {
         0x00, 0x00, 0x00, 0x00, 0x00, 0x64, 0x00, 0x64,
         0x00, 0x02, // endPts[0] = 2 (3 points)
         0x00, 0x00, // instructionLength
-        0x37,
-        0x37 | 0x08,
+        0x37, 0x37 | 0x08,
         0x01, // flag, flag+repeat, repeat-count=1 -> 3 flags total
         0x0A, 0x05, 0x05, // x deltas
         0x05, 0x05, 0x05, // y deltas

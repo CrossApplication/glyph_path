@@ -35,16 +35,16 @@ class FontParser {
     List<int>? locaOffsets,
     Uint8List? glyfData,
     CffFont? cffFont,
-  }) : _head = head,
-       _hhea = hhea,
-       _charToGlyph = charToGlyph,
-       _hmtx = hmtx,
-       _numGlyphs = numGlyphs,
-       _kernPairs = kernPairs,
-       _gsubTable = gsubTable,
-       _locaOffsets = locaOffsets,
-       _glyfData = glyfData,
-       _cffFont = cffFont;
+  })  : _head = head,
+        _hhea = hhea,
+        _charToGlyph = charToGlyph,
+        _hmtx = hmtx,
+        _numGlyphs = numGlyphs,
+        _kernPairs = kernPairs,
+        _gsubTable = gsubTable,
+        _locaOffsets = locaOffsets,
+        _glyfData = glyfData,
+        _cffFont = cffFont;
   final HeadTable _head;
   final HheaTable _hhea;
   final Map<int, int> _charToGlyph;
@@ -99,10 +99,8 @@ class FontParser {
 
     final BinaryReader reader = BinaryReader(fontBytes);
     final OffsetTable offsetTable = parseOffsetTable(reader);
-    final Map<String, TableEntry> tableDir = parseTableDirectory(
-      reader,
-      offsetTable.numTables,
-    );
+    final Map<String, TableEntry> tableDir =
+        parseTableDirectory(reader, offsetTable.numTables);
 
     TableEntry requireTable(String tag) {
       final TableEntry? entry = tableDir[tag];
@@ -138,9 +136,8 @@ class FontParser {
     );
 
     final TableEntry? kernEntry = tableDir['kern'];
-    final Map<int, int> kernPairs = kernEntry != null
-        ? parseKern(reader, kernEntry.offset)
-        : <int, int>{};
+    final Map<int, int> kernPairs =
+        kernEntry != null ? parseKern(reader, kernEntry.offset) : <int, int>{};
 
     // GPOS PairPos values take precedence over kern table values.
     final TableEntry? gposEntry = tableDir['GPOS'];
@@ -349,9 +346,8 @@ class FontParser {
 
     final List<int> glyphIds = _resolveGlyphIds(text, ligatures: ligatures);
 
-    final BinaryReader? sharedReader = _glyfData != null
-        ? BinaryReader(_glyfData)
-        : null;
+    final BinaryReader? sharedReader =
+        _glyfData != null ? BinaryReader(_glyfData!) : null;
 
     for (int i = 0; i < glyphIds.length; i++) {
       final int glyphId = glyphIds[i];
@@ -381,9 +377,8 @@ class FontParser {
 
   List<int> _resolveGlyphIds(String text, {required bool ligatures}) {
     final List<int> runes = text.runes.toList();
-    final List<int> glyphIds = runes
-        .map((int r) => _charToGlyph[r] ?? 0)
-        .toList();
+    final List<int> glyphIds =
+        runes.map((int r) => _charToGlyph[r] ?? 0).toList();
     return applyLigatures(glyphIds, _gsubTable, enabled: ligatures);
   }
 
@@ -424,11 +419,8 @@ class FontParser {
         _glyphCache[glyphId] = fontUnitCmds;
       }
 
-      final List<PathCommand> offsetFreeScaled = _applyScaleOffset(
-        fontUnitCmds,
-        scale,
-        0.0,
-      );
+      final List<PathCommand> offsetFreeScaled =
+          _applyScaleOffset(fontUnitCmds, scale, 0.0);
       _scaledCache.putIfAbsent(
         glyphId,
         () => <double, List<PathCommand>>{},
@@ -494,7 +486,7 @@ class FontParser {
     visited.add(glyphId);
 
     final int start = _locaOffsets![glyphId];
-    final int end = _locaOffsets[glyphId + 1];
+    final int end = _locaOffsets![glyphId + 1];
     if (start == end) {
       visited.remove(glyphId);
       return;
@@ -522,9 +514,8 @@ class FontParser {
     final GlyphData glyph = parseGlyph(reader);
 
     if (glyph is SimpleGlyph) {
-      final List<PathCommand> fontUnitCmds = _parseSimpleGlyphToFontUnits(
-        glyph,
-      );
+      final List<PathCommand> fontUnitCmds =
+          _parseSimpleGlyphToFontUnits(glyph);
       _glyphCache[glyphId] = fontUnitCmds;
       commands.addAll(
         _applyScaleOffset(
@@ -743,7 +734,11 @@ class FontParser {
       if (!curr.onCurve && !next.onCurve) {
         // Insert implicit on-curve midpoint
         result.add(
-          GlyphPoint((curr.x + next.x) / 2, (curr.y + next.y) / 2, true),
+          GlyphPoint(
+            (curr.x + next.x) / 2,
+            (curr.y + next.y) / 2,
+            true,
+          ),
         );
       }
     }

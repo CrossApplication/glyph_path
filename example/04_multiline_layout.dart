@@ -8,8 +8,7 @@ const double _fontSize = 36.0;
 const double _maxWidth = 400.0;
 const double _sectionGap = 40.0;
 
-const String _sampleText =
-    'The quick brown fox jumps over the lazy dog. '
+const String _sampleText = 'The quick brown fox jumps over the lazy dog. '
     'Pack my box with five dozen liquor jugs.';
 
 void main() {
@@ -44,11 +43,14 @@ void main() {
     alignment: TextAlign.right,
   );
 
-  final TextLayoutResult combined = _mergeLayouts(<TextLayoutResult>[
-    left,
-    center,
-    right,
-  ], gap: _sectionGap);
+  final TextLayoutResult combined = _mergeLayouts(
+    <TextLayoutResult>[
+      left,
+      center,
+      right,
+    ],
+    gap: _sectionGap,
+  );
   writeSvgFromLayout(_outputPath, combined);
   stdout.writeln('Written: $_outputPath');
 }

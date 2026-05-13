@@ -57,10 +57,8 @@ void main() {
       final FontParser arialFont = FontParser.parse(fontFile.readAsBytesSync());
       // 'é', 'ü', 'ñ' are composite glyphs in Arial (base letter + diacritic).
       for (final String ch in <String>['é', 'ü', 'ñ']) {
-        final TextPathResult result = arialFont.generatePath(
-          ch,
-          fontSize: 24.0,
-        );
+        final TextPathResult result =
+            arialFont.generatePath(ch, fontSize: 24.0);
         expect(
           result.commands,
           isNotEmpty,
@@ -80,14 +78,10 @@ void main() {
         return;
       }
       final FontParser arialFont = FontParser.parse(fontFile.readAsBytesSync());
-      final TextPathResult baseResult = arialFont.generatePath(
-        'e',
-        fontSize: 24.0,
-      );
-      final TextPathResult compositeResult = arialFont.generatePath(
-        'é',
-        fontSize: 24.0,
-      );
+      final TextPathResult baseResult =
+          arialFont.generatePath('e', fontSize: 24.0);
+      final TextPathResult compositeResult =
+          arialFont.generatePath('é', fontSize: 24.0);
       // 'é' = 'e' + combining accent → should have more path commands.
       expect(
         compositeResult.commands.length,
@@ -113,10 +107,8 @@ void main() {
       final File fontFile = File(arialPath);
       if (!fontFile.existsSync()) return;
       final FontParser arialFont = FontParser.parse(fontFile.readAsBytesSync());
-      final TextPathResult result = arialFont.generatePath(
-        'AV',
-        fontSize: 24.0,
-      );
+      final TextPathResult result =
+          arialFont.generatePath('AV', fontSize: 24.0);
       expect(result.commands, isNotEmpty);
     });
 

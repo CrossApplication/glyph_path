@@ -37,21 +37,21 @@ String _buildSvg(TextPathResult result) {
       case LineTo(:final double x, :final double y):
         track(x, y);
       case QuadTo(
-        :final double controlX,
-        :final double controlY,
-        :final double x,
-        :final double y,
-      ):
+          :final double controlX,
+          :final double controlY,
+          :final double x,
+          :final double y,
+        ):
         track(controlX, controlY);
         track(x, y);
       case CubicTo(
-        :final double control1X,
-        :final double control1Y,
-        :final double control2X,
-        :final double control2Y,
-        :final double x,
-        :final double y,
-      ):
+          :final double control1X,
+          :final double control1Y,
+          :final double control2X,
+          :final double control2Y,
+          :final double x,
+          :final double y,
+        ):
         track(control1X, control1Y);
         track(control2X, control2Y);
         track(x, y);
@@ -117,21 +117,21 @@ String _buildSvgFromLayout(TextLayoutResult result) {
         case LineTo(:final double x, :final double y):
           track(x, b - y);
         case QuadTo(
-          :final double controlX,
-          :final double controlY,
-          :final double x,
-          :final double y,
-        ):
+            :final double controlX,
+            :final double controlY,
+            :final double x,
+            :final double y,
+          ):
           track(controlX, b - controlY);
           track(x, b - y);
         case CubicTo(
-          :final double control1X,
-          :final double control1Y,
-          :final double control2X,
-          :final double control2Y,
-          :final double x,
-          :final double y,
-        ):
+            :final double control1X,
+            :final double control1Y,
+            :final double control2X,
+            :final double control2Y,
+            :final double x,
+            :final double y,
+          ):
           track(control1X, b - control1Y);
           track(control2X, b - control2Y);
           track(x, b - y);

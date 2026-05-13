@@ -97,9 +97,8 @@ class TextLayout {
     final double scale = fontSize / _font.unitsPerEm;
     final double lineHeight =
         (_font.ascender - _font.descender + _font.lineGap) * scale;
-    final double? effectiveMaxWidth = (maxWidth != null && maxWidth > 0)
-        ? maxWidth
-        : null;
+    final double? effectiveMaxWidth =
+        (maxWidth != null && maxWidth > 0) ? maxWidth : null;
 
     final List<String> paragraphs = text.split('\n');
     final List<String> lineTexts = <String>[];
@@ -159,8 +158,7 @@ class TextLayout {
     if (alignment == TextAlign.left) {
       alignedLines = lines;
     } else {
-      final double referenceWidth =
-          effectiveMaxWidth ??
+      final double referenceWidth = effectiveMaxWidth ??
           lines.fold<double>(
             0.0,
             (double max, TextLineResult line) =>
@@ -169,11 +167,14 @@ class TextLayout {
       alignedLines = <TextLineResult>[
         for (final TextLineResult line in lines)
           TextLineResult(
-            commands: _applyXOffset(line.commands, switch (alignment) {
-              TextAlign.left => 0.0,
-              TextAlign.center => (referenceWidth - line.lineWidth) / 2,
-              TextAlign.right => referenceWidth - line.lineWidth,
-            }),
+            commands: _applyXOffset(
+              line.commands,
+              switch (alignment) {
+                TextAlign.left => 0.0,
+                TextAlign.center => (referenceWidth - line.lineWidth) / 2,
+                TextAlign.right => referenceWidth - line.lineWidth,
+              },
+            ),
             baselineY: line.baselineY,
             lineWidth: line.lineWidth,
           ),
@@ -201,7 +202,7 @@ class TextLayout {
               :final double controlX,
               :final double controlY,
               :final double x,
-              :final double y,
+              :final double y
             ) =>
               QuadTo(controlX + dx, controlY, x + dx, y),
             CubicTo(
