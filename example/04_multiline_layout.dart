@@ -15,7 +15,7 @@ void main() {
   final File fontFile = File(_fontPath);
   if (!fontFile.existsSync()) {
     stderr.writeln('Error: font not found at $_fontPath\n'
-        'This example requires Arial, which ships with macOS at that path.');
+        'This example requires the Noto Sans font file at $_fontPath.');
     exit(1);
   }
 
