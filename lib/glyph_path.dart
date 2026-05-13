@@ -10,3 +10,5 @@ export 'src/text_layout.dart';
 export 'src/exporters/pdf_content_stream_exporter.dart';
 export 'src/exporters/json_exporter.dart';
 export 'src/exporters/svg_exporter.dart';
+export 'src/exporters/ui_path_exporter_stub.dart'
+    if (dart.library.ui) 'src/exporters/ui_path_exporter.dart';
