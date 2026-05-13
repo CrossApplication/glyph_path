@@ -23,6 +23,9 @@ class BinaryReader {
   /// Current byte offset for sequential reads.
   int position = 0;
 
+  /// Total number of bytes in the buffer.
+  int get length => _data.length;
+
   /// Reads one unsigned byte and advances [position] by 1.
   int readUint8() {
     _checkBounds(1);

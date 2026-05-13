@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 import 'package:test/test.dart';
 import 'package:glyph_path/src/binary_reader.dart';
+import 'package:glyph_path/src/font_header.dart';
 import 'package:glyph_path/src/tables/gsub_table.dart';
 
 // ---------------------------------------------------------------------------
@@ -343,6 +344,12 @@ void main() {
       final GsubTable result = parseGsub(reader, 0)!;
       // liga indices exist but the lookup type is 1, so it gets skipped
       expect(result.lookups, isEmpty);
+    });
+
+    test('throws FontParseException when tableOffset + 10 exceeds buffer length', () {
+      // 9 bytes — one byte short of the 10-byte GSUB header minimum.
+      final BinaryReader reader = BinaryReader(Uint8List(9));
+      expect(() => parseGsub(reader, 0), throwsA(isA<FontParseException>()));
     });
 
     test('returns empty lookups when no liga feature present', () {

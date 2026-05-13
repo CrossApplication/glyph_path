@@ -100,6 +100,21 @@ void main() {
     });
   });
 
+  group('BinaryReader.length', () {
+    test('returns total buffer byte count', () {
+      final BinaryReader reader =
+          BinaryReader(Uint8List.fromList(<int>[0x01, 0x02, 0x03, 0x04, 0x05, 0x06]));
+      expect(reader.length, equals(6));
+    });
+
+    test('is independent of cursor position', () {
+      final BinaryReader reader =
+          BinaryReader(Uint8List.fromList(<int>[0x01, 0x02, 0x03, 0x04, 0x05, 0x06]));
+      reader.seek(4);
+      expect(reader.length, equals(6));
+    });
+  });
+
   group('BinaryReader random access', () {
     test('readUint16At does not move cursor', () {
       final Uint8List data = Uint8List.fromList(<int>[0x00, 0x00, 0x00, 0x00, 0x01, 0xFF]);

@@ -3,6 +3,7 @@
 /// Only Lookup Type 4 (Ligature Substitution) is supported.
 /// Lookups are filtered to those referenced by the `liga` (Standard Ligatures) feature.
 import '../binary_reader.dart';
+import '../font_header.dart';
 
 /// A single ligature substitution rule.
 ///
@@ -93,8 +94,8 @@ int _lookupCoverageFormat2(
 ///
 /// Returns `null` if the table cannot be parsed or contains no usable data.
 GsubTable? parseGsub(BinaryReader reader, int tableOffset) {
-  if (tableOffset + 10 > reader.position) {
-    // Validate enough bytes exist by attempting to read the header.
+  if (tableOffset + 10 > reader.length) {
+    throw FontParseException('GSUB table too short');
   }
 
   final int majorVersion = reader.readUint16At(tableOffset);
