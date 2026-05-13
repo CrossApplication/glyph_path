@@ -2,7 +2,7 @@
 
 analyzer:
   exclude:
-    - example/07_flutter_canvas.dart
+    - example/06_flutter_canvas.dart
 
 linter:
   rules:
