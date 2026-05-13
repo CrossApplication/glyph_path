@@ -51,6 +51,7 @@ dependencies:
 
 ```dart
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:glyph_path/glyph_path.dart';
 
 void main() {
