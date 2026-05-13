@@ -48,5 +48,15 @@ void main() {
       expect(svg, contains('L 10 0'));
       expect(svg, contains('Z'));
     });
+
+    test('floating-point noise is rounded to 4 decimal places', () {
+      final TextPathResult result = result0(<PathCommand>[MoveTo(49.583999999999996, 0.0)]);
+      expect(result.toSvgPathData(), contains('49.584'));
+    });
+
+    test('integer coordinates are emitted without decimal point', () {
+      final TextPathResult result = result0(<PathCommand>[LineTo(100.0, 200.0)]);
+      expect(result.toSvgPathData(), equals('L 100 200'));
+    });
   });
 }

@@ -1,5 +1,6 @@
 /// Extension that converts a [TextPathResult] to a PDF content stream path string.
 import '../path_commands.dart';
+import 'fmt_coord.dart';
 
 /// Exports a [TextPathResult] as a PDF content stream path operator string.
 extension PdfContentStreamExporter on TextPathResult {
@@ -25,13 +26,13 @@ extension PdfContentStreamExporter on TextPathResult {
 
       switch (cmd) {
         case MoveTo(:final double x, :final double y):
-          buffer.write('${_fmt(x)} ${_fmt(y)} m');
+          buffer.write('${fmtCoord(x)} ${fmtCoord(y)} m');
           currentX = x;
           currentY = y;
           subpathStartX = x;
           subpathStartY = y;
         case LineTo(:final double x, :final double y):
-          buffer.write('${_fmt(x)} ${_fmt(y)} l');
+          buffer.write('${fmtCoord(x)} ${fmtCoord(y)} l');
           currentX = x;
           currentY = y;
         case QuadTo(:final double controlX, :final double controlY, :final double x, :final double y):
@@ -41,7 +42,7 @@ extension PdfContentStreamExporter on TextPathResult {
           final double cp2x = x + 2 / 3 * (controlX - x);
           final double cp2y = y + 2 / 3 * (controlY - y);
           buffer.write(
-              '${_fmt(cp1x)} ${_fmt(cp1y)} ${_fmt(cp2x)} ${_fmt(cp2y)} ${_fmt(x)} ${_fmt(y)} c',);
+              '${fmtCoord(cp1x)} ${fmtCoord(cp1y)} ${fmtCoord(cp2x)} ${fmtCoord(cp2y)} ${fmtCoord(x)} ${fmtCoord(y)} c',);
           currentX = x;
           currentY = y;
         case CubicTo(
@@ -53,7 +54,7 @@ extension PdfContentStreamExporter on TextPathResult {
             :final double y
           ):
           buffer.write(
-              '${_fmt(control1X)} ${_fmt(control1Y)} ${_fmt(control2X)} ${_fmt(control2Y)} ${_fmt(x)} ${_fmt(y)} c',);
+              '${fmtCoord(control1X)} ${fmtCoord(control1Y)} ${fmtCoord(control2X)} ${fmtCoord(control2Y)} ${fmtCoord(x)} ${fmtCoord(y)} c',);
           currentX = x;
           currentY = y;
         case ClosePath():
@@ -67,7 +68,3 @@ extension PdfContentStreamExporter on TextPathResult {
   }
 }
 
-String _fmt(double v) {
-  if (v == v.truncateToDouble()) return v.toInt().toString();
-  return v.toString();
-}

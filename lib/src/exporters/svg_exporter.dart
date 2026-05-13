@@ -1,5 +1,6 @@
 /// Extension that converts a [TextPathResult] to an SVG path data string.
 import '../path_commands.dart';
+import 'fmt_coord.dart';
 
 /// Exports a [TextPathResult] as an SVG `d` attribute string.
 extension SvgExporter on TextPathResult {
@@ -12,16 +13,11 @@ extension SvgExporter on TextPathResult {
   }
 }
 
-String _fmt(double v) {
-  if (v == v.truncateToDouble()) return v.toInt().toString();
-  return v.toString();
-}
-
 String _commandToSvg(PathCommand cmd) => switch (cmd) {
-      MoveTo(:final double x, :final double y) => 'M ${_fmt(x)} ${_fmt(y)}',
-      LineTo(:final double x, :final double y) => 'L ${_fmt(x)} ${_fmt(y)}',
+      MoveTo(:final double x, :final double y) => 'M ${fmtCoord(x)} ${fmtCoord(y)}',
+      LineTo(:final double x, :final double y) => 'L ${fmtCoord(x)} ${fmtCoord(y)}',
       QuadTo(:final double controlX, :final double controlY, :final double x, :final double y) =>
-        'Q ${_fmt(controlX)} ${_fmt(controlY)} ${_fmt(x)} ${_fmt(y)}',
+        'Q ${fmtCoord(controlX)} ${fmtCoord(controlY)} ${fmtCoord(x)} ${fmtCoord(y)}',
       CubicTo(
         :final double control1X,
         :final double control1Y,
@@ -30,6 +26,6 @@ String _commandToSvg(PathCommand cmd) => switch (cmd) {
         :final double x,
         :final double y
       ) =>
-        'C ${_fmt(control1X)} ${_fmt(control1Y)} ${_fmt(control2X)} ${_fmt(control2Y)} ${_fmt(x)} ${_fmt(y)}',
+        'C ${fmtCoord(control1X)} ${fmtCoord(control1Y)} ${fmtCoord(control2X)} ${fmtCoord(control2Y)} ${fmtCoord(x)} ${fmtCoord(y)}',
       ClosePath() => 'Z',
     };
