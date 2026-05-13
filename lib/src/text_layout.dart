@@ -76,7 +76,7 @@ class TextLayoutResult {
 /// ```
 class TextLayout {
 
-  /// Creates a [TextLayout] that uses [font] for glyph metrics and path data.
+  /// Creates a [TextLayout] that uses a [FontParser] for glyph metrics and path data.
   TextLayout(this._font);
   final FontParser _font;
 
