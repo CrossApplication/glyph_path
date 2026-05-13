@@ -224,10 +224,22 @@ The [`example/`](example/) directory contains runnable examples (01–05 via `da
 
 ## Contributing
 
-Contributions are welcome! Feel free to open an issue or submit a pull request if you have suggestions or bug fixes.
+Contributions are welcome! If you want to contribute code, please follow these steps to set up your local environment:
 
-To regenerate the preview SVGs in `doc/`, run:
+1.  **Activate Pre-commit Hooks**: Run the following command once to ensure your changes are automatically formatted and fixed before committing:
+    ```sh
+    sh scripts/setup-hooks.sh
+    ```
+    This creates a symlink from `.git/hooks/pre-commit` to `scripts/pre-commit`.
 
-```sh
-dart run example/generate_preview_svgs.dart
-```
+2.  **Testing**: Run tests to ensure your changes don't break existing functionality:
+    ```sh
+    dart test
+    ```
+
+3.  **Regenerate Previews**: If you've modified the layout or rendering logic, please update the preview SVGs:
+    ```sh
+    dart run example/generate_preview_svgs.dart
+    ```
+
+Feel free to open an issue or submit a pull request for any suggestions or bug fixes.

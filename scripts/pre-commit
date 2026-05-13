@@ -1,0 +1,20 @@
+#!/bin/sh
+set -e
+
+STAGED_DART_FILES=$(git diff --cached --name-only --diff-filter=ACM | grep '\.dart$' || true)
+
+if [ -z "$STAGED_DART_FILES" ]; then
+  exit 0
+fi
+
+echo "Running pre-commit hooks for Dart..."
+
+fvm dart fix --apply $STAGED_DART_FILES
+
+# shellcheck disable=SC2086
+fvm dart format $STAGED_DART_FILES
+
+# shellcheck disable=SC2086
+git add $STAGED_DART_FILES
+
+echo "Pre-commit checks passed."
