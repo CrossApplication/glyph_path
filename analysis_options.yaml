@@ -85,7 +85,5 @@ linter:
     - prefer_single_quotes
     # Recommends placing constructors first in a class definition.
     - sort_constructors_first
-    # Avoids local identifiers that start with an underscore (_).
-    - no_leading_underscores_for_local_identifiers
     # Recommends using the modern function type syntax for parameters.
     - use_function_type_syntax_for_parameters
