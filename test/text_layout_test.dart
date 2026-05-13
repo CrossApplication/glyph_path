@@ -397,5 +397,38 @@ void main() {
       final TextLayoutResult resultRight = layout.layout('A', fontSize: 1000.0, alignment: TextAlign.right);
       expect(resultRight.alignment, equals(TextAlign.right));
     });
+
+    test('center alignment with maxWidth<=0 behaves identically to maxWidth: null', () {
+      // maxWidth=0 and maxWidth=-1 must be treated as "no constraint":
+      // referenceWidth should be the widest line, not the non-positive value.
+      // 'AA' lineWidth=1200, 'A' lineWidth=600; referenceWidth should be 1200.
+      final TextLayoutResult withNull =
+          layout.layout('AA\nA', fontSize: 1000.0, alignment: TextAlign.center);
+      final TextLayoutResult withZero =
+          layout.layout('AA\nA', fontSize: 1000.0, alignment: TextAlign.center, maxWidth: 0);
+      final TextLayoutResult withNegative =
+          layout.layout('AA\nA', fontSize: 1000.0, alignment: TextAlign.center, maxWidth: -100);
+
+      for (int i = 0; i < withNull.lines.length; i++) {
+        if (withNull.lines[i].commands.isEmpty) continue;
+        final double xNull = (withNull.lines[i].commands.first as MoveTo).x;
+        final double xZero = (withZero.lines[i].commands.first as MoveTo).x;
+        final double xNeg = (withNegative.lines[i].commands.first as MoveTo).x;
+        expect(xZero, closeTo(xNull, 0.001),
+            reason: 'maxWidth=0 line $i should match maxWidth=null');
+        expect(xNeg, closeTo(xNull, 0.001),
+            reason: 'maxWidth=-100 line $i should match maxWidth=null');
+      }
+    });
+
+    test('right alignment with maxWidth<=0 uses widest line as reference, not non-positive value', () {
+      // 'A' lineWidth=600; with maxWidth=0 the offset should not be 0-600=-600.
+      // It should fall back to referenceWidth=600 → offset=0.
+      final TextLayoutResult result =
+          layout.layout('A', fontSize: 1000.0, alignment: TextAlign.right, maxWidth: 0);
+      final MoveTo first = result.lines.first.commands.first as MoveTo;
+      // referenceWidth falls back to lineWidth=600 → dx = 600-600 = 0
+      expect(first.x, closeTo(0.0, 0.001));
+    });
   });
 }

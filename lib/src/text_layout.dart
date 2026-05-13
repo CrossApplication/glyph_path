@@ -98,15 +98,17 @@ class TextLayout {
     final double scale = fontSize / _font.unitsPerEm;
     final double lineHeight =
         (_font.ascender - _font.descender + _font.lineGap) * scale;
+    final double? effectiveMaxWidth =
+        (maxWidth != null && maxWidth > 0) ? maxWidth : null;
 
     final List<String> paragraphs = text.split('\n');
     final List<String> lineTexts = <String>[];
 
     for (final String para in paragraphs) {
-      if (maxWidth != null && maxWidth > 0) {
+      if (effectiveMaxWidth != null) {
         lineTexts.addAll(_wrapParagraph(
           para,
-          maxWidth,
+          effectiveMaxWidth,
           fontSize: fontSize,
           kerning: kerning,
           ligatures: ligatures,
@@ -151,7 +153,7 @@ class TextLayout {
     if (alignment == TextAlign.left) {
       alignedLines = lines;
     } else {
-      final double referenceWidth = maxWidth ??
+      final double referenceWidth = effectiveMaxWidth ??
           lines.fold<double>(
               0.0, (double max, TextLineResult line) => line.lineWidth > max ? line.lineWidth : max,);
       alignedLines = <TextLineResult>[
