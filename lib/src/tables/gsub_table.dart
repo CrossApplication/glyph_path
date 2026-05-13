@@ -92,7 +92,9 @@ int _lookupCoverageFormat2(
 /// Parses the `GSUB` table starting at [tableOffset] and returns a [GsubTable]
 /// containing only Lookup Type 4 entries referenced by the `liga` feature.
 ///
-/// Returns `null` if the table cannot be parsed or contains no usable data.
+/// Returns `null` only when `majorVersion != 1`.
+/// Returns a non-null empty [GsubTable] when the `liga` feature is absent.
+/// Throws [FontParseException] if the buffer is too short to contain the header.
 GsubTable? parseGsub(BinaryReader reader, int tableOffset) {
   if (tableOffset + 10 > reader.length) {
     throw FontParseException('GSUB table too short');
