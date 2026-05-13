@@ -25,4 +25,3 @@ environment:
 
 dev_dependencies:
   test: ^1.25.0
-  pdf: ^3.10.0

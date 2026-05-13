@@ -3,7 +3,7 @@ import 'package:glyph_path/glyph_path.dart';
 import 'utils.dart';
 
 const String _fontPath = 'example/fonts/NotoSans-Regular.ttf';
-const String _outputPath = 'example/04_multiline_alignment.svg';
+const String _outputPath = 'example/04_multiline_layout.svg';
 const double _fontSize = 36.0;
 const double _maxWidth = 400.0;
 const double _sectionGap = 40.0;

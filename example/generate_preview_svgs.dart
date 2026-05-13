@@ -28,7 +28,7 @@ void main() {
   writeSvg('doc/preview_latin.svg', latin);
   stdout.writeln('Written: doc/preview_latin.svg');
 
-  // preview_cjk.svg — CJK / Japanese text (requires Arial Unicode for CJK glyphs)
+   // preview_cjk.svg — CJK / Japanese text (requires NotoSansJP-Regular.ttf for CJK glyphs)
   final TextPathResult cjk = cjkFont.generatePath('日本語テキスト', fontSize: 48.0);
   writeSvg('doc/preview_cjk.svg', cjk);
   stdout.writeln('Written: doc/preview_cjk.svg');

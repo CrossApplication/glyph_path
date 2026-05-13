@@ -31,5 +31,6 @@ doc/api/
 # Generated outputs (Examples / Previews)
 # ----------------------------------------------------------------------------
 *.pdf
-!example/05_pdf_integration.pdf
 *.log
+example/*.svg
+example/*.json

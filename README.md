@@ -163,7 +163,7 @@ Future<TextPathResult> loadGlyphPath() async {
 }
 ```
 
-See [`example/07_flutter_canvas.dart`](example/07_flutter_canvas.dart) for a complete
+See [`example/06_flutter_canvas.dart`](example/06_flutter_canvas.dart) for a complete
 `StatefulWidget` + `FutureBuilder` integration example.
 
 ### JSON export
@@ -210,23 +210,22 @@ BSD 3-Clause — see [LICENSE](LICENSE).
 
 ## Examples
 
-The [`example/`](example/) directory contains runnable examples (01–06 via `dart run`; 07 requires a Flutter project):
+The [`example/`](example/) directory contains runnable examples (01–05 via `dart run`; 06 requires a Flutter project):
 
 | File | Description |
 |---|---|
-| [`01_basic_latin.dart`](example/01_basic_latin.dart) | Basic ASCII text → SVG using `generatePath()` |
-| [`02_cjk_japanese.dart`](example/02_cjk_japanese.dart) | CJK / Japanese text rendering |
-| [`03_font_features.dart`](example/03_font_features.dart) | Kerning and ligature substitution |
-| [`04_multiline_alignment.dart`](example/04_multiline_alignment.dart) | Multi-line layout with left / center / right alignment |
-| [`05_pdf_integration.dart`](example/05_pdf_integration.dart) | Rendering glyphs into a PDF document via the `pdf` package |
-| [`06_json_export.dart`](example/06_json_export.dart) | Exporting path commands to a JSON file |
-| [`07_flutter_canvas.dart`](example/07_flutter_canvas.dart) | Flutter `CustomPainter` integration using `toUiPath()` — copy into a Flutter project to run |
+| [`01_basic_usage.dart`](example/01_basic_usage.dart) | Core API: `generatePath()` + `PathCommand` iteration + `measureText()` |
+| [`02_svg_export.dart`](example/02_svg_export.dart) | SVG output via `toSvgPathData()` — Latin and CJK text in one script |
+| [`03_pdf_content_stream.dart`](example/03_pdf_content_stream.dart) | Built-in PDF operator export via `toPdfContentStream()` |
+| [`04_multiline_layout.dart`](example/04_multiline_layout.dart) | Multi-line layout with left / center / right alignment using `TextLayout` |
+| [`05_json_export.dart`](example/05_json_export.dart) | Serialising path commands to JSON via `toJson()` |
+| [`06_flutter_canvas.dart`](example/06_flutter_canvas.dart) | Flutter `CustomPainter` integration using `toUiPath()` — copy into a Flutter project to run |
 
 ## Contributing
 
 Contributions are welcome! Feel free to open an issue or submit a pull request if you have suggestions or bug fixes.
 
-To regenerate the preview SVGs in `docs/`, run:
+To regenerate the preview SVGs in `doc/`, run:
 
 ```sh
 dart run example/generate_preview_svgs.dart

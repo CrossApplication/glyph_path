@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:glyph_path/glyph_path.dart';
 
 const String _fontPath = 'example/fonts/NotoSans-Regular.ttf';
-const String _outputPath = 'example/06_json_export.json';
+const String _outputPath = 'example/05_json_export.json';
 
 void main() {
   final File fontFile = File(_fontPath);
