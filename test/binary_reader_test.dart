@@ -115,6 +115,16 @@ void main() {
     });
   });
 
+  group('BinaryReader.debugAllocationCount', () {
+    setUp(BinaryReader.resetDebugAllocationCount);
+
+    test('increments count on each instantiation in debug build', () {
+      BinaryReader(Uint8List.fromList(<int>[0x00]));
+      BinaryReader(Uint8List.fromList(<int>[0x01]));
+      expect(BinaryReader.debugAllocationCount, equals(2));
+    });
+  });
+
   group('BinaryReader random access', () {
     test('readUint16At does not move cursor', () {
       final Uint8List data = Uint8List.fromList(<int>[0x00, 0x00, 0x00, 0x00, 0x01, 0xFF]);

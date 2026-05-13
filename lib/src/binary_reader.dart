@@ -9,15 +9,25 @@ class BinaryReader {
 
   /// Creates a reader over [data].
   BinaryReader(this._data) : _view = ByteData.sublistView(_data) {
-    debugAllocationCount++;
+    assert(() {
+      debugAllocationCount++;
+      return true;
+    }());
   }
   final Uint8List _data;
   final ByteData _view;
 
   /// Number of [BinaryReader] instances created since the last [resetDebugAllocationCount] call.
+  ///
+  /// This counter is incremented only in debug builds (when asserts are enabled,
+  /// e.g. `dart test` or Flutter debug/profile mode). In release builds it is
+  /// always `0`. Do not rely on this value in production code.
   static int debugAllocationCount = 0;
 
   /// Resets [debugAllocationCount] to zero.
+  ///
+  /// Intended for use in tests only. In release builds [debugAllocationCount]
+  /// is always `0` regardless of how many instances have been created.
   static void resetDebugAllocationCount() => debugAllocationCount = 0;
 
   /// Current byte offset for sequential reads.
