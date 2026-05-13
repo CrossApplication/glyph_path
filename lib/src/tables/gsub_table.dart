@@ -37,7 +37,12 @@ class GsubTable {
   /// Creates a [GsubTable] with the given lookup indices and lookup data.
   const GsubTable({required this.ligaLookupIndices, required this.lookups});
 
-  /// Indices into [lookups] that correspond to the `liga` feature.
+  /// Raw LookupList indices referenced by the GSUB `liga` feature.
+  ///
+  /// These are zero-based indices into the GSUB LookupList, not indices into
+  /// [lookups]. Because [lookups] contains only Type 4 entries, a value here
+  /// may have no corresponding entry in [lookups] (e.g. when the lookup at
+  /// that index is not Type 4 and was therefore skipped).
   final List<int> ligaLookupIndices;
 
   /// All parsed ligature lookups.

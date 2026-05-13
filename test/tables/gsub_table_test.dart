@@ -372,6 +372,17 @@ void main() {
       expect(result.lookups, isEmpty);
     });
 
+    test('ligaLookupIndices retains original LookupList index even when lookup is skipped', () {
+      // LookupList index [0] is Type 1 (not Type 4), so it gets skipped in
+      // lookups, but ligaLookupIndices must still reflect the raw index from
+      // the GSUB FeatureTable — it is NOT an index into GsubTable.lookups.
+      final Uint8List bytes = _buildGsubTableWithNonType4Lookup();
+      final BinaryReader reader = BinaryReader(bytes);
+      final GsubTable result = parseGsub(reader, 0)!;
+      expect(result.ligaLookupIndices, equals(<int>[0]));
+      expect(result.lookups, isEmpty);
+    });
+
     test('throws FontParseException when tableOffset + 10 exceeds buffer length', () {
       // 9 bytes — one byte short of the 10-byte GSUB header minimum.
       final BinaryReader reader = BinaryReader(Uint8List(9));
