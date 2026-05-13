@@ -12,24 +12,36 @@ Uint8List _buildKernTable(List<(int left, int right, int value)> pairs) {
   int pos = 0;
 
   // Table header
-  v.setUint16(pos, 0, Endian.big); pos += 2; // version = 0
-  v.setUint16(pos, 1, Endian.big); pos += 2; // nTables = 1
+  v.setUint16(pos, 0, Endian.big);
+  pos += 2; // version = 0
+  v.setUint16(pos, 1, Endian.big);
+  pos += 2; // nTables = 1
 
   // Subtable header
-  v.setUint16(pos, 0, Endian.big); pos += 2; // subtable version
-  v.setUint16(pos, subtableLength, Endian.big); pos += 2; // length
-  v.setUint16(pos, 0x0001, Endian.big); pos += 2; // coverage: format=0, horizontal
+  v.setUint16(pos, 0, Endian.big);
+  pos += 2; // subtable version
+  v.setUint16(pos, subtableLength, Endian.big);
+  pos += 2; // length
+  v.setUint16(pos, 0x0001, Endian.big);
+  pos += 2; // coverage: format=0, horizontal
 
   // Format 0 body
-  v.setUint16(pos, pairs.length, Endian.big); pos += 2; // nPairs
-  v.setUint16(pos, 0, Endian.big); pos += 2; // searchRange
-  v.setUint16(pos, 0, Endian.big); pos += 2; // entrySelector
-  v.setUint16(pos, 0, Endian.big); pos += 2; // rangeShift
+  v.setUint16(pos, pairs.length, Endian.big);
+  pos += 2; // nPairs
+  v.setUint16(pos, 0, Endian.big);
+  pos += 2; // searchRange
+  v.setUint16(pos, 0, Endian.big);
+  pos += 2; // entrySelector
+  v.setUint16(pos, 0, Endian.big);
+  pos += 2; // rangeShift
 
   for (final (int, int, int) p in pairs) {
-    v.setUint16(pos, p.$1, Endian.big); pos += 2;
-    v.setUint16(pos, p.$2, Endian.big); pos += 2;
-    v.setInt16(pos, p.$3, Endian.big); pos += 2;
+    v.setUint16(pos, p.$1, Endian.big);
+    pos += 2;
+    v.setUint16(pos, p.$2, Endian.big);
+    pos += 2;
+    v.setInt16(pos, p.$3, Endian.big);
+    pos += 2;
   }
 
   return bytes;
@@ -51,7 +63,10 @@ Uint8List _buildKernTableWithFormat(int format) {
 void main() {
   group('parseKern', () {
     test('parses format 0 pairs correctly', () {
-      final Uint8List bytes = _buildKernTable(<(int, int, int)>[(1, 2, -80), (3, 4, 50)]);
+      final Uint8List bytes = _buildKernTable(<(int, int, int)>[
+        (1, 2, -80),
+        (3, 4, 50),
+      ]);
       final Map<int, int> result = parseKern(BinaryReader(bytes), 0);
       expect(result[(1 << 16) | 2], equals(-80));
       expect(result[(3 << 16) | 4], equals(50));
@@ -65,7 +80,9 @@ void main() {
     });
 
     test('unknown subtable format is skipped without throwing', () {
-      final Uint8List bytes = _buildKernTableWithFormat(2); // format 2 is unknown
+      final Uint8List bytes = _buildKernTableWithFormat(
+        2,
+      ); // format 2 is unknown
       expect(() => parseKern(BinaryReader(bytes), 0), returnsNormally);
       final Map<int, int> result = parseKern(BinaryReader(bytes), 0);
       expect(result, isEmpty);
@@ -73,7 +90,9 @@ void main() {
 
     test('respects tableOffset parameter', () {
       // Prepend 10 garbage bytes before the kern table
-      final Uint8List kernBytes = _buildKernTable(<(int, int, int)>[(5, 6, -40)]);
+      final Uint8List kernBytes = _buildKernTable(<(int, int, int)>[
+        (5, 6, -40),
+      ]);
       final Uint8List bytes = Uint8List(10 + kernBytes.length);
       bytes.setRange(10, 10 + kernBytes.length, kernBytes);
       final Map<int, int> result = parseKern(BinaryReader(bytes), 10);

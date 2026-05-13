@@ -9,7 +9,10 @@ import 'package:glyph_path/src/tables/loca.dart';
 import 'package:glyph_path/src/tables/glyf.dart';
 
 // Builds a minimal head table (54 bytes) with given unitsPerEm and indexToLocFormat.
-Uint8List _buildHeadTable({required int unitsPerEm, required int indexToLocFormat}) {
+Uint8List _buildHeadTable({
+  required int unitsPerEm,
+  required int indexToLocFormat,
+}) {
   final Uint8List bytes = Uint8List(54);
   final ByteData view = ByteData.sublistView(bytes);
   // version (4), fontRevision (4), checkSumAdjustment (4), magicNumber (4) = 16 bytes
@@ -24,7 +27,11 @@ Uint8List _buildHeadTable({required int unitsPerEm, required int indexToLocForma
 }
 
 // Builds a minimal hhea table (36 bytes).
-Uint8List _buildHheaTable({required int ascender, required int descender, required int numberOfHMetrics}) {
+Uint8List _buildHheaTable({
+  required int ascender,
+  required int descender,
+  required int numberOfHMetrics,
+}) {
   final Uint8List bytes = Uint8List(36);
   final ByteData view = ByteData.sublistView(bytes);
   // version (4) at 0
@@ -42,21 +49,30 @@ Uint8List _buildHheaTable({required int ascender, required int descender, requir
 void main() {
   group('parseHead', () {
     test('reads unitsPerEm = 2048 from bytes 18-19', () {
-      final Uint8List bytes = _buildHeadTable(unitsPerEm: 2048, indexToLocFormat: 0);
+      final Uint8List bytes = _buildHeadTable(
+        unitsPerEm: 2048,
+        indexToLocFormat: 0,
+      );
       final BinaryReader reader = BinaryReader(bytes);
       final HeadTable head = parseHead(reader);
       expect(head.unitsPerEm, equals(2048));
     });
 
     test('reads indexToLocFormat = 1 (long offsets)', () {
-      final Uint8List bytes = _buildHeadTable(unitsPerEm: 1000, indexToLocFormat: 1);
+      final Uint8List bytes = _buildHeadTable(
+        unitsPerEm: 1000,
+        indexToLocFormat: 1,
+      );
       final BinaryReader reader = BinaryReader(bytes);
       final HeadTable head = parseHead(reader);
       expect(head.indexToLocFormat, equals(1));
     });
 
     test('reads indexToLocFormat = 0 (short offsets)', () {
-      final Uint8List bytes = _buildHeadTable(unitsPerEm: 1000, indexToLocFormat: 0);
+      final Uint8List bytes = _buildHeadTable(
+        unitsPerEm: 1000,
+        indexToLocFormat: 0,
+      );
       final BinaryReader reader = BinaryReader(bytes);
       final HeadTable head = parseHead(reader);
       expect(head.indexToLocFormat, equals(0));
@@ -66,7 +82,10 @@ void main() {
   group('parseHhea', () {
     test('reads ascender and descender', () {
       final Uint8List bytes = _buildHheaTable(
-          ascender: 2000, descender: -400, numberOfHMetrics: 1000,);
+        ascender: 2000,
+        descender: -400,
+        numberOfHMetrics: 1000,
+      );
       final BinaryReader reader = BinaryReader(bytes);
       final HheaTable hhea = parseHhea(reader);
       expect(hhea.ascender, equals(2000));
@@ -75,7 +94,10 @@ void main() {
 
     test('reads numberOfHMetrics = 1000', () {
       final Uint8List bytes = _buildHheaTable(
-          ascender: 800, descender: -200, numberOfHMetrics: 1000,);
+        ascender: 800,
+        descender: -200,
+        numberOfHMetrics: 1000,
+      );
       final BinaryReader reader = BinaryReader(bytes);
       final HheaTable hhea = parseHhea(reader);
       expect(hhea.numberOfHMetrics, equals(1000));
@@ -117,39 +139,53 @@ void main() {
       final int segCount = startCodes.length;
       // segCountX2, searchRange, entrySelector, rangeShift
       // arrays: endCode[seg] + pad + startCode[seg] + idDelta[seg] + idRangeOffset[seg] + glyphIdArray
-      const int headerSize = 14; // format(2)+length(2)+language(2)+segCountX2(2)+searchRange(2)+entrySelector(2)+rangeShift(2)
+      const int headerSize =
+          14; // format(2)+length(2)+language(2)+segCountX2(2)+searchRange(2)+entrySelector(2)+rangeShift(2)
       final int arraysSize = (segCount * 4 + 1) * 2 + glyphIdArray.length * 2;
       final int totalLength = headerSize + arraysSize;
       final Uint8List bytes = Uint8List(totalLength);
       final ByteData view = ByteData.sublistView(bytes);
       int pos = 0;
-      view.setUint16(pos, 4, Endian.big); pos += 2; // format
-      view.setUint16(pos, totalLength, Endian.big); pos += 2; // length
-      view.setUint16(pos, 0, Endian.big); pos += 2; // language
-      view.setUint16(pos, segCount * 2, Endian.big); pos += 2; // segCountX2
-      view.setUint16(pos, 0, Endian.big); pos += 2; // searchRange
-      view.setUint16(pos, 0, Endian.big); pos += 2; // entrySelector
-      view.setUint16(pos, 0, Endian.big); pos += 2; // rangeShift
+      view.setUint16(pos, 4, Endian.big);
+      pos += 2; // format
+      view.setUint16(pos, totalLength, Endian.big);
+      pos += 2; // length
+      view.setUint16(pos, 0, Endian.big);
+      pos += 2; // language
+      view.setUint16(pos, segCount * 2, Endian.big);
+      pos += 2; // segCountX2
+      view.setUint16(pos, 0, Endian.big);
+      pos += 2; // searchRange
+      view.setUint16(pos, 0, Endian.big);
+      pos += 2; // entrySelector
+      view.setUint16(pos, 0, Endian.big);
+      pos += 2; // rangeShift
       // endCode array
       for (final int e in endCodes) {
-        view.setUint16(pos, e, Endian.big); pos += 2;
+        view.setUint16(pos, e, Endian.big);
+        pos += 2;
       }
-      view.setUint16(pos, 0, Endian.big); pos += 2; // reservedPad
+      view.setUint16(pos, 0, Endian.big);
+      pos += 2; // reservedPad
       // startCode array
       for (final int s in startCodes) {
-        view.setUint16(pos, s, Endian.big); pos += 2;
+        view.setUint16(pos, s, Endian.big);
+        pos += 2;
       }
       // idDelta array
       for (final int d in idDeltas) {
-        view.setInt16(pos, d, Endian.big); pos += 2;
+        view.setInt16(pos, d, Endian.big);
+        pos += 2;
       }
       // idRangeOffset array
       for (final int r in idRangeOffsets) {
-        view.setUint16(pos, r, Endian.big); pos += 2;
+        view.setUint16(pos, r, Endian.big);
+        pos += 2;
       }
       // glyphIdArray
       for (final int g in glyphIdArray) {
-        view.setUint16(pos, g, Endian.big); pos += 2;
+        view.setUint16(pos, g, Endian.big);
+        pos += 2;
       }
       return bytes;
     }
@@ -199,7 +235,10 @@ void main() {
         startCodes: <int>[0x0041, 0xFFFF],
         endCodes: <int>[0x0041, 0xFFFF],
         idDeltas: <int>[0, 1],
-        idRangeOffsets: <int>[4, 0], // 4 = 2 * (segCount=2 - i=0) -> points to glyphIdArray[0]
+        idRangeOffsets: <int>[
+          4,
+          0,
+        ], // 4 = 2 * (segCount=2 - i=0) -> points to glyphIdArray[0]
         glyphIdArray: <int>[36],
       );
       final BinaryReader reader = BinaryReader(bytes);
@@ -213,10 +252,18 @@ void main() {
       final Uint8List bytes = Uint8List(6); // 3 entries (numGlyphs+1=3)
       final ByteData view = ByteData.sublistView(bytes);
       view.setUint16(0, 0x0000, Endian.big); // glyph 0 offset = 0
-      view.setUint16(2, 0x0100, Endian.big); // glyph 1 offset = 0x0100 * 2 = 0x0200
+      view.setUint16(
+        2,
+        0x0100,
+        Endian.big,
+      ); // glyph 1 offset = 0x0100 * 2 = 0x0200
       view.setUint16(4, 0x0200, Endian.big); // glyph 2 (sentinel)
       final BinaryReader reader = BinaryReader(bytes);
-      final List<int> loca = parseLoca(reader, numGlyphs: 2, indexToLocFormat: 0);
+      final List<int> loca = parseLoca(
+        reader,
+        numGlyphs: 2,
+        indexToLocFormat: 0,
+      );
       expect(loca[1], equals(0x0200));
     });
 
@@ -227,7 +274,11 @@ void main() {
       view.setUint32(4, 0x00001234, Endian.big);
       view.setUint32(8, 0x00002000, Endian.big);
       final BinaryReader reader = BinaryReader(bytes);
-      final List<int> loca = parseLoca(reader, numGlyphs: 2, indexToLocFormat: 1);
+      final List<int> loca = parseLoca(
+        reader,
+        numGlyphs: 2,
+        indexToLocFormat: 1,
+      );
       expect(loca[1], equals(0x00001234));
     });
 
@@ -238,7 +289,11 @@ void main() {
       view.setUint32(4, 100, Endian.big);
       view.setUint32(8, 100, Endian.big); // glyph 1 is zero-length
       final BinaryReader reader = BinaryReader(bytes);
-      final List<int> loca = parseLoca(reader, numGlyphs: 2, indexToLocFormat: 1);
+      final List<int> loca = parseLoca(
+        reader,
+        numGlyphs: 2,
+        indexToLocFormat: 1,
+      );
       expect(loca[1], equals(loca[2]));
     });
   });
@@ -247,8 +302,12 @@ void main() {
     test('holds glyphIndex, translation, and identity matrix by default', () {
       const CompositeComponent comp = CompositeComponent(
         glyphIndex: 5,
-        dx: 100.0, dy: 200.0,
-        a: 1.0, b: 0.0, c: 0.0, d: 1.0,
+        dx: 100.0,
+        dy: 200.0,
+        a: 1.0,
+        b: 0.0,
+        c: 0.0,
+        d: 1.0,
       );
       expect(comp.glyphIndex, equals(5));
       expect(comp.dx, equals(100.0));
@@ -328,7 +387,9 @@ void main() {
         0x00, 0x00, 0x00, 0x00, 0x00, 0x64, 0x00, 0x64,
         0x00, 0x02, // endPts[0] = 2 (3 points)
         0x00, 0x00, // instructionLength
-        0x37, 0x37 | 0x08, 0x01, // flag, flag+repeat, repeat-count=1 -> 3 flags total
+        0x37,
+        0x37 | 0x08,
+        0x01, // flag, flag+repeat, repeat-count=1 -> 3 flags total
         0x0A, 0x05, 0x05, // x deltas
         0x05, 0x05, 0x05, // y deltas
       ]);
@@ -359,7 +420,8 @@ void main() {
         0x00, 0x05, // glyphIndex = 5
         0x32, 0x64, // dx=50, dy=100 (int8)
       ]);
-      final CompositeGlyph glyph = parseGlyph(BinaryReader(bytes)) as CompositeGlyph;
+      final CompositeGlyph glyph =
+          parseGlyph(BinaryReader(bytes)) as CompositeGlyph;
       expect(glyph.components.length, equals(1));
       expect(glyph.components[0].glyphIndex, equals(5));
       expect(glyph.components[0].dx, equals(50.0));
@@ -376,7 +438,8 @@ void main() {
         0x03, 0xE8, // dx = 1000 (int16)
         0x00, 0xC8, // dy = 200 (int16)
       ]);
-      final CompositeGlyph glyph = parseGlyph(BinaryReader(bytes)) as CompositeGlyph;
+      final CompositeGlyph glyph =
+          parseGlyph(BinaryReader(bytes)) as CompositeGlyph;
       expect(glyph.components[0].dx, equals(1000.0));
       expect(glyph.components[0].dy, equals(200.0));
     });
@@ -389,7 +452,8 @@ void main() {
         0x00, 0x00, // dx=0, dy=0 (int8)
         0x40, 0x00, // scale = 0x4000 = 1.0 (F2Dot14)
       ]);
-      final CompositeGlyph glyph = parseGlyph(BinaryReader(bytes)) as CompositeGlyph;
+      final CompositeGlyph glyph =
+          parseGlyph(BinaryReader(bytes)) as CompositeGlyph;
       expect(glyph.components[0].a, equals(1.0));
       expect(glyph.components[0].d, equals(1.0));
       expect(glyph.components[0].b, equals(0.0));
@@ -405,7 +469,8 @@ void main() {
         0x40, 0x00, // xscale = 1.0
         0x20, 0x00, // yscale = 0.5
       ]);
-      final CompositeGlyph glyph = parseGlyph(BinaryReader(bytes)) as CompositeGlyph;
+      final CompositeGlyph glyph =
+          parseGlyph(BinaryReader(bytes)) as CompositeGlyph;
       expect(glyph.components[0].a, equals(1.0));
       expect(glyph.components[0].d, equals(0.5));
     });
@@ -421,7 +486,8 @@ void main() {
         0x00, 0x00, // c = 0.0
         0x20, 0x00, // d = 0.5
       ]);
-      final CompositeGlyph glyph = parseGlyph(BinaryReader(bytes)) as CompositeGlyph;
+      final CompositeGlyph glyph =
+          parseGlyph(BinaryReader(bytes)) as CompositeGlyph;
       expect(glyph.components[0].a, equals(1.0));
       expect(glyph.components[0].b, equals(0.0));
       expect(glyph.components[0].c, equals(0.0));
@@ -440,7 +506,8 @@ void main() {
         0x00, 0x07, // glyphIndex = 7
         0x05, 0x05, // dx=5, dy=5
       ]);
-      final CompositeGlyph glyph = parseGlyph(BinaryReader(bytes)) as CompositeGlyph;
+      final CompositeGlyph glyph =
+          parseGlyph(BinaryReader(bytes)) as CompositeGlyph;
       expect(glyph.components.length, equals(2));
       expect(glyph.components[0].glyphIndex, equals(3));
       expect(glyph.components[1].glyphIndex, equals(7));

@@ -3,7 +3,6 @@ import '../binary_reader.dart';
 
 /// Parsed data from the OpenType `hhea` table.
 class HheaTable {
-
   /// Creates an [HheaTable] with the given horizontal metric values.
   HheaTable({
     required this.ascender,
@@ -11,6 +10,7 @@ class HheaTable {
     required this.lineGap,
     required this.numberOfHMetrics,
   });
+
   /// Typographic ascender in design units.
   final int ascender;
 

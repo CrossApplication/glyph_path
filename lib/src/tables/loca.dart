@@ -9,10 +9,10 @@ import '../font_header.dart';
 /// 1 (long, 4-byte entries). The value comes from the `head` table.
 /// Throws [FontParseException] for any other value.
 List<int> parseLoca(
-    BinaryReader reader, {
-    required int numGlyphs,
-    required int indexToLocFormat,
-  }) {
+  BinaryReader reader, {
+  required int numGlyphs,
+  required int indexToLocFormat,
+}) {
   final int count = numGlyphs + 1;
   if (indexToLocFormat == 0) {
     return List<int>.generate(count, (_) => reader.readUint16() * 2);

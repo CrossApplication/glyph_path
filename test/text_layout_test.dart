@@ -16,17 +16,17 @@ Uint8List _buildLayoutTestFont() {
   hv.setUint32(0, 0x00010000, Endian.big);
   hv.setUint32(12, 0x5F0F3CF5, Endian.big);
   hv.setUint16(18, 1000, Endian.big); // unitsPerEm
-  hv.setInt16(50, 0, Endian.big);     // indexToLocFormat = 0 (short)
+  hv.setInt16(50, 0, Endian.big); // indexToLocFormat = 0 (short)
   tableData['head'] = head;
 
   // hhea (36 bytes)
   final Uint8List hhea = Uint8List(36);
   final ByteData hhv = ByteData.sublistView(hhea);
   hhv.setUint32(0, 0x00010000, Endian.big);
-  hhv.setInt16(4, 800, Endian.big);   // ascender
-  hhv.setInt16(6, -200, Endian.big);  // descender
-  hhv.setInt16(8, 0, Endian.big);     // lineGap
-  hhv.setUint16(34, 2, Endian.big);   // numberOfHMetrics
+  hhv.setInt16(4, 800, Endian.big); // ascender
+  hhv.setInt16(6, -200, Endian.big); // descender
+  hhv.setInt16(8, 0, Endian.big); // lineGap
+  hhv.setUint16(34, 2, Endian.big); // numberOfHMetrics
   tableData['hhea'] = hhea;
 
   // maxp (6 bytes, v0.5)
@@ -46,30 +46,50 @@ Uint8List _buildLayoutTestFont() {
     final Uint8List b = Uint8List(cmapHeaderSize + subtableLength);
     final ByteData v = ByteData.sublistView(b);
     int pos = 0;
-    v.setUint16(pos, 0, Endian.big); pos += 2;              // version
-    v.setUint16(pos, 1, Endian.big); pos += 2;              // numTables
-    v.setUint16(pos, 3, Endian.big); pos += 2;              // platformID=3
-    v.setUint16(pos, 1, Endian.big); pos += 2;              // encodingID=1
-    v.setUint32(pos, cmapHeaderSize, Endian.big); pos += 4; // offset
-    v.setUint16(pos, 4, Endian.big); pos += 2;              // format
-    v.setUint16(pos, subtableLength, Endian.big); pos += 2; // length
-    v.setUint16(pos, 0, Endian.big); pos += 2;              // language
-    v.setUint16(pos, segCount * 2, Endian.big); pos += 2;   // segCountX2
-    v.setUint16(pos, 0, Endian.big); pos += 2;
-    v.setUint16(pos, 0, Endian.big); pos += 2;
-    v.setUint16(pos, 0, Endian.big); pos += 2;
+    v.setUint16(pos, 0, Endian.big);
+    pos += 2; // version
+    v.setUint16(pos, 1, Endian.big);
+    pos += 2; // numTables
+    v.setUint16(pos, 3, Endian.big);
+    pos += 2; // platformID=3
+    v.setUint16(pos, 1, Endian.big);
+    pos += 2; // encodingID=1
+    v.setUint32(pos, cmapHeaderSize, Endian.big);
+    pos += 4; // offset
+    v.setUint16(pos, 4, Endian.big);
+    pos += 2; // format
+    v.setUint16(pos, subtableLength, Endian.big);
+    pos += 2; // length
+    v.setUint16(pos, 0, Endian.big);
+    pos += 2; // language
+    v.setUint16(pos, segCount * 2, Endian.big);
+    pos += 2; // segCountX2
+    v.setUint16(pos, 0, Endian.big);
+    pos += 2;
+    v.setUint16(pos, 0, Endian.big);
+    pos += 2;
+    v.setUint16(pos, 0, Endian.big);
+    pos += 2;
     // endCode
-    v.setUint16(pos, 0x0041, Endian.big); pos += 2;
-    v.setUint16(pos, 0xFFFF, Endian.big); pos += 2;
-    v.setUint16(pos, 0, Endian.big); pos += 2;              // reservedPad
+    v.setUint16(pos, 0x0041, Endian.big);
+    pos += 2;
+    v.setUint16(pos, 0xFFFF, Endian.big);
+    pos += 2;
+    v.setUint16(pos, 0, Endian.big);
+    pos += 2; // reservedPad
     // startCode
-    v.setUint16(pos, 0x0041, Endian.big); pos += 2;
-    v.setUint16(pos, 0xFFFF, Endian.big); pos += 2;
+    v.setUint16(pos, 0x0041, Endian.big);
+    pos += 2;
+    v.setUint16(pos, 0xFFFF, Endian.big);
+    pos += 2;
     // idDelta: 'A'=0x41 → glyph 1, delta = 1 - 0x41
-    v.setInt16(pos, 1 - 0x41, Endian.big); pos += 2;
-    v.setInt16(pos, 1, Endian.big); pos += 2;               // sentinel
+    v.setInt16(pos, 1 - 0x41, Endian.big);
+    pos += 2;
+    v.setInt16(pos, 1, Endian.big);
+    pos += 2; // sentinel
     // idRangeOffset
-    v.setUint16(pos, 0, Endian.big); pos += 2;
+    v.setUint16(pos, 0, Endian.big);
+    pos += 2;
     v.setUint16(pos, 0, Endian.big);
     tableData['cmap'] = b;
   }
@@ -77,14 +97,14 @@ Uint8List _buildLayoutTestFont() {
   // glyf: glyph 0 empty; glyph 1 = simple triangle (3 on-curve points)
   {
     final List<int> g = <int>[];
-    g.addAll(<int>[0x00, 0x01]);                         // numberOfContours=1
-    g.addAll(<int>[0x00, 0x00, 0x00, 0x00]);             // xMin=0, yMin=0
-    g.addAll(<int>[0x03, 0xE8, 0x03, 0xE8]);             // xMax=1000, yMax=1000
-    g.addAll(<int>[0x00, 0x02]);                         // endPtsOfContours=[2]
-    g.addAll(<int>[0x00, 0x00]);                         // instructionLength=0
-    g.addAll(<int>[0x37, 0x37, 0x37]);                   // flags: on-curve, short positive
-    g.addAll(<int>[0x00, 0x64, 0x64]);                   // x-deltas: 0,100,100 → abs: 0,100,200
-    g.addAll(<int>[0x00, 0x64, 0x00]);                   // y-deltas: 0,100,0  → abs: 0,100,100
+    g.addAll(<int>[0x00, 0x01]); // numberOfContours=1
+    g.addAll(<int>[0x00, 0x00, 0x00, 0x00]); // xMin=0, yMin=0
+    g.addAll(<int>[0x03, 0xE8, 0x03, 0xE8]); // xMax=1000, yMax=1000
+    g.addAll(<int>[0x00, 0x02]); // endPtsOfContours=[2]
+    g.addAll(<int>[0x00, 0x00]); // instructionLength=0
+    g.addAll(<int>[0x37, 0x37, 0x37]); // flags: on-curve, short positive
+    g.addAll(<int>[0x00, 0x64, 0x64]); // x-deltas: 0,100,100 → abs: 0,100,200
+    g.addAll(<int>[0x00, 0x64, 0x00]); // y-deltas: 0,100,0  → abs: 0,100,100
     Uint8List glyfData = Uint8List.fromList(g);
     if (glyfData.length % 2 != 0) {
       glyfData = Uint8List.fromList(<int>[...glyfData, 0]);
@@ -103,8 +123,10 @@ Uint8List _buildLayoutTestFont() {
   // hmtx: glyph 0 advance=500, glyph 1 advance=600
   final Uint8List hmtx = Uint8List(8);
   final ByteData hmv = ByteData.sublistView(hmtx);
-  hmv.setUint16(0, 500, Endian.big); hmv.setInt16(2, 0, Endian.big);
-  hmv.setUint16(4, 600, Endian.big); hmv.setInt16(6, 0, Endian.big);
+  hmv.setUint16(0, 500, Endian.big);
+  hmv.setInt16(2, 0, Endian.big);
+  hmv.setUint16(4, 600, Endian.big);
+  hmv.setInt16(6, 0, Endian.big);
   tableData['hmtx'] = hmtx;
 
   // Assemble font
@@ -125,8 +147,10 @@ Uint8List _buildLayoutTestFont() {
   int dirPos = 12;
   for (final String name in tableNames) {
     final List<int> nb = name.codeUnits;
-    font[dirPos] = nb[0]; font[dirPos + 1] = nb[1];
-    font[dirPos + 2] = nb[2]; font[dirPos + 3] = nb[3];
+    font[dirPos] = nb[0];
+    font[dirPos + 1] = nb[1];
+    font[dirPos + 2] = nb[2];
+    font[dirPos + 3] = nb[3];
     fv.setUint32(dirPos + 4, 0, Endian.big);
     fv.setUint32(dirPos + 8, offsets[name]!, Endian.big);
     fv.setUint32(dirPos + 12, tableData[name]!.length, Endian.big);
@@ -149,7 +173,11 @@ List<double> _getYValues(List<PathCommand> commands) {
         ys.add(y);
       case QuadTo(:final double controlY, :final double y):
         ys.addAll(<double>[controlY, y]);
-      case CubicTo(:final double control1Y, :final double control2Y, :final double y):
+      case CubicTo(
+        :final double control1Y,
+        :final double control2Y,
+        :final double y,
+      ):
         ys.addAll(<double>[control1Y, control2Y, y]);
       case ClosePath():
         break;
@@ -169,7 +197,11 @@ void main() {
 
   group('TextLineResult construction', () {
     test('can be constructed with empty commands', () {
-      const TextLineResult line = TextLineResult(commands: <PathCommand>[], baselineY: 0.0, lineWidth: 0.0);
+      const TextLineResult line = TextLineResult(
+        commands: <PathCommand>[],
+        baselineY: 0.0,
+        lineWidth: 0.0,
+      );
       expect(line.commands, isEmpty);
       expect(line.baselineY, equals(0.0));
       expect(line.lineWidth, equals(0.0));
@@ -241,7 +273,10 @@ void main() {
       final TextLayoutResult result2 = layout.layout('A\nA', fontSize: 1000.0);
       expect(result2.totalHeight, closeTo(2 * lineHeight, 0.001));
 
-      final TextLayoutResult result3 = layout.layout('A\nA\nA', fontSize: 1000.0);
+      final TextLayoutResult result3 = layout.layout(
+        'A\nA\nA',
+        fontSize: 1000.0,
+      );
       expect(result3.totalHeight, closeTo(3 * lineHeight, 0.001));
     });
   });
@@ -250,54 +285,83 @@ void main() {
   group('TextLayout word-wrap', () {
     test('single word within maxWidth stays on one line', () {
       // 'A' width=600 ≤ maxWidth=700 → 1 line
-      final TextLayoutResult result = layout.layout('A', fontSize: 1000.0, maxWidth: 700.0);
+      final TextLayoutResult result = layout.layout(
+        'A',
+        fontSize: 1000.0,
+        maxWidth: 700.0,
+      );
       expect(result.lines, hasLength(1));
     });
 
     test('two words exceeding maxWidth split to two lines', () {
       // 'A A': 600 + 500 + 600 = 1700 > 700 → 2 lines
-      final TextLayoutResult result = layout.layout('A A', fontSize: 1000.0, maxWidth: 700.0);
+      final TextLayoutResult result = layout.layout(
+        'A A',
+        fontSize: 1000.0,
+        maxWidth: 700.0,
+      );
       expect(result.lines, hasLength(2));
     });
 
-    test('word wider than maxWidth stays on its own line without splitting', () {
-      // 'A' width=600 > maxWidth=100 → still 1 line (no char-level split)
-      final TextLayoutResult result = layout.layout('A', fontSize: 1000.0, maxWidth: 100.0);
-      expect(result.lines, hasLength(1));
-      expect(result.lines[0].lineWidth, greaterThan(100.0));
-    });
+    test(
+      'word wider than maxWidth stays on its own line without splitting',
+      () {
+        // 'A' width=600 > maxWidth=100 → still 1 line (no char-level split)
+        final TextLayoutResult result = layout.layout(
+          'A',
+          fontSize: 1000.0,
+          maxWidth: 100.0,
+        );
+        expect(result.lines, hasLength(1));
+        expect(result.lines[0].lineWidth, greaterThan(100.0));
+      },
+    );
 
     test('maxWidth: null disables word-wrap', () {
       // 'A A' without maxWidth → 1 line
-      final TextLayoutResult result = layout.layout('A A', fontSize: 1000.0, maxWidth: null);
+      final TextLayoutResult result = layout.layout(
+        'A A',
+        fontSize: 1000.0,
+        maxWidth: null,
+      );
       expect(result.lines, hasLength(1));
     });
   });
 
   group('TextLayout per-line path commands', () {
-    test('y-coordinates are baseline-relative and equal across lines for same glyph', () {
-      final TextLayoutResult result = layout.layout('A\nA', fontSize: 1000.0);
-      final List<double> y0 = _getYValues(result.lines[0].commands);
-      final List<double> y1 = _getYValues(result.lines[1].commands);
-      expect(y0, isNotEmpty);
-      expect(y0, equals(y1));
-    });
+    test(
+      'y-coordinates are baseline-relative and equal across lines for same glyph',
+      () {
+        final TextLayoutResult result = layout.layout('A\nA', fontSize: 1000.0);
+        final List<double> y0 = _getYValues(result.lines[0].commands);
+        final List<double> y1 = _getYValues(result.lines[1].commands);
+        expect(y0, isNotEmpty);
+        expect(y0, equals(y1));
+      },
+    );
   });
 
   group('Barrel export', () {
-    test('TextLayout, TextLayoutResult, TextLineResult resolve from glyph_path import', () {
-      // This test compiles and runs only if the types are exported.
-      // The imports at the top of this file use `package:glyph_path/glyph_path.dart`.
-      expect(TextLayout, isNotNull);
-      expect(TextLayoutResult, isNotNull);
-      expect(TextLineResult, isNotNull);
-    });
+    test(
+      'TextLayout, TextLayoutResult, TextLineResult resolve from glyph_path import',
+      () {
+        // This test compiles and runs only if the types are exported.
+        // The imports at the top of this file use `package:glyph_path/glyph_path.dart`.
+        expect(TextLayout, isNotNull);
+        expect(TextLayoutResult, isNotNull);
+        expect(TextLineResult, isNotNull);
+      },
+    );
   });
 
   // At fontSize=1000, scale=1.0: 'A' advance=600, 'AA' advance=1200
   group('TextLayout alignment', () {
     test('left alignment: each line starts at x=0.0', () {
-      final TextLayoutResult result = layout.layout('A\nA', fontSize: 1000.0, alignment: TextAlign.left);
+      final TextLayoutResult result = layout.layout(
+        'A\nA',
+        fontSize: 1000.0,
+        alignment: TextAlign.left,
+      );
       for (final TextLineResult line in result.lines) {
         if (line.commands.isNotEmpty) {
           final PathCommand firstCmd = line.commands.first;
@@ -307,36 +371,53 @@ void main() {
       }
     });
 
-    test('center alignment without maxWidth: longest line at x=0, short line offset by half', () {
-      // 'AA' lineWidth=1200, 'A' lineWidth=600; referenceWidth=1200
-      final TextLayoutResult result = layout.layout('AA\nA', fontSize: 1000.0, alignment: TextAlign.center);
-      // Line 0 ('AA'): offset = (1200-1200)/2 = 0 → first MoveTo.x = 0.0
-      final MoveTo firstCmd0 = result.lines[0].commands.first as MoveTo;
-      expect(firstCmd0.x, closeTo(0.0, 0.001));
-      // Line 1 ('A'): offset = (1200-600)/2 = 300 → first MoveTo.x = 300.0
-      final MoveTo firstCmd1 = result.lines[1].commands.first as MoveTo;
-      expect(firstCmd1.x, closeTo(300.0, 0.001));
-    });
+    test(
+      'center alignment without maxWidth: longest line at x=0, short line offset by half',
+      () {
+        // 'AA' lineWidth=1200, 'A' lineWidth=600; referenceWidth=1200
+        final TextLayoutResult result = layout.layout(
+          'AA\nA',
+          fontSize: 1000.0,
+          alignment: TextAlign.center,
+        );
+        // Line 0 ('AA'): offset = (1200-1200)/2 = 0 → first MoveTo.x = 0.0
+        final MoveTo firstCmd0 = result.lines[0].commands.first as MoveTo;
+        expect(firstCmd0.x, closeTo(0.0, 0.001));
+        // Line 1 ('A'): offset = (1200-600)/2 = 300 → first MoveTo.x = 300.0
+        final MoveTo firstCmd1 = result.lines[1].commands.first as MoveTo;
+        expect(firstCmd1.x, closeTo(300.0, 0.001));
+      },
+    );
 
-    test('right alignment with maxWidth: first MoveTo.x == maxWidth - lineWidth', () {
-      const double maxWidth = 1000.0;
-      final TextLayoutResult result = layout.layout(
-        'A\nA',
-        fontSize: 1000.0,
-        alignment: TextAlign.right,
-        maxWidth: maxWidth,
-      );
-      for (final TextLineResult line in result.lines) {
-        if (line.commands.isNotEmpty) {
-          final MoveTo firstCmd = line.commands.first as MoveTo;
-          expect(firstCmd.x, closeTo(maxWidth - line.lineWidth, 0.001));
+    test(
+      'right alignment with maxWidth: first MoveTo.x == maxWidth - lineWidth',
+      () {
+        const double maxWidth = 1000.0;
+        final TextLayoutResult result = layout.layout(
+          'A\nA',
+          fontSize: 1000.0,
+          alignment: TextAlign.right,
+          maxWidth: maxWidth,
+        );
+        for (final TextLineResult line in result.lines) {
+          if (line.commands.isNotEmpty) {
+            final MoveTo firstCmd = line.commands.first as MoveTo;
+            expect(firstCmd.x, closeTo(maxWidth - line.lineWidth, 0.001));
+          }
         }
-      }
-    });
+      },
+    );
 
     test('alignment omitted produces same result as TextAlign.left', () {
-      final TextLayoutResult withDefault = layout.layout('A\nA', fontSize: 1000.0);
-      final TextLayoutResult withLeft = layout.layout('A\nA', fontSize: 1000.0, alignment: TextAlign.left);
+      final TextLayoutResult withDefault = layout.layout(
+        'A\nA',
+        fontSize: 1000.0,
+      );
+      final TextLayoutResult withLeft = layout.layout(
+        'A\nA',
+        fontSize: 1000.0,
+        alignment: TextAlign.left,
+      );
       expect(withDefault.lines.length, equals(withLeft.lines.length));
       for (int i = 0; i < withDefault.lines.length; i++) {
         if (withDefault.lines[i].commands.isNotEmpty) {
@@ -379,56 +460,100 @@ void main() {
       final double lineWidth = baseline.lines.first.lineWidth;
       final double dx = maxWidth - lineWidth;
       for (int i = 0; i < origCubics.length; i++) {
-        expect(alignedCubics[i].control1X,
-            closeTo(origCubics[i].control1X + dx, 0.001),);
-        expect(alignedCubics[i].control2X,
-            closeTo(origCubics[i].control2X + dx, 0.001),);
+        expect(
+          alignedCubics[i].control1X,
+          closeTo(origCubics[i].control1X + dx, 0.001),
+        );
+        expect(
+          alignedCubics[i].control2X,
+          closeTo(origCubics[i].control2X + dx, 0.001),
+        );
         expect(alignedCubics[i].x, closeTo(origCubics[i].x + dx, 0.001));
       }
     });
 
     test('TextLayoutResult.alignment retains the specified alignment', () {
-      final TextLayoutResult resultLeft = layout.layout('A', fontSize: 1000.0, alignment: TextAlign.left);
+      final TextLayoutResult resultLeft = layout.layout(
+        'A',
+        fontSize: 1000.0,
+        alignment: TextAlign.left,
+      );
       expect(resultLeft.alignment, equals(TextAlign.left));
 
-      final TextLayoutResult resultCenter = layout.layout('A', fontSize: 1000.0, alignment: TextAlign.center);
+      final TextLayoutResult resultCenter = layout.layout(
+        'A',
+        fontSize: 1000.0,
+        alignment: TextAlign.center,
+      );
       expect(resultCenter.alignment, equals(TextAlign.center));
 
-      final TextLayoutResult resultRight = layout.layout('A', fontSize: 1000.0, alignment: TextAlign.right);
+      final TextLayoutResult resultRight = layout.layout(
+        'A',
+        fontSize: 1000.0,
+        alignment: TextAlign.right,
+      );
       expect(resultRight.alignment, equals(TextAlign.right));
     });
 
-    test('center alignment with maxWidth<=0 behaves identically to maxWidth: null', () {
-      // maxWidth=0 and maxWidth=-1 must be treated as "no constraint":
-      // referenceWidth should be the widest line, not the non-positive value.
-      // 'AA' lineWidth=1200, 'A' lineWidth=600; referenceWidth should be 1200.
-      final TextLayoutResult withNull =
-          layout.layout('AA\nA', fontSize: 1000.0, alignment: TextAlign.center);
-      final TextLayoutResult withZero =
-          layout.layout('AA\nA', fontSize: 1000.0, alignment: TextAlign.center, maxWidth: 0);
-      final TextLayoutResult withNegative =
-          layout.layout('AA\nA', fontSize: 1000.0, alignment: TextAlign.center, maxWidth: -100);
+    test(
+      'center alignment with maxWidth<=0 behaves identically to maxWidth: null',
+      () {
+        // maxWidth=0 and maxWidth=-1 must be treated as "no constraint":
+        // referenceWidth should be the widest line, not the non-positive value.
+        // 'AA' lineWidth=1200, 'A' lineWidth=600; referenceWidth should be 1200.
+        final TextLayoutResult withNull = layout.layout(
+          'AA\nA',
+          fontSize: 1000.0,
+          alignment: TextAlign.center,
+        );
+        final TextLayoutResult withZero = layout.layout(
+          'AA\nA',
+          fontSize: 1000.0,
+          alignment: TextAlign.center,
+          maxWidth: 0,
+        );
+        final TextLayoutResult withNegative = layout.layout(
+          'AA\nA',
+          fontSize: 1000.0,
+          alignment: TextAlign.center,
+          maxWidth: -100,
+        );
 
-      for (int i = 0; i < withNull.lines.length; i++) {
-        if (withNull.lines[i].commands.isEmpty) continue;
-        final double xNull = (withNull.lines[i].commands.first as MoveTo).x;
-        final double xZero = (withZero.lines[i].commands.first as MoveTo).x;
-        final double xNeg = (withNegative.lines[i].commands.first as MoveTo).x;
-        expect(xZero, closeTo(xNull, 0.001),
-            reason: 'maxWidth=0 line $i should match maxWidth=null');
-        expect(xNeg, closeTo(xNull, 0.001),
-            reason: 'maxWidth=-100 line $i should match maxWidth=null');
-      }
-    });
+        for (int i = 0; i < withNull.lines.length; i++) {
+          if (withNull.lines[i].commands.isEmpty) continue;
+          final double xNull = (withNull.lines[i].commands.first as MoveTo).x;
+          final double xZero = (withZero.lines[i].commands.first as MoveTo).x;
+          final double xNeg =
+              (withNegative.lines[i].commands.first as MoveTo).x;
+          expect(
+            xZero,
+            closeTo(xNull, 0.001),
+            reason: 'maxWidth=0 line $i should match maxWidth=null',
+          );
+          expect(
+            xNeg,
+            closeTo(xNull, 0.001),
+            reason: 'maxWidth=-100 line $i should match maxWidth=null',
+          );
+        }
+      },
+    );
 
-    test('right alignment with maxWidth<=0 uses widest line as reference, not non-positive value', () {
-      // 'A' lineWidth=600; with maxWidth=0 the offset should not be 0-600=-600.
-      // It should fall back to referenceWidth=600 → offset=0.
-      final TextLayoutResult result =
-          layout.layout('A', fontSize: 1000.0, alignment: TextAlign.right, maxWidth: 0);
-      final MoveTo first = result.lines.first.commands.first as MoveTo;
-      // referenceWidth falls back to lineWidth=600 → dx = 600-600 = 0
-      expect(first.x, closeTo(0.0, 0.001));
-    });
+    test(
+      'right alignment with maxWidth<=0 uses widest line as reference, not non-positive value',
+      () {
+        // 'A' lineWidth=600; with maxWidth=0 the offset should not be 0-600=-600.
+        // It should fall back to referenceWidth=600 → offset=0.
+        final TextLayoutResult result = layout.layout(
+          'A',
+          fontSize: 1000.0,
+          alignment: TextAlign.right,
+          maxWidth: 0,
+        );
+        final MoveTo first = result.lines.first.commands.first as MoveTo;
+        // referenceWidth falls back to lineWidth=600 → dx = 600-600 = 0
+        expect(first.x, closeTo(0.0, 0.001));
+      },
+    );
   });
 }

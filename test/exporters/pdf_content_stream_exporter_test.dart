@@ -4,11 +4,11 @@ import 'package:glyph_path/src/path_commands.dart';
 import 'package:glyph_path/src/exporters/pdf_content_stream_exporter.dart';
 
 TextPathResult _result(List<PathCommand> commands) => TextPathResult(
-      commands: commands,
-      unitsPerEm: 1000,
-      ascender: 800,
-      descender: -200,
-    );
+  commands: commands,
+  unitsPerEm: 1000,
+  ascender: 800,
+  descender: -200,
+);
 
 void main() {
   group('toPdfContentStream', () {
@@ -23,7 +23,9 @@ void main() {
     });
 
     test('CubicTo generates c operator', () {
-      final TextPathResult result = _result(<PathCommand>[CubicTo(1.0, 2.0, 3.0, 4.0, 5.0, 6.0)]);
+      final TextPathResult result = _result(<PathCommand>[
+        CubicTo(1.0, 2.0, 3.0, 4.0, 5.0, 6.0),
+      ]);
       expect(result.toPdfContentStream(), contains('1 2 3 4 5 6 c'));
     });
 
@@ -42,7 +44,9 @@ void main() {
         // P0=(0,0), P1=(6,0), P2=(6,6)
         // CP1 = (0,0) + 2/3*(6,0) = (4,0)
         // CP2 = (6,6) + 2/3*((6,0)-(6,6)) = (6,2)
-        final TextPathResult result = _result(<PathCommand>[QuadTo(6.0, 0.0, 6.0, 6.0)]);
+        final TextPathResult result = _result(<PathCommand>[
+          QuadTo(6.0, 0.0, 6.0, 6.0),
+        ]);
         expect(result.toPdfContentStream(), contains('4 0 6 2 6 6 c'));
       });
 
@@ -50,7 +54,10 @@ void main() {
         // P0=(3,3) from MoveTo, P1=(9,3), P2=(9,9)
         // CP1 = (3,3) + 2/3*(6,0) = (7,3)
         // CP2 = (9,9) + 2/3*(0,-6) = (9,5)
-        final TextPathResult result = _result(<PathCommand>[MoveTo(3.0, 3.0), QuadTo(9.0, 3.0, 9.0, 9.0)]);
+        final TextPathResult result = _result(<PathCommand>[
+          MoveTo(3.0, 3.0),
+          QuadTo(9.0, 3.0, 9.0, 9.0),
+        ]);
         expect(result.toPdfContentStream(), contains('7 3 9 5 9 9 c'));
       });
 

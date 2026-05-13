@@ -16,13 +16,13 @@ enum TextAlign {
 
 /// Result for a single rendered line of text.
 class TextLineResult {
-
   /// Creates a [TextLineResult] with the given path data and metrics.
   const TextLineResult({
     required this.commands,
     required this.baselineY,
     required this.lineWidth,
   });
+
   /// Path commands in baseline-relative coordinates (y=0 at the baseline).
   final List<PathCommand> commands;
 
@@ -35,7 +35,6 @@ class TextLineResult {
 
 /// Result of laying out a multi-line text string.
 class TextLayoutResult {
-
   /// Creates a [TextLayoutResult] with the given lines and font metrics.
   const TextLayoutResult({
     required this.lines,
@@ -45,6 +44,7 @@ class TextLayoutResult {
     required this.descender,
     required this.alignment,
   });
+
   /// One entry per logical line, in document order.
   final List<TextLineResult> lines;
 
@@ -75,7 +75,6 @@ class TextLayoutResult {
 /// final result = layout.layout('Hello\nWorld', fontSize: 16.0);
 /// ```
 class TextLayout {
-
   /// Creates a [TextLayout] that uses a [FontParser] for glyph metrics and path data.
   TextLayout(this._font);
   final FontParser _font;
@@ -98,21 +97,24 @@ class TextLayout {
     final double scale = fontSize / _font.unitsPerEm;
     final double lineHeight =
         (_font.ascender - _font.descender + _font.lineGap) * scale;
-    final double? effectiveMaxWidth =
-        (maxWidth != null && maxWidth > 0) ? maxWidth : null;
+    final double? effectiveMaxWidth = (maxWidth != null && maxWidth > 0)
+        ? maxWidth
+        : null;
 
     final List<String> paragraphs = text.split('\n');
     final List<String> lineTexts = <String>[];
 
     for (final String para in paragraphs) {
       if (effectiveMaxWidth != null) {
-        lineTexts.addAll(_wrapParagraph(
-          para,
-          effectiveMaxWidth,
-          fontSize: fontSize,
-          kerning: kerning,
-          ligatures: ligatures,
-        ),);
+        lineTexts.addAll(
+          _wrapParagraph(
+            para,
+            effectiveMaxWidth,
+            fontSize: fontSize,
+            kerning: kerning,
+            ligatures: ligatures,
+          ),
+        );
       } else {
         lineTexts.add(para);
       }
@@ -123,11 +125,13 @@ class TextLayout {
       final String lineText = lineTexts[i];
       final double baselineY = i * lineHeight;
       if (lineText.isEmpty) {
-        lines.add(TextLineResult(
-          commands: const <PathCommand>[],
-          baselineY: baselineY,
-          lineWidth: 0.0,
-        ),);
+        lines.add(
+          TextLineResult(
+            commands: const <PathCommand>[],
+            baselineY: baselineY,
+            lineWidth: 0.0,
+          ),
+        );
       } else {
         final TextPathResult result = _font.generatePath(
           lineText,
@@ -141,11 +145,13 @@ class TextLayout {
           kerning: kerning,
           ligatures: ligatures,
         );
-        lines.add(TextLineResult(
-          commands: result.commands,
-          baselineY: baselineY,
-          lineWidth: lineWidth,
-        ),);
+        lines.add(
+          TextLineResult(
+            commands: result.commands,
+            baselineY: baselineY,
+            lineWidth: lineWidth,
+          ),
+        );
       }
     }
 
@@ -153,20 +159,21 @@ class TextLayout {
     if (alignment == TextAlign.left) {
       alignedLines = lines;
     } else {
-      final double referenceWidth = effectiveMaxWidth ??
+      final double referenceWidth =
+          effectiveMaxWidth ??
           lines.fold<double>(
-              0.0, (double max, TextLineResult line) => line.lineWidth > max ? line.lineWidth : max,);
+            0.0,
+            (double max, TextLineResult line) =>
+                line.lineWidth > max ? line.lineWidth : max,
+          );
       alignedLines = <TextLineResult>[
         for (final TextLineResult line in lines)
           TextLineResult(
-            commands: _applyXOffset(
-              line.commands,
-              switch (alignment) {
-                TextAlign.left => 0.0,
-                TextAlign.center => (referenceWidth - line.lineWidth) / 2,
-                TextAlign.right => referenceWidth - line.lineWidth,
-              },
-            ),
+            commands: _applyXOffset(line.commands, switch (alignment) {
+              TextAlign.left => 0.0,
+              TextAlign.center => (referenceWidth - line.lineWidth) / 2,
+              TextAlign.right => referenceWidth - line.lineWidth,
+            }),
             baselineY: line.baselineY,
             lineWidth: line.lineWidth,
           ),
@@ -185,23 +192,38 @@ class TextLayout {
 
   List<PathCommand> _applyXOffset(List<PathCommand> commands, double dx) {
     if (dx == 0.0) return commands;
-    return commands.map((PathCommand cmd) => switch (cmd) {
-          MoveTo(:final double x, :final double y) => MoveTo(x + dx, y),
-          LineTo(:final double x, :final double y) => LineTo(x + dx, y),
-          QuadTo(:final double controlX, :final double controlY, :final double x, :final double y) =>
-            QuadTo(controlX + dx, controlY, x + dx, y),
-          CubicTo(
-            :final double control1X,
-            :final double control1Y,
-            :final double control2X,
-            :final double control2Y,
-            :final double x,
-            :final double y,
-          ) =>
+    return commands
+        .map(
+          (PathCommand cmd) => switch (cmd) {
+            MoveTo(:final double x, :final double y) => MoveTo(x + dx, y),
+            LineTo(:final double x, :final double y) => LineTo(x + dx, y),
+            QuadTo(
+              :final double controlX,
+              :final double controlY,
+              :final double x,
+              :final double y,
+            ) =>
+              QuadTo(controlX + dx, controlY, x + dx, y),
             CubicTo(
-                control1X + dx, control1Y, control2X + dx, control2Y, x + dx, y,),
-          ClosePath() => ClosePath(),
-        },).toList();
+              :final double control1X,
+              :final double control1Y,
+              :final double control2X,
+              :final double control2Y,
+              :final double x,
+              :final double y,
+            ) =>
+              CubicTo(
+                control1X + dx,
+                control1Y,
+                control2X + dx,
+                control2Y,
+                x + dx,
+                y,
+              ),
+            ClosePath() => ClosePath(),
+          },
+        )
+        .toList();
   }
 
   List<String> _wrapParagraph(

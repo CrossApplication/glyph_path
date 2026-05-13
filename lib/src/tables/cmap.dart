@@ -20,25 +20,39 @@ Map<int, int> parseCmapFormat4(BinaryReader reader) {
   reader.readUint16(); // rangeShift
 
   // endCode[segCount]
-  final List<int> endCodes = List<int>.generate(segCount, (_) => reader.readUint16());
+  final List<int> endCodes = List<int>.generate(
+    segCount,
+    (_) => reader.readUint16(),
+  );
   reader.readUint16(); // reservedPad
 
   // startCode[segCount]
-  final List<int> startCodes = List<int>.generate(segCount, (_) => reader.readUint16());
+  final List<int> startCodes = List<int>.generate(
+    segCount,
+    (_) => reader.readUint16(),
+  );
 
   // idDelta[segCount]
-  final List<int> idDeltas = List<int>.generate(segCount, (_) => reader.readInt16());
+  final List<int> idDeltas = List<int>.generate(
+    segCount,
+    (_) => reader.readInt16(),
+  );
 
   // idRangeOffset[segCount] — record position of each entry for indirect lookup
   final int idRangeOffsetPos = reader.position;
-  final List<int> idRangeOffsets = List<int>.generate(segCount, (_) => reader.readUint16());
+  final List<int> idRangeOffsets = List<int>.generate(
+    segCount,
+    (_) => reader.readUint16(),
+  );
 
   // glyphIdArray starts here
   final int glyphIdArrayBase = reader.position;
   final int glyphIdArrayByteLen = (base + length) - glyphIdArrayBase;
   final int glyphIdArrayLen = glyphIdArrayByteLen ~/ 2;
   final List<int> glyphIdArray = List<int>.generate(
-      glyphIdArrayLen, (int i) => reader.readUint16At(glyphIdArrayBase + i * 2),);
+    glyphIdArrayLen,
+    (int i) => reader.readUint16At(glyphIdArrayBase + i * 2),
+  );
 
   final Map<int, int> result = <int, int>{};
 
@@ -55,9 +69,8 @@ Map<int, int> parseCmapFormat4(BinaryReader reader) {
         // The offset stored is in bytes, relative to the position of idRangeOffset[i] entry.
         // Position of idRangeOffset[i] = idRangeOffsetPos + i * 2
         // glyphIdArray entry address = idRangeOffset[i] + pos(idRangeOffset[i]) + (c - start) * 2
-        final int entryPos = (idRangeOffsetPos + i * 2) +
-            idRangeOffsets[i] +
-            (c - start) * 2;
+        final int entryPos =
+            (idRangeOffsetPos + i * 2) + idRangeOffsets[i] + (c - start) * 2;
         final int arrayIndex = (entryPos - glyphIdArrayBase) ~/ 2;
         if (arrayIndex < 0 || arrayIndex >= glyphIdArray.length) {
           glyphId = 0;

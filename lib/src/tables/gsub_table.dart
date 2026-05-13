@@ -65,8 +65,7 @@ int lookupCoverage(BinaryReader reader, int coverageOffset, int glyphId) {
   return -1;
 }
 
-int _lookupCoverageFormat1(
-    BinaryReader reader, int baseOffset, int glyphId,) {
+int _lookupCoverageFormat1(BinaryReader reader, int baseOffset, int glyphId) {
   final int count = reader.readUint16At(baseOffset + 2);
   for (int i = 0; i < count; i++) {
     final int id = reader.readUint16At(baseOffset + 4 + i * 2);
@@ -75,8 +74,7 @@ int _lookupCoverageFormat1(
   return -1;
 }
 
-int _lookupCoverageFormat2(
-    BinaryReader reader, int baseOffset, int glyphId,) {
+int _lookupCoverageFormat2(BinaryReader reader, int baseOffset, int glyphId) {
   final int rangeCount = reader.readUint16At(baseOffset + 2);
   for (int i = 0; i < rangeCount; i++) {
     final int entryOffset = baseOffset + 4 + i * 6;
@@ -108,18 +106,31 @@ GsubTable? parseGsub(BinaryReader reader, int tableOffset) {
   final int majorVersion = reader.readUint16At(tableOffset);
   if (majorVersion != 1) return null;
 
-  final int featureListOffset = tableOffset + reader.readUint16At(tableOffset + 6);
-  final int lookupListOffset = tableOffset + reader.readUint16At(tableOffset + 8);
+  final int featureListOffset =
+      tableOffset + reader.readUint16At(tableOffset + 6);
+  final int lookupListOffset =
+      tableOffset + reader.readUint16At(tableOffset + 8);
 
-  final List<int> ligaIndices = _collectLigaLookupIndices(reader, featureListOffset);
-  if (ligaIndices.isEmpty) return const GsubTable(ligaLookupIndices: <int>[], lookups: <GsubLookup>[]);
+  final List<int> ligaIndices = _collectLigaLookupIndices(
+    reader,
+    featureListOffset,
+  );
+  if (ligaIndices.isEmpty)
+    return const GsubTable(ligaLookupIndices: <int>[], lookups: <GsubLookup>[]);
 
-  final List<GsubLookup> lookups = _parseLookupList(reader, lookupListOffset, ligaIndices);
+  final List<GsubLookup> lookups = _parseLookupList(
+    reader,
+    lookupListOffset,
+    ligaIndices,
+  );
   return GsubTable(ligaLookupIndices: ligaIndices, lookups: lookups);
 }
 
 /// Collects LookupList indices for all `liga` features in the FeatureList.
-List<int> _collectLigaLookupIndices(BinaryReader reader, int featureListOffset) {
+List<int> _collectLigaLookupIndices(
+  BinaryReader reader,
+  int featureListOffset,
+) {
   final int featureCount = reader.readUint16At(featureListOffset);
   final Set<int> indices = <int>{};
 
@@ -148,7 +159,10 @@ List<int> _collectLigaLookupIndices(BinaryReader reader, int featureListOffset) 
 
 /// Parses Lookup Type 4 subtables for the given [ligaIndices].
 List<GsubLookup> _parseLookupList(
-    BinaryReader reader, int lookupListOffset, List<int> ligaIndices,) {
+  BinaryReader reader,
+  int lookupListOffset,
+  List<int> ligaIndices,
+) {
   final int lookupCount = reader.readUint16At(lookupListOffset);
   final List<GsubLookup> result = <GsubLookup>[];
 
@@ -160,10 +174,13 @@ List<GsubLookup> _parseLookupList(
     if (lookupType != 4) continue; // Only Type 4 (Ligature Substitution)
 
     final int subtableCount = reader.readUint16At(lookupOffset + 4);
-    final Map<int, List<LigatureRule>> ligatureSets = <int, List<LigatureRule>>{};
+    final Map<int, List<LigatureRule>> ligatureSets =
+        <int, List<LigatureRule>>{};
 
     for (int s = 0; s < subtableCount; s++) {
-      final int subtableRelOffset = reader.readUint16At(lookupOffset + 6 + s * 2);
+      final int subtableRelOffset = reader.readUint16At(
+        lookupOffset + 6 + s * 2,
+      );
       final int subtableOffset = lookupOffset + subtableRelOffset;
       // Ligature Substitution Format 1
       final int coverageRelOffset = reader.readUint16At(subtableOffset + 2);
@@ -171,20 +188,27 @@ List<GsubLookup> _parseLookupList(
       final int ligSetCount = reader.readUint16At(subtableOffset + 4);
 
       for (int ls = 0; ls < ligSetCount; ls++) {
-        final int ligSetRelOffset =
-            reader.readUint16At(subtableOffset + 6 + ls * 2);
+        final int ligSetRelOffset = reader.readUint16At(
+          subtableOffset + 6 + ls * 2,
+        );
         final int ligSetOffset = subtableOffset + ligSetRelOffset;
         final int ligCount = reader.readUint16At(ligSetOffset);
 
         // Find the first glyph via coverage table (coverage index == ls)
         // We need to reverse-lookup: find glyph with coverageIndex == ls.
         // Instead, we iterate the coverage table directly.
-        final int firstGlyph = _glyphAtCoverageIndex(reader, coverageOffset, ls);
+        final int firstGlyph = _glyphAtCoverageIndex(
+          reader,
+          coverageOffset,
+          ls,
+        );
         if (firstGlyph == -1) continue;
 
         final List<LigatureRule> rules = <LigatureRule>[];
         for (int li = 0; li < ligCount; li++) {
-          final int ligRelOffset = reader.readUint16At(ligSetOffset + 2 + li * 2);
+          final int ligRelOffset = reader.readUint16At(
+            ligSetOffset + 2 + li * 2,
+          );
           final int ligOffset = ligSetOffset + ligRelOffset;
           final int ligGlyph = reader.readUint16At(ligOffset);
           final int compCount = reader.readUint16At(ligOffset + 2);
@@ -214,7 +238,10 @@ List<GsubLookup> _parseLookupList(
 /// Returns the glyph ID at [targetIndex] in the coverage table at [coverageOffset],
 /// or -1 if out of range.
 int _glyphAtCoverageIndex(
-    BinaryReader reader, int coverageOffset, int targetIndex,) {
+  BinaryReader reader,
+  int coverageOffset,
+  int targetIndex,
+) {
   final int format = reader.readUint16At(coverageOffset);
   if (format == 1) {
     final int count = reader.readUint16At(coverageOffset + 2);

@@ -3,9 +3,9 @@ import 'binary_reader.dart';
 
 /// Thrown when font binary data is malformed or an unsupported format is encountered.
 class FontParseException implements Exception {
-
   /// Creates a [FontParseException] with the given [message].
   FontParseException(this.message);
+
   /// Human-readable description of the parse failure.
   final String message;
 
@@ -15,7 +15,6 @@ class FontParseException implements Exception {
 
 /// The offset table at the start of an OpenType/TrueType font file.
 class OffsetTable {
-
   /// Creates an [OffsetTable] with the given header values.
   OffsetTable({
     required this.sfVersion,
@@ -24,6 +23,7 @@ class OffsetTable {
     required this.entrySelector,
     required this.rangeShift,
   });
+
   /// Sfnt version tag identifying the font flavor (TrueType, CFF, or Apple TrueType).
   final int sfVersion;
 
@@ -42,7 +42,6 @@ class OffsetTable {
 
 /// A single entry in the OpenType table directory.
 class TableEntry {
-
   /// Creates a [TableEntry] with the given tag, checksum, offset, and length.
   TableEntry({
     required this.tag,
@@ -50,6 +49,7 @@ class TableEntry {
     required this.offset,
     required this.length,
   });
+
   /// Four-character tag identifying the table (e.g. `"head"`, `"cmap"`).
   final String tag;
 
@@ -76,8 +76,9 @@ OffsetTable parseOffsetTable(BinaryReader reader) {
   final int sfVersion = reader.readUint32();
   if (!_validSfVersions.contains(sfVersion)) {
     throw FontParseException(
-        'Unsupported sfVersion: 0x${sfVersion.toRadixString(16).padLeft(8, '0')}. '
-        'Expected 0x00010000 (TrueType), 0x74727565 ("true"), or 0x4F54544F ("OTTO").');
+      'Unsupported sfVersion: 0x${sfVersion.toRadixString(16).padLeft(8, '0')}. '
+      'Expected 0x00010000 (TrueType), 0x74727565 ("true"), or 0x4F54544F ("OTTO").',
+    );
   }
   final int numTables = reader.readUint16();
   final int searchRange = reader.readUint16();
@@ -93,7 +94,10 @@ OffsetTable parseOffsetTable(BinaryReader reader) {
 }
 
 /// Reads [numTables] table directory entries from [reader] and returns them keyed by tag.
-Map<String, TableEntry> parseTableDirectory(BinaryReader reader, int numTables) {
+Map<String, TableEntry> parseTableDirectory(
+  BinaryReader reader,
+  int numTables,
+) {
   final Map<String, TableEntry> result = <String, TableEntry>{};
   for (int i = 0; i < numTables; i++) {
     final List<int> tagBytes = <int>[

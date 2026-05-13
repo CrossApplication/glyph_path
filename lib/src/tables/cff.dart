@@ -8,7 +8,6 @@ const int _kFdSelectKey = 37; // escape key for FDSelect in Top DICT
 
 /// Parsed CFF font data sufficient for path generation.
 class CffFont {
-
   /// Creates a [CffFont] with the given charstring data and subroutine tables.
   CffFont({
     required this.glyphCount,
@@ -22,6 +21,7 @@ class CffFont {
     this.fdDefaultWidthX,
     this.fdNominalWidthX,
   });
+
   /// Total number of glyphs (including .notdef at index 0).
   final int glyphCount;
 
@@ -89,11 +89,14 @@ CffFont parseCff(BinaryReader reader, int tableOffset) {
   reader.seek(tableOffset);
   final int major = reader.readUint8();
   if (major != 1) {
-    throw FontParseException('Unsupported CFF version: $major (only version 1 is supported).');
+    throw FontParseException(
+      'Unsupported CFF version: $major (only version 1 is supported).',
+    );
   }
   reader.readUint8(); // minor
   final int hdrSize = reader.readUint8();
-  reader.readUint8(); // offSize (global, unused — offSize in each INDEX is independent)
+  reader
+      .readUint8(); // offSize (global, unused — offSize in each INDEX is independent)
 
   // --- Name INDEX (skip) ---
   reader.seek(tableOffset + hdrSize);
@@ -178,7 +181,12 @@ CffFont _parseCidFont({
   // Parse FDSelect to map glyph IDs → FD indices.
   List<int> fdSelect = List<int>.filled(glyphCount, 0);
   if (topDict.fdSelectOffset != 0) {
-    fdSelect = _parseFdSelect(reader, tableOffset, topDict.fdSelectOffset, glyphCount);
+    fdSelect = _parseFdSelect(
+      reader,
+      tableOffset,
+      topDict.fdSelectOffset,
+      glyphCount,
+    );
   }
 
   // Parse FDArray to get per-FD Private DICT data.
@@ -236,8 +244,12 @@ CffFont _parseCidFont({
       stack.add(((data[i + 1] << 8) | data[i + 2]).toSigned(16));
       i += 3;
     } else if (b == 29) {
-      final int v = ((data[i + 1] << 24) | (data[i + 2] << 16) | (data[i + 3] << 8) | data[i + 4])
-          .toSigned(32);
+      final int v =
+          ((data[i + 1] << 24) |
+                  (data[i + 2] << 16) |
+                  (data[i + 3] << 8) |
+                  data[i + 4])
+              .toSigned(32);
       stack.add(v);
       i += 5;
     } else if (b >= 32 && b <= 246) {
@@ -254,7 +266,8 @@ CffFont _parseCidFont({
       i += 2;
       stack.clear();
     } else {
-      if (b == 18 && stack.length >= 2) { // Private: (size, offset)
+      if (b == 18 && stack.length >= 2) {
+        // Private: (size, offset)
         privateDictSize = stack[stack.length - 2].toInt();
         privateDictOffset = stack[stack.length - 1].toInt();
       }
@@ -266,7 +279,12 @@ CffFont _parseCidFont({
 }
 
 /// Parses FDSelect data and returns a list of FD indices, one per glyph.
-List<int> _parseFdSelect(BinaryReader reader, int tableOffset, int fdSelectOffset, int glyphCount) {
+List<int> _parseFdSelect(
+  BinaryReader reader,
+  int tableOffset,
+  int fdSelectOffset,
+  int glyphCount,
+) {
   reader.seek(tableOffset + fdSelectOffset);
   final int format = reader.readUint8();
 
@@ -309,7 +327,10 @@ List<List<int>> _readIndexEntries(BinaryReader reader) {
   if (count == 0) return <List<int>>[];
 
   final int offSize = reader.readUint8();
-  final List<int> offsets = List<int>.generate(count + 1, (_) => _readOffset(reader, offSize));
+  final List<int> offsets = List<int>.generate(
+    count + 1,
+    (_) => _readOffset(reader, offSize),
+  );
 
   final int dataStart = reader.position;
   final List<List<int>> entries = <List<int>>[];
@@ -354,7 +375,6 @@ int _readOffset(BinaryReader reader, int offSize) {
 // ---------------------------------------------------------------------------
 
 class _TopDict {
-
   _TopDict({
     required this.charStringsOffset,
     required this.charsetOffset,
@@ -367,8 +387,8 @@ class _TopDict {
   final int charsetOffset;
   final int privateDictSize;
   final int privateDictOffset;
-  final int fdArrayOffset;   // 0 if absent (non-CID font)
-  final int fdSelectOffset;  // 0 if absent
+  final int fdArrayOffset; // 0 if absent (non-CID font)
+  final int fdSelectOffset; // 0 if absent
 }
 
 _TopDict _parseTopDict(List<int> data) {
@@ -390,8 +410,12 @@ _TopDict _parseTopDict(List<int> data) {
       i += 3;
     } else if (b == 29) {
       // 4-byte signed int
-      final int v = ((data[i + 1] << 24) | (data[i + 2] << 16) | (data[i + 3] << 8) | data[i + 4])
-          .toSigned(32);
+      final int v =
+          ((data[i + 1] << 24) |
+                  (data[i + 2] << 16) |
+                  (data[i + 3] << 8) |
+                  data[i + 4])
+              .toSigned(32);
       stack.add(v);
       i += 5;
     } else if (b == 30) {
@@ -454,7 +478,6 @@ _TopDict _parseTopDict(List<int> data) {
 // ---------------------------------------------------------------------------
 
 class _PrivateDict {
-
   _PrivateDict({
     required this.defaultWidthX,
     required this.nominalWidthX,
@@ -481,8 +504,12 @@ _PrivateDict _parsePrivateDict(BinaryReader reader, int start, int size) {
       stack.add(((data[i + 1] << 8) | data[i + 2]).toSigned(16));
       i += 3;
     } else if (b == 29) {
-      final int v = ((data[i + 1] << 24) | (data[i + 2] << 16) | (data[i + 3] << 8) | data[i + 4])
-          .toSigned(32);
+      final int v =
+          ((data[i + 1] << 24) |
+                  (data[i + 2] << 16) |
+                  (data[i + 3] << 8) |
+                  data[i + 4])
+              .toSigned(32);
       stack.add(v);
       i += 5;
     } else if (b >= 32 && b <= 246) {
@@ -721,11 +748,16 @@ void _interpretCs(
           final double c2y = c1y + dy2;
           state.x = c2x + dx3;
           state.y = c2y + dy3;
-          out.add(CubicTo(
-            offsetX + c1x * scale, c1y * scale,
-            offsetX + c2x * scale, c2y * scale,
-            offsetX + state.x * scale, state.y * scale,
-          ),);
+          out.add(
+            CubicTo(
+              offsetX + c1x * scale,
+              c1y * scale,
+              offsetX + c2x * scale,
+              c2y * scale,
+              offsetX + state.x * scale,
+              state.y * scale,
+            ),
+          );
         }
 
       case 27: // hhcurveto
@@ -745,11 +777,16 @@ void _interpretCs(
             final double c2y = c1y + dy2;
             state.x = c2x + dx3;
             state.y = c2y;
-            out.add(CubicTo(
-              offsetX + c1x * scale, c1y * scale,
-              offsetX + c2x * scale, c2y * scale,
-              offsetX + state.x * scale, state.y * scale,
-            ),);
+            out.add(
+              CubicTo(
+                offsetX + c1x * scale,
+                c1y * scale,
+                offsetX + c2x * scale,
+                c2y * scale,
+                offsetX + state.x * scale,
+                state.y * scale,
+              ),
+            );
           }
         } else {
           while (stack.length >= 4) {
@@ -763,11 +800,16 @@ void _interpretCs(
             final double c2y = c1y + dy2;
             state.x = c2x + dx3;
             state.y = c2y;
-            out.add(CubicTo(
-              offsetX + c1x * scale, c1y * scale,
-              offsetX + c2x * scale, c2y * scale,
-              offsetX + state.x * scale, state.y * scale,
-            ),);
+            out.add(
+              CubicTo(
+                offsetX + c1x * scale,
+                c1y * scale,
+                offsetX + c2x * scale,
+                c2y * scale,
+                offsetX + state.x * scale,
+                state.y * scale,
+              ),
+            );
           }
         }
 
@@ -787,11 +829,16 @@ void _interpretCs(
             final double c2y = c1y + dy2;
             state.x = c2x;
             state.y = c2y + dy3;
-            out.add(CubicTo(
-              offsetX + c1x * scale, c1y * scale,
-              offsetX + c2x * scale, c2y * scale,
-              offsetX + state.x * scale, state.y * scale,
-            ),);
+            out.add(
+              CubicTo(
+                offsetX + c1x * scale,
+                c1y * scale,
+                offsetX + c2x * scale,
+                c2y * scale,
+                offsetX + state.x * scale,
+                state.y * scale,
+              ),
+            );
           }
         } else {
           while (stack.length >= 4) {
@@ -805,11 +852,16 @@ void _interpretCs(
             final double c2y = c1y + dy2;
             state.x = c2x;
             state.y = c2y + dy3;
-            out.add(CubicTo(
-              offsetX + c1x * scale, c1y * scale,
-              offsetX + c2x * scale, c2y * scale,
-              offsetX + state.x * scale, state.y * scale,
-            ),);
+            out.add(
+              CubicTo(
+                offsetX + c1x * scale,
+                c1y * scale,
+                offsetX + c2x * scale,
+                c2y * scale,
+                offsetX + state.x * scale,
+                state.y * scale,
+              ),
+            );
           }
         }
 
@@ -838,11 +890,16 @@ void _interpretCs(
           final double c2y = c1y + dy2;
           state.x = c2x + dx3;
           state.y = c2y + dy3;
-          out.add(CubicTo(
-            offsetX + c1x * scale, c1y * scale,
-            offsetX + c2x * scale, c2y * scale,
-            offsetX + state.x * scale, state.y * scale,
-          ),);
+          out.add(
+            CubicTo(
+              offsetX + c1x * scale,
+              c1y * scale,
+              offsetX + c2x * scale,
+              c2y * scale,
+              offsetX + state.x * scale,
+              state.y * scale,
+            ),
+          );
           vFirst = !vFirst;
         }
 
@@ -871,11 +928,16 @@ void _interpretCs(
           final double c2y = c1y + dy2;
           state.x = c2x + dx3;
           state.y = c2y + dy3;
-          out.add(CubicTo(
-            offsetX + c1x * scale, c1y * scale,
-            offsetX + c2x * scale, c2y * scale,
-            offsetX + state.x * scale, state.y * scale,
-          ),);
+          out.add(
+            CubicTo(
+              offsetX + c1x * scale,
+              c1y * scale,
+              offsetX + c2x * scale,
+              c2y * scale,
+              offsetX + state.x * scale,
+              state.y * scale,
+            ),
+          );
           hFirst = !hFirst;
         }
 
@@ -885,8 +947,17 @@ void _interpretCs(
           final int bias = _subrBias(lSubrs.length);
           final int idx = stack.removeLast().toInt() + bias;
           if (idx >= 0 && idx < lSubrs.length) {
-            _interpretCs(lSubrs[idx], out, scale, offsetX, gSubrs, lSubrs, state,
-                defaultWidthX: defaultWidthX, nominalWidthX: nominalWidthX,);
+            _interpretCs(
+              lSubrs[idx],
+              out,
+              scale,
+              offsetX,
+              gSubrs,
+              lSubrs,
+              state,
+              defaultWidthX: defaultWidthX,
+              nominalWidthX: nominalWidthX,
+            );
           }
         }
 
@@ -895,8 +966,17 @@ void _interpretCs(
           final int bias = _subrBias(gSubrs.length);
           final int idx = stack.removeLast().toInt() + bias;
           if (idx >= 0 && idx < gSubrs.length) {
-            _interpretCs(gSubrs[idx], out, scale, offsetX, gSubrs, lSubrs, state,
-                defaultWidthX: defaultWidthX, nominalWidthX: nominalWidthX,);
+            _interpretCs(
+              gSubrs[idx],
+              out,
+              scale,
+              offsetX,
+              gSubrs,
+              lSubrs,
+              state,
+              defaultWidthX: defaultWidthX,
+              nominalWidthX: nominalWidthX,
+            );
           }
         }
 

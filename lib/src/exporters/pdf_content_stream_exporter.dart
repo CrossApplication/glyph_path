@@ -35,26 +35,33 @@ extension PdfContentStreamExporter on TextPathResult {
           buffer.write('${fmtCoord(x)} ${fmtCoord(y)} l');
           currentX = x;
           currentY = y;
-        case QuadTo(:final double controlX, :final double controlY, :final double x, :final double y):
+        case QuadTo(
+          :final double controlX,
+          :final double controlY,
+          :final double x,
+          :final double y,
+        ):
           // Degree elevation: P0=current, P1=control, P2=end
           final double cp1x = currentX + 2 / 3 * (controlX - currentX);
           final double cp1y = currentY + 2 / 3 * (controlY - currentY);
           final double cp2x = x + 2 / 3 * (controlX - x);
           final double cp2y = y + 2 / 3 * (controlY - y);
           buffer.write(
-              '${fmtCoord(cp1x)} ${fmtCoord(cp1y)} ${fmtCoord(cp2x)} ${fmtCoord(cp2y)} ${fmtCoord(x)} ${fmtCoord(y)} c',);
+            '${fmtCoord(cp1x)} ${fmtCoord(cp1y)} ${fmtCoord(cp2x)} ${fmtCoord(cp2y)} ${fmtCoord(x)} ${fmtCoord(y)} c',
+          );
           currentX = x;
           currentY = y;
         case CubicTo(
-            :final double control1X,
-            :final double control1Y,
-            :final double control2X,
-            :final double control2Y,
-            :final double x,
-            :final double y
-          ):
+          :final double control1X,
+          :final double control1Y,
+          :final double control2X,
+          :final double control2Y,
+          :final double x,
+          :final double y,
+        ):
           buffer.write(
-              '${fmtCoord(control1X)} ${fmtCoord(control1Y)} ${fmtCoord(control2X)} ${fmtCoord(control2Y)} ${fmtCoord(x)} ${fmtCoord(y)} c',);
+            '${fmtCoord(control1X)} ${fmtCoord(control1Y)} ${fmtCoord(control2X)} ${fmtCoord(control2Y)} ${fmtCoord(x)} ${fmtCoord(y)} c',
+          );
           currentX = x;
           currentY = y;
         case ClosePath():
@@ -67,4 +74,3 @@ extension PdfContentStreamExporter on TextPathResult {
     return buffer.toString();
   }
 }
-

@@ -57,11 +57,20 @@ void main() {
       final FontParser arialFont = FontParser.parse(fontFile.readAsBytesSync());
       // 'é', 'ü', 'ñ' are composite glyphs in Arial (base letter + diacritic).
       for (final String ch in <String>['é', 'ü', 'ñ']) {
-        final TextPathResult result = arialFont.generatePath(ch, fontSize: 24.0);
-        expect(result.commands, isNotEmpty,
-            reason: 'Composite glyph "$ch" should produce path commands',);
-        expect(result.commands.first, isA<MoveTo>(),
-            reason: 'First command for "$ch" should be MoveTo',);
+        final TextPathResult result = arialFont.generatePath(
+          ch,
+          fontSize: 24.0,
+        );
+        expect(
+          result.commands,
+          isNotEmpty,
+          reason: 'Composite glyph "$ch" should produce path commands',
+        );
+        expect(
+          result.commands.first,
+          isA<MoveTo>(),
+          reason: 'First command for "$ch" should be MoveTo',
+        );
       }
     });
 
@@ -71,11 +80,19 @@ void main() {
         return;
       }
       final FontParser arialFont = FontParser.parse(fontFile.readAsBytesSync());
-      final TextPathResult baseResult = arialFont.generatePath('e', fontSize: 24.0);
-      final TextPathResult compositeResult = arialFont.generatePath('é', fontSize: 24.0);
+      final TextPathResult baseResult = arialFont.generatePath(
+        'e',
+        fontSize: 24.0,
+      );
+      final TextPathResult compositeResult = arialFont.generatePath(
+        'é',
+        fontSize: 24.0,
+      );
       // 'é' = 'e' + combining accent → should have more path commands.
-      expect(compositeResult.commands.length,
-          greaterThan(baseResult.commands.length),);
+      expect(
+        compositeResult.commands.length,
+        greaterThan(baseResult.commands.length),
+      );
     });
   });
 
@@ -86,14 +103,20 @@ void main() {
     test('font with GPOS table parses without throwing', () {
       final File fontFile = File(arialPath);
       if (!fontFile.existsSync()) return;
-      expect(() => FontParser.parse(fontFile.readAsBytesSync()), returnsNormally);
+      expect(
+        () => FontParser.parse(fontFile.readAsBytesSync()),
+        returnsNormally,
+      );
     });
 
     test('generatePath with kerning=true produces non-empty output', () {
       final File fontFile = File(arialPath);
       if (!fontFile.existsSync()) return;
       final FontParser arialFont = FontParser.parse(fontFile.readAsBytesSync());
-      final TextPathResult result = arialFont.generatePath('AV', fontSize: 24.0);
+      final TextPathResult result = arialFont.generatePath(
+        'AV',
+        fontSize: 24.0,
+      );
       expect(result.commands, isNotEmpty);
     });
 
@@ -103,12 +126,17 @@ void main() {
       final FontParser arialFont = FontParser.parse(fontFile.readAsBytesSync());
       // Verify that kerning flag does not cause exceptions regardless of pair coverage.
       expect(
-          () => arialFont.generatePath('Hello World', fontSize: 24.0),
-          returnsNormally,);
+        () => arialFont.generatePath('Hello World', fontSize: 24.0),
+        returnsNormally,
+      );
       expect(
-          () => arialFont.generatePath(
-              'Hello World', fontSize: 24.0, kerning: false,),
-          returnsNormally,);
+        () => arialFont.generatePath(
+          'Hello World',
+          fontSize: 24.0,
+          kerning: false,
+        ),
+        returnsNormally,
+      );
     });
   });
 }

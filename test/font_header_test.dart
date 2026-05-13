@@ -42,12 +42,20 @@ void main() {
         0x00, 0x10,
       ]);
       final BinaryReader reader = BinaryReader(bytes);
-      expect(() => parseOffsetTable(reader), throwsA(isA<FontParseException>()));
+      expect(
+        () => parseOffsetTable(reader),
+        throwsA(isA<FontParseException>()),
+      );
     });
   });
 
   group('parseTableDirectory', () {
-    Uint8List buildTableEntry(String tag, int checksum, int offset, int length) {
+    Uint8List buildTableEntry(
+      String tag,
+      int checksum,
+      int offset,
+      int length,
+    ) {
       final List<int> bytes = List<int>.filled(16, 0);
       for (int i = 0; i < 4; i++) {
         bytes[i] = tag.codeUnitAt(i);
@@ -87,7 +95,11 @@ void main() {
       final Uint8List entry1 = buildTableEntry('head', 0, 100, 54);
       final Uint8List entry2 = buildTableEntry('cmap', 0, 200, 100);
       final Uint8List entry3 = buildTableEntry('glyf', 0, 300, 2000);
-      final Uint8List all = Uint8List.fromList(<int>[...entry1, ...entry2, ...entry3]);
+      final Uint8List all = Uint8List.fromList(<int>[
+        ...entry1,
+        ...entry2,
+        ...entry3,
+      ]);
       final BinaryReader reader = BinaryReader(all);
       final Map<String, TableEntry> dir = parseTableDirectory(reader, 3);
       expect(dir.length, equals(3));

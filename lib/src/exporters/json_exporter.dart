@@ -11,9 +11,23 @@ extension JsonExporter on TextPathResult {
   List<Map<String, dynamic>> toJson() {
     return commands.map((PathCommand command) {
       return switch (command) {
-        MoveTo(:final double x, :final double y) => <String, Object>{'type': 'MoveTo', 'x': x, 'y': y},
-        LineTo(:final double x, :final double y) => <String, Object>{'type': 'LineTo', 'x': x, 'y': y},
-        QuadTo(:final double controlX, :final double controlY, :final double x, :final double y) => <String, Object>{
+        MoveTo(:final double x, :final double y) => <String, Object>{
+          'type': 'MoveTo',
+          'x': x,
+          'y': y,
+        },
+        LineTo(:final double x, :final double y) => <String, Object>{
+          'type': 'LineTo',
+          'x': x,
+          'y': y,
+        },
+        QuadTo(
+          :final double controlX,
+          :final double controlY,
+          :final double x,
+          :final double y,
+        ) =>
+          <String, Object>{
             'type': 'QuadTo',
             'controlX': controlX,
             'controlY': controlY,
@@ -26,7 +40,7 @@ extension JsonExporter on TextPathResult {
           :final double control2X,
           :final double control2Y,
           :final double x,
-          :final double y
+          :final double y,
         ) =>
           <String, Object>{
             'type': 'CubicTo',

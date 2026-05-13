@@ -3,7 +3,6 @@ import '../binary_reader.dart';
 
 /// Parsed data from the OpenType `head` table.
 class HeadTable {
-
   /// Creates a [HeadTable] with the given font-wide metric values.
   HeadTable({
     required this.unitsPerEm,
@@ -13,6 +12,7 @@ class HeadTable {
     required this.xMax,
     required this.yMax,
   });
+
   /// Number of design units per em square; used to scale all coordinates.
   final int unitsPerEm;
 

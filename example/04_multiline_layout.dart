@@ -8,45 +8,68 @@ const double _fontSize = 36.0;
 const double _maxWidth = 400.0;
 const double _sectionGap = 40.0;
 
-const String _sampleText = 'The quick brown fox jumps over the lazy dog. '
+const String _sampleText =
+    'The quick brown fox jumps over the lazy dog. '
     'Pack my box with five dozen liquor jugs.';
 
 void main() {
   final File fontFile = File(_fontPath);
   if (!fontFile.existsSync()) {
-    stderr.writeln('Error: font not found at $_fontPath\n'
-        'This example requires the Noto Sans font file at $_fontPath.');
+    stderr.writeln(
+      'Error: font not found at $_fontPath\n'
+      'This example requires the Noto Sans font file at $_fontPath.',
+    );
     exit(1);
   }
 
   final FontParser font = FontParser.parse(fontFile.readAsBytesSync());
   final TextLayout engine = TextLayout(font);
 
-  final TextLayoutResult left = engine.layout(_sampleText,
-      fontSize: _fontSize, maxWidth: _maxWidth, alignment: TextAlign.left,);
-  final TextLayoutResult center = engine.layout(_sampleText,
-      fontSize: _fontSize, maxWidth: _maxWidth, alignment: TextAlign.center,);
-  final TextLayoutResult right = engine.layout(_sampleText,
-      fontSize: _fontSize, maxWidth: _maxWidth, alignment: TextAlign.right,);
+  final TextLayoutResult left = engine.layout(
+    _sampleText,
+    fontSize: _fontSize,
+    maxWidth: _maxWidth,
+    alignment: TextAlign.left,
+  );
+  final TextLayoutResult center = engine.layout(
+    _sampleText,
+    fontSize: _fontSize,
+    maxWidth: _maxWidth,
+    alignment: TextAlign.center,
+  );
+  final TextLayoutResult right = engine.layout(
+    _sampleText,
+    fontSize: _fontSize,
+    maxWidth: _maxWidth,
+    alignment: TextAlign.right,
+  );
 
-  final TextLayoutResult combined = _mergeLayouts(<TextLayoutResult>[left, center, right], gap: _sectionGap);
+  final TextLayoutResult combined = _mergeLayouts(<TextLayoutResult>[
+    left,
+    center,
+    right,
+  ], gap: _sectionGap);
   writeSvgFromLayout(_outputPath, combined);
   stdout.writeln('Written: $_outputPath');
 }
 
 /// Merges multiple [TextLayoutResult] objects into one by stacking them
 /// vertically with [gap] units of space between each section.
-TextLayoutResult _mergeLayouts(List<TextLayoutResult> results,
-    {double gap = 40.0,}) {
+TextLayoutResult _mergeLayouts(
+  List<TextLayoutResult> results, {
+  double gap = 40.0,
+}) {
   final List<TextLineResult> merged = <TextLineResult>[];
   double yOffset = 0.0;
   for (final TextLayoutResult r in results) {
     for (final TextLineResult line in r.lines) {
-      merged.add(TextLineResult(
-        commands: line.commands,
-        baselineY: line.baselineY + yOffset,
-        lineWidth: line.lineWidth,
-      ),);
+      merged.add(
+        TextLineResult(
+          commands: line.commands,
+          baselineY: line.baselineY + yOffset,
+          lineWidth: line.lineWidth,
+        ),
+      );
     }
     yOffset += r.totalHeight + gap;
   }

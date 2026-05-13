@@ -24,7 +24,6 @@ export 'font_header.dart' show FontParseException;
 /// Construct an instance via [FontParser.parse] (an expensive operation) and reuse
 /// it for multiple [generatePath] calls.
 class FontParser {
-
   FontParser._({
     required HeadTable head,
     required HheaTable hhea,
@@ -36,16 +35,16 @@ class FontParser {
     List<int>? locaOffsets,
     Uint8List? glyfData,
     CffFont? cffFont,
-  })  : _head = head,
-        _hhea = hhea,
-        _charToGlyph = charToGlyph,
-        _hmtx = hmtx,
-        _numGlyphs = numGlyphs,
-        _kernPairs = kernPairs,
-        _gsubTable = gsubTable,
-        _locaOffsets = locaOffsets,
-        _glyfData = glyfData,
-        _cffFont = cffFont;
+  }) : _head = head,
+       _hhea = hhea,
+       _charToGlyph = charToGlyph,
+       _hmtx = hmtx,
+       _numGlyphs = numGlyphs,
+       _kernPairs = kernPairs,
+       _gsubTable = gsubTable,
+       _locaOffsets = locaOffsets,
+       _glyfData = glyfData,
+       _cffFont = cffFont;
   final HeadTable _head;
   final HheaTable _hhea;
   final Map<int, int> _charToGlyph;
@@ -58,7 +57,8 @@ class FontParser {
 
   // Scaled path cache: maps (glyphId → scale → offset-free scaled commands).
   // Populated on first top-level render at each scale; subsequent renders skip _applyScaleOffset.
-  final Map<int, Map<double, List<PathCommand>>> _scaledCache = <int, Map<double, List<PathCommand>>>{};
+  final Map<int, Map<double, List<PathCommand>>> _scaledCache =
+      <int, Map<double, List<PathCommand>>>{};
 
   int _debugScaleOffsetCallCount = 0;
 
@@ -69,7 +69,8 @@ class FontParser {
   void resetDebugScaleOffsetCallCount() => _debugScaleOffsetCallCount = 0;
 
   /// Returns the number of distinct scales cached for [glyphId] in the scaled path cache.
-  int debugScaledCacheScaleCount(int glyphId) => _scaledCache[glyphId]?.length ?? 0;
+  int debugScaledCacheScaleCount(int glyphId) =>
+      _scaledCache[glyphId]?.length ?? 0;
 
   // TrueType outline data (null for CFF fonts)
   final List<int>? _locaOffsets;
@@ -92,12 +93,16 @@ class FontParser {
   static FontParser parse(Uint8List fontBytes) {
     if (fontBytes.length < 12) {
       throw FontParseException(
-          'Font data too short: ${fontBytes.length} bytes (minimum 12 required).',);
+        'Font data too short: ${fontBytes.length} bytes (minimum 12 required).',
+      );
     }
 
     final BinaryReader reader = BinaryReader(fontBytes);
     final OffsetTable offsetTable = parseOffsetTable(reader);
-    final Map<String, TableEntry> tableDir = parseTableDirectory(reader, offsetTable.numTables);
+    final Map<String, TableEntry> tableDir = parseTableDirectory(
+      reader,
+      offsetTable.numTables,
+    );
 
     TableEntry requireTable(String tag) {
       final TableEntry? entry = tableDir[tag];
@@ -126,8 +131,11 @@ class FontParser {
     final Map<int, int> charToGlyph = _parseCmapTable(reader, cmapEntry);
 
     reader.seek(hmtxEntry.offset);
-    final HmtxTable hmtx = parseHmtx(reader,
-        numberOfHMetrics: hhea.numberOfHMetrics, numGlyphs: numGlyphs,);
+    final HmtxTable hmtx = parseHmtx(
+      reader,
+      numberOfHMetrics: hhea.numberOfHMetrics,
+      numGlyphs: numGlyphs,
+    );
 
     final TableEntry? kernEntry = tableDir['kern'];
     final Map<int, int> kernPairs = kernEntry != null
@@ -179,7 +187,8 @@ class FontParser {
       );
     } else {
       throw FontParseException(
-          'Font has no supported outline table: expected "glyf"+"loca" (TrueType) or "CFF " (OTF).',);
+        'Font has no supported outline table: expected "glyf"+"loca" (TrueType) or "CFF " (OTF).',
+      );
     }
   }
 
@@ -197,11 +206,16 @@ class FontParser {
     GsubTable? gsubTable,
   }) {
     reader.seek(locaEntry.offset);
-    final List<int> locaOffsets = parseLoca(reader,
-        numGlyphs: numGlyphs, indexToLocFormat: head.indexToLocFormat,);
+    final List<int> locaOffsets = parseLoca(
+      reader,
+      numGlyphs: numGlyphs,
+      indexToLocFormat: head.indexToLocFormat,
+    );
 
-    final Uint8List glyfData =
-        fontBytes.sublist(glyfEntry.offset, glyfEntry.offset + glyfEntry.length);
+    final Uint8List glyfData = fontBytes.sublist(
+      glyfEntry.offset,
+      glyfEntry.offset + glyfEntry.length,
+    );
 
     return FontParser._(
       head: head,
@@ -240,7 +254,10 @@ class FontParser {
     );
   }
 
-  static Map<int, int> _parseCmapTable(BinaryReader reader, TableEntry cmapEntry) {
+  static Map<int, int> _parseCmapTable(
+    BinaryReader reader,
+    TableEntry cmapEntry,
+  ) {
     reader.seek(cmapEntry.offset);
     reader.readUint16(); // version
     final int numSubtables = reader.readUint16();
@@ -258,7 +275,9 @@ class FontParser {
     }
 
     if (format4Offset == null) {
-      throw FontParseException('No supported cmap subtable found (need format 4, platform 3/0).');
+      throw FontParseException(
+        'No supported cmap subtable found (need format 4, platform 3/0).',
+      );
     }
 
     reader.seek(format4Offset);
@@ -330,7 +349,9 @@ class FontParser {
 
     final List<int> glyphIds = _resolveGlyphIds(text, ligatures: ligatures);
 
-    final BinaryReader? sharedReader = _glyfData != null ? BinaryReader(_glyfData!) : null;
+    final BinaryReader? sharedReader = _glyfData != null
+        ? BinaryReader(_glyfData)
+        : null;
 
     for (int i = 0; i < glyphIds.length; i++) {
       final int glyphId = glyphIds[i];
@@ -339,7 +360,13 @@ class FontParser {
         final int kernValue = _kernPairs[(prevGlyphId << 16) | glyphId] ?? 0;
         cursorX += kernValue * scale;
       }
-      _appendGlyphCommands(commands, glyphId, cursorX, scale, reader: sharedReader);
+      _appendGlyphCommands(
+        commands,
+        glyphId,
+        cursorX,
+        scale,
+        reader: sharedReader,
+      );
       final int advance = _hmtx.advanceWidthForGlyph(glyphId);
       cursorX += advance * scale;
     }
@@ -354,13 +381,19 @@ class FontParser {
 
   List<int> _resolveGlyphIds(String text, {required bool ligatures}) {
     final List<int> runes = text.runes.toList();
-    final List<int> glyphIds = runes.map((int r) => _charToGlyph[r] ?? 0).toList();
+    final List<int> glyphIds = runes
+        .map((int r) => _charToGlyph[r] ?? 0)
+        .toList();
     return applyLigatures(glyphIds, _gsubTable, enabled: ligatures);
   }
 
   void _appendGlyphCommands(
-      List<PathCommand> commands, int glyphId, double offsetX, double scale,
-      {BinaryReader? reader,}) {
+    List<PathCommand> commands,
+    int glyphId,
+    double offsetX,
+    double scale, {
+    BinaryReader? reader,
+  }) {
     if (glyphId >= _numGlyphs) return;
 
     final CffFont? cff = _cffFont;
@@ -391,8 +424,15 @@ class FontParser {
         _glyphCache[glyphId] = fontUnitCmds;
       }
 
-      final List<PathCommand> offsetFreeScaled = _applyScaleOffset(fontUnitCmds, scale, 0.0);
-      _scaledCache.putIfAbsent(glyphId, () => <double, List<PathCommand>>{})[scale] = offsetFreeScaled;
+      final List<PathCommand> offsetFreeScaled = _applyScaleOffset(
+        fontUnitCmds,
+        scale,
+        0.0,
+      );
+      _scaledCache.putIfAbsent(
+        glyphId,
+        () => <double, List<PathCommand>>{},
+      )[scale] = offsetFreeScaled;
       commands.addAll(_applyOffsetX(offsetFreeScaled, offsetX));
     } else {
       // TrueType path
@@ -401,7 +441,12 @@ class FontParser {
   }
 
   void _appendTrueTypeGlyphCommands(
-      List<PathCommand> commands, int glyphId, double offsetX, double scale, BinaryReader reader,) {
+    List<PathCommand> commands,
+    int glyphId,
+    double offsetX,
+    double scale,
+    BinaryReader reader,
+  ) {
     final List<PathCommand>? scaledCmds = _scaledCache[glyphId]?[scale];
     if (scaledCmds != null) {
       commands.addAll(_applyOffsetX(scaledCmds, offsetX));
@@ -415,12 +460,19 @@ class FontParser {
       glyphId: glyphId,
       offsetX: 0.0,
       scale: scale,
-      a: 1.0, b: 0.0, c: 0.0, d: 1.0,
-      dx: 0.0, dy: 0.0,
+      a: 1.0,
+      b: 0.0,
+      c: 0.0,
+      d: 1.0,
+      dx: 0.0,
+      dy: 0.0,
       visited: <int>{},
     );
 
-    _scaledCache.putIfAbsent(glyphId, () => <double, List<PathCommand>>{})[scale] = offsetFreeCmds;
+    _scaledCache.putIfAbsent(
+      glyphId,
+      () => <double, List<PathCommand>>{},
+    )[scale] = offsetFreeCmds;
     commands.addAll(_applyOffsetX(offsetFreeCmds, offsetX));
   }
 
@@ -430,25 +482,38 @@ class FontParser {
     required int glyphId,
     required double offsetX,
     required double scale,
-    required double a, required double b, required double c, required double d,
-    required double dx, required double dy,
+    required double a,
+    required double b,
+    required double c,
+    required double d,
+    required double dx,
+    required double dy,
     required Set<int> visited,
   }) {
     if (visited.contains(glyphId) || glyphId >= _numGlyphs) return;
     visited.add(glyphId);
 
     final int start = _locaOffsets![glyphId];
-    final int end = _locaOffsets![glyphId + 1];
+    final int end = _locaOffsets[glyphId + 1];
     if (start == end) {
       visited.remove(glyphId);
       return;
     }
 
     if (_glyphCache.containsKey(glyphId)) {
-      commands.addAll(_applyScaleOffset(
-        _glyphCache[glyphId]!, scale, offsetX,
-        a: a, b: b, c: c, d: d, dx: dx, dy: dy,
-      ),);
+      commands.addAll(
+        _applyScaleOffset(
+          _glyphCache[glyphId]!,
+          scale,
+          offsetX,
+          a: a,
+          b: b,
+          c: c,
+          d: d,
+          dx: dx,
+          dy: dy,
+        ),
+      );
       visited.remove(glyphId);
       return;
     }
@@ -457,12 +522,23 @@ class FontParser {
     final GlyphData glyph = parseGlyph(reader);
 
     if (glyph is SimpleGlyph) {
-      final List<PathCommand> fontUnitCmds = _parseSimpleGlyphToFontUnits(glyph);
+      final List<PathCommand> fontUnitCmds = _parseSimpleGlyphToFontUnits(
+        glyph,
+      );
       _glyphCache[glyphId] = fontUnitCmds;
-      commands.addAll(_applyScaleOffset(
-        fontUnitCmds, scale, offsetX,
-        a: a, b: b, c: c, d: d, dx: dx, dy: dy,
-      ),);
+      commands.addAll(
+        _applyScaleOffset(
+          fontUnitCmds,
+          scale,
+          offsetX,
+          a: a,
+          b: b,
+          c: c,
+          d: d,
+          dx: dx,
+          dy: dy,
+        ),
+      );
     } else if (glyph is CompositeGlyph) {
       // Skip caching for composite glyphs; components are cached independently.
       for (final CompositeComponent comp in glyph.components) {
@@ -482,8 +558,12 @@ class FontParser {
           glyphId: comp.glyphIndex,
           offsetX: offsetX,
           scale: scale,
-          a: newA, b: newB, c: newC, d: newD,
-          dx: newDx, dy: newDy,
+          a: newA,
+          b: newB,
+          c: newC,
+          d: newD,
+          dx: newDx,
+          dy: newDy,
           visited: visited,
         );
       }
@@ -510,13 +590,21 @@ class FontParser {
       if (cmd is MoveTo) return MoveTo(cmd.x + offsetX, cmd.y);
       if (cmd is LineTo) return LineTo(cmd.x + offsetX, cmd.y);
       if (cmd is QuadTo) {
-        return QuadTo(cmd.controlX + offsetX, cmd.controlY, cmd.x + offsetX, cmd.y);
+        return QuadTo(
+          cmd.controlX + offsetX,
+          cmd.controlY,
+          cmd.x + offsetX,
+          cmd.y,
+        );
       }
       if (cmd is CubicTo) {
         return CubicTo(
-          cmd.control1X + offsetX, cmd.control1Y,
-          cmd.control2X + offsetX, cmd.control2Y,
-          cmd.x + offsetX, cmd.y,
+          cmd.control1X + offsetX,
+          cmd.control1Y,
+          cmd.control2X + offsetX,
+          cmd.control2Y,
+          cmd.x + offsetX,
+          cmd.y,
         );
       }
       return cmd;
@@ -527,8 +615,12 @@ class FontParser {
     List<PathCommand> cmds,
     double scale,
     double offsetX, {
-    double a = 1.0, double b = 0.0, double c = 0.0, double d = 1.0,
-    double dx = 0.0, double dy = 0.0,
+    double a = 1.0,
+    double b = 0.0,
+    double c = 0.0,
+    double d = 1.0,
+    double dx = 0.0,
+    double dy = 0.0,
   }) {
     _debugScaleOffsetCallCount++;
     return cmds.map((PathCommand cmd) {
@@ -546,8 +638,10 @@ class FontParser {
         final double nx = a * cmd.x + c * cmd.y + dx;
         final double ny = b * cmd.x + d * cmd.y + dy;
         return QuadTo(
-          offsetX + ncx * scale, ncy * scale,
-          offsetX + nx * scale, ny * scale,
+          offsetX + ncx * scale,
+          ncy * scale,
+          offsetX + nx * scale,
+          ny * scale,
         );
       } else if (cmd is CubicTo) {
         final double nc1x = a * cmd.control1X + c * cmd.control1Y + dx;
@@ -557,17 +651,24 @@ class FontParser {
         final double nx = a * cmd.x + c * cmd.y + dx;
         final double ny = b * cmd.x + d * cmd.y + dy;
         return CubicTo(
-          offsetX + nc1x * scale, nc1y * scale,
-          offsetX + nc2x * scale, nc2y * scale,
-          offsetX + nx * scale, ny * scale,
+          offsetX + nc1x * scale,
+          nc1y * scale,
+          offsetX + nc2x * scale,
+          nc2y * scale,
+          offsetX + nx * scale,
+          ny * scale,
         );
       }
       return cmd; // ClosePath has no coordinates
     }).toList();
   }
 
-  void _contourToCommands(List<PathCommand> commands, List<GlyphPoint> contour,
-      double offsetX, double scale,) {
+  void _contourToCommands(
+    List<PathCommand> commands,
+    List<GlyphPoint> contour,
+    double offsetX,
+    double scale,
+  ) {
     if (contour.isEmpty) return;
 
     // TrueType quadratic curve decomposition:
@@ -601,20 +702,28 @@ class FontParser {
         count++;
         final GlyphPoint next = points[i];
         if (next.onCurve) {
-          commands.add(QuadTo(
-            offsetX + ctrl.x * scale, ctrl.y * scale,
-            offsetX + next.x * scale, next.y * scale,
-          ),);
+          commands.add(
+            QuadTo(
+              offsetX + ctrl.x * scale,
+              ctrl.y * scale,
+              offsetX + next.x * scale,
+              next.y * scale,
+            ),
+          );
           i = (i + 1) % points.length;
           count++;
         } else {
           // Implicit on-curve between two off-curve points
           final double midX = (ctrl.x + next.x) / 2.0;
           final double midY = (ctrl.y + next.y) / 2.0;
-          commands.add(QuadTo(
-            offsetX + ctrl.x * scale, ctrl.y * scale,
-            offsetX + midX * scale, midY * scale,
-          ),);
+          commands.add(
+            QuadTo(
+              offsetX + ctrl.x * scale,
+              ctrl.y * scale,
+              offsetX + midX * scale,
+              midY * scale,
+            ),
+          );
           // next will be processed as control in next iteration
         }
       }
@@ -633,11 +742,9 @@ class FontParser {
       result.add(curr);
       if (!curr.onCurve && !next.onCurve) {
         // Insert implicit on-curve midpoint
-        result.add(GlyphPoint(
-          (curr.x + next.x) / 2,
-          (curr.y + next.y) / 2,
-          true,
-        ),);
+        result.add(
+          GlyphPoint((curr.x + next.x) / 2, (curr.y + next.y) / 2, true),
+        );
       }
     }
     return result;

@@ -15,16 +15,21 @@ extension UiPathExporter on TextPathResult {
           path.moveTo(x, y);
         case LineTo(:final double x, :final double y):
           path.lineTo(x, y);
-        case QuadTo(:final double controlX, :final double controlY, :final double x, :final double y):
+        case QuadTo(
+          :final double controlX,
+          :final double controlY,
+          :final double x,
+          :final double y,
+        ):
           path.quadraticBezierTo(controlX, controlY, x, y);
         case CubicTo(
-            :final double control1X,
-            :final double control1Y,
-            :final double control2X,
-            :final double control2Y,
-            :final double x,
-            :final double y
-          ):
+          :final double control1X,
+          :final double control1Y,
+          :final double control2X,
+          :final double control2Y,
+          :final double x,
+          :final double y,
+        ):
           path.cubicTo(control1X, control1Y, control2X, control2Y, x, y);
         case ClosePath():
           path.close();

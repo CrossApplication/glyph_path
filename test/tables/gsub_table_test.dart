@@ -22,7 +22,9 @@ Uint8List _buildCoverageFormat1(List<int> glyphIds) {
 
 /// Format 2: range records.
 /// Each record is (startGlyph, endGlyph, startCoverageIndex).
-Uint8List _buildCoverageFormat2(List<(int start, int end, int startIdx)> ranges) {
+Uint8List _buildCoverageFormat2(
+  List<(int start, int end, int startIdx)> ranges,
+) {
   final Uint8List bytes = Uint8List(4 + ranges.length * 6);
   final ByteData v = ByteData.sublistView(bytes);
   v.setUint16(0, 2, Endian.big); // format = 2
@@ -45,7 +47,8 @@ Uint8List _buildCoverageFormat2(List<(int start, int end, int startIdx)> ranges)
 ///
 /// [ligatureSets] maps firstGlyphId to a list of (components, ligGlyph) pairs.
 Uint8List _buildGsubTable(
-    Map<int, List<(List<int> components, int ligGlyph)>> ligatureSets,) {
+  Map<int, List<(List<int> components, int ligGlyph)>> ligatureSets,
+) {
   // We build the table bottom-up to compute offsets.
 
   // 1. Build each Ligature record: ligGlyph(2) + compCount(2) + components(2*n)
@@ -68,10 +71,13 @@ Uint8List _buildGsubTable(
   // componentCount in the binary = components.length + 1 (includes firstGlyph slot)
 
   // Compute sizes
-  final Map<int, List<int>> ligatureRecordSizes = <int, List<int>>{}; // firstGlyph -> list of record sizes
+  final Map<int, List<int>> ligatureRecordSizes =
+      <int, List<int>>{}; // firstGlyph -> list of record sizes
   for (final int fg in firstGlyphs) {
     final List<(List<int>, int)> rules = ligatureSets[fg]!;
-    ligatureRecordSizes[fg] = rules.map(((List<int>, int) r) => 4 + r.$1.length * 2).toList();
+    ligatureRecordSizes[fg] = rules
+        .map(((List<int>, int) r) => 4 + r.$1.length * 2)
+        .toList();
   }
 
   // For each LigatureSet: 2 (count) + 2*ruleCount (offset array) + sum(recordSizes)
@@ -79,7 +85,9 @@ Uint8List _buildGsubTable(
   for (final int fg in firstGlyphs) {
     final List<(List<int>, int)> rules = ligatureSets[fg]!;
     final List<int> recs = ligatureRecordSizes[fg]!;
-    ligSetSizes.add(2 + 2 * rules.length + recs.reduce((int a, int b) => a + b));
+    ligSetSizes.add(
+      2 + 2 * rules.length + recs.reduce((int a, int b) => a + b),
+    );
   }
 
   // Coverage Format 1: 4 + 2*count
@@ -134,55 +142,82 @@ Uint8List _buildGsubTable(
   int pos = 0;
 
   // GSUB Header
-  v.setUint16(pos, 1, Endian.big); pos += 2; // majorVersion = 1
-  v.setUint16(pos, 0, Endian.big); pos += 2; // minorVersion = 0
-  v.setUint16(pos, scriptListAbsOffset, Endian.big); pos += 2; // scriptListOffset
-  v.setUint16(pos, featureListAbsOffset, Endian.big); pos += 2; // featureListOffset
-  v.setUint16(pos, lookupListAbsOffset, Endian.big); pos += 2; // lookupListOffset
+  v.setUint16(pos, 1, Endian.big);
+  pos += 2; // majorVersion = 1
+  v.setUint16(pos, 0, Endian.big);
+  pos += 2; // minorVersion = 0
+  v.setUint16(pos, scriptListAbsOffset, Endian.big);
+  pos += 2; // scriptListOffset
+  v.setUint16(pos, featureListAbsOffset, Endian.big);
+  pos += 2; // featureListOffset
+  v.setUint16(pos, lookupListAbsOffset, Endian.big);
+  pos += 2; // lookupListOffset
 
   // ScriptList (dummy, 0 scripts)
-  v.setUint16(pos, 0, Endian.big); pos += 2; // count = 0
+  v.setUint16(pos, 0, Endian.big);
+  pos += 2; // count = 0
 
   // FeatureList: count=1, record: tag='liga' + featureOffset (relative to featureList)
-  v.setUint16(pos, 1, Endian.big); pos += 2; // featureCount = 1
+  v.setUint16(pos, 1, Endian.big);
+  pos += 2; // featureCount = 1
   // 'liga' = 0x6c 0x69 0x67 0x61
-  bytes[pos] = 0x6c; bytes[pos + 1] = 0x69; bytes[pos + 2] = 0x67; bytes[pos + 3] = 0x61;
+  bytes[pos] = 0x6c;
+  bytes[pos + 1] = 0x69;
+  bytes[pos + 2] = 0x67;
+  bytes[pos + 3] = 0x61;
   pos += 4;
   // featureOffset relative to featureList start
-  v.setUint16(pos, featureTableAbsOffset - featureListAbsOffset, Endian.big); pos += 2;
+  v.setUint16(pos, featureTableAbsOffset - featureListAbsOffset, Endian.big);
+  pos += 2;
 
   // FeatureTable: featureParams=0, lookupIndexCount=1, lookupIndex=0
-  v.setUint16(pos, 0, Endian.big); pos += 2; // featureParams
-  v.setUint16(pos, 1, Endian.big); pos += 2; // lookupIndexCount = 1
-  v.setUint16(pos, 0, Endian.big); pos += 2; // lookupIndex = 0
+  v.setUint16(pos, 0, Endian.big);
+  pos += 2; // featureParams
+  v.setUint16(pos, 1, Endian.big);
+  pos += 2; // lookupIndexCount = 1
+  v.setUint16(pos, 0, Endian.big);
+  pos += 2; // lookupIndex = 0
 
   // LookupList: lookupCount=1, offset to LookupTable (relative to LookupList)
-  v.setUint16(pos, 1, Endian.big); pos += 2; // lookupCount = 1
-  v.setUint16(pos, lookupTableAbsOffset - lookupListAbsOffset, Endian.big); pos += 2;
+  v.setUint16(pos, 1, Endian.big);
+  pos += 2; // lookupCount = 1
+  v.setUint16(pos, lookupTableAbsOffset - lookupListAbsOffset, Endian.big);
+  pos += 2;
 
   // LookupTable: type=4, flag=0, subtableCount=1, offset to subtable (relative to LookupTable)
-  v.setUint16(pos, 4, Endian.big); pos += 2; // lookupType = 4
-  v.setUint16(pos, 0, Endian.big); pos += 2; // lookupFlag = 0
-  v.setUint16(pos, 1, Endian.big); pos += 2; // subtableCount = 1
-  v.setUint16(pos, subtableAbsOffset - lookupTableAbsOffset, Endian.big); pos += 2;
+  v.setUint16(pos, 4, Endian.big);
+  pos += 2; // lookupType = 4
+  v.setUint16(pos, 0, Endian.big);
+  pos += 2; // lookupFlag = 0
+  v.setUint16(pos, 1, Endian.big);
+  pos += 2; // subtableCount = 1
+  v.setUint16(pos, subtableAbsOffset - lookupTableAbsOffset, Endian.big);
+  pos += 2;
 
   // Subtable header (Ligature Substitution Format 1)
   final int subtableStart = pos;
-  v.setUint16(pos, 1, Endian.big); pos += 2; // substFormat = 1
-  v.setUint16(pos, coverageOffsetInSubtable, Endian.big); pos += 2; // coverageOffset (relative to subtable)
-  v.setUint16(pos, ligSetCount, Endian.big); pos += 2; // ligSetCount
+  v.setUint16(pos, 1, Endian.big);
+  pos += 2; // substFormat = 1
+  v.setUint16(pos, coverageOffsetInSubtable, Endian.big);
+  pos += 2; // coverageOffset (relative to subtable)
+  v.setUint16(pos, ligSetCount, Endian.big);
+  pos += 2; // ligSetCount
 
   // LigatureSet offsets (relative to subtable)
   for (final int offset in ligSetOffsetsInSubtable) {
-    v.setUint16(pos, offset, Endian.big); pos += 2;
+    v.setUint16(pos, offset, Endian.big);
+    pos += 2;
   }
 
   // Coverage (Format 1, at subtableStart + coverageOffsetInSubtable)
   assert(pos == subtableStart + coverageOffsetInSubtable);
-  v.setUint16(pos, 1, Endian.big); pos += 2; // coverageFormat = 1
-  v.setUint16(pos, firstGlyphs.length, Endian.big); pos += 2;
+  v.setUint16(pos, 1, Endian.big);
+  pos += 2; // coverageFormat = 1
+  v.setUint16(pos, firstGlyphs.length, Endian.big);
+  pos += 2;
   for (final int fg in firstGlyphs) {
-    v.setUint16(pos, fg, Endian.big); pos += 2;
+    v.setUint16(pos, fg, Endian.big);
+    pos += 2;
   }
 
   // LigatureSets
@@ -192,20 +227,25 @@ Uint8List _buildGsubTable(
     assert(pos == subtableStart + ligSetOffsetsInSubtable[i]);
 
     // LigatureSet header: count + offsets
-    v.setUint16(pos, rules.length, Endian.big); pos += 2;
+    v.setUint16(pos, rules.length, Endian.big);
+    pos += 2;
     // offsets relative to ligSetStart
     int ligRecOffset = 2 + 2 * rules.length; // starts after header+offsets
     for (final (List<int>, int) rule in rules) {
-      v.setUint16(pos, ligRecOffset, Endian.big); pos += 2;
+      v.setUint16(pos, ligRecOffset, Endian.big);
+      pos += 2;
       ligRecOffset += 4 + rule.$1.length * 2;
     }
 
     // Ligature records
     for (final (List<int>, int) rule in rules) {
-      v.setUint16(pos, rule.$2, Endian.big); pos += 2; // ligGlyph
-      v.setUint16(pos, rule.$1.length + 1, Endian.big); pos += 2; // componentCount (includes firstGlyph)
+      v.setUint16(pos, rule.$2, Endian.big);
+      pos += 2; // ligGlyph
+      v.setUint16(pos, rule.$1.length + 1, Endian.big);
+      pos += 2; // componentCount (includes firstGlyph)
       for (final int c in rule.$1) {
-        v.setUint16(pos, c, Endian.big); pos += 2;
+        v.setUint16(pos, c, Endian.big);
+        pos += 2;
       }
     }
   }
@@ -246,31 +286,42 @@ void main() {
 
     group('Format 2', () {
       test('returns correct index for glyph in range', () {
-        final Uint8List bytes = _buildCoverageFormat2(<(int, int, int)>[(100, 110, 0)]);
+        final Uint8List bytes = _buildCoverageFormat2(<(int, int, int)>[
+          (100, 110, 0),
+        ]);
         final BinaryReader reader = BinaryReader(bytes);
         expect(lookupCoverage(reader, 0, 105), equals(5));
       });
 
       test('returns startCoverageIndex for startGlyph', () {
-        final Uint8List bytes = _buildCoverageFormat2(<(int, int, int)>[(100, 110, 0)]);
+        final Uint8List bytes = _buildCoverageFormat2(<(int, int, int)>[
+          (100, 110, 0),
+        ]);
         final BinaryReader reader = BinaryReader(bytes);
         expect(lookupCoverage(reader, 0, 100), equals(0));
       });
 
       test('returns correct index with non-zero startCoverageIndex', () {
-        final Uint8List bytes = _buildCoverageFormat2(<(int, int, int)>[(50, 60, 10)]);
+        final Uint8List bytes = _buildCoverageFormat2(<(int, int, int)>[
+          (50, 60, 10),
+        ]);
         final BinaryReader reader = BinaryReader(bytes);
         expect(lookupCoverage(reader, 0, 55), equals(15));
       });
 
       test('returns -1 for glyph not in any range', () {
-        final Uint8List bytes = _buildCoverageFormat2(<(int, int, int)>[(100, 110, 0)]);
+        final Uint8List bytes = _buildCoverageFormat2(<(int, int, int)>[
+          (100, 110, 0),
+        ]);
         final BinaryReader reader = BinaryReader(bytes);
         expect(lookupCoverage(reader, 0, 99), equals(-1));
       });
 
       test('handles multiple ranges', () {
-        final Uint8List bytes = _buildCoverageFormat2(<(int, int, int)>[(10, 15, 0), (100, 110, 6)]);
+        final Uint8List bytes = _buildCoverageFormat2(<(int, int, int)>[
+          (10, 15, 0),
+          (100, 110, 6),
+        ]);
         final BinaryReader reader = BinaryReader(bytes);
         expect(lookupCoverage(reader, 0, 12), equals(2));
         expect(lookupCoverage(reader, 0, 103), equals(9));
@@ -284,7 +335,9 @@ void main() {
   group('parseGsub', () {
     test('parses header and returns GsubTable', () {
       final Uint8List bytes = _buildGsubTable(<int, List<(List<int>, int)>>{
-        36: <(List<int>, int)>[(<int>[74], 500)],
+        36: <(List<int>, int)>[
+          (<int>[74], 500),
+        ],
       });
       final BinaryReader reader = BinaryReader(bytes);
       final GsubTable? result = parseGsub(reader, 0);
@@ -293,7 +346,9 @@ void main() {
 
     test('collects liga lookup indices', () {
       final Uint8List bytes = _buildGsubTable(<int, List<(List<int>, int)>>{
-        36: <(List<int>, int)>[(<int>[74], 500)],
+        36: <(List<int>, int)>[
+          (<int>[74], 500),
+        ],
       });
       final BinaryReader reader = BinaryReader(bytes);
       final GsubTable result = parseGsub(reader, 0)!;
@@ -302,7 +357,9 @@ void main() {
 
     test('parses a 2-glyph ligature rule', () {
       final Uint8List bytes = _buildGsubTable(<int, List<(List<int>, int)>>{
-        36: <(List<int>, int)>[(<int>[74], 500)],
+        36: <(List<int>, int)>[
+          (<int>[74], 500),
+        ],
       });
       final BinaryReader reader = BinaryReader(bytes);
       final GsubTable result = parseGsub(reader, 0)!;
@@ -315,7 +372,9 @@ void main() {
 
     test('parses a 3-glyph ligature rule', () {
       final Uint8List bytes = _buildGsubTable(<int, List<(List<int>, int)>>{
-        36: <(List<int>, int)>[(<int>[36, 74], 501)], // ff + i
+        36: <(List<int>, int)>[
+          (<int>[36, 74], 501),
+        ], // ff + i
       });
       final BinaryReader reader = BinaryReader(bytes);
       final GsubTable result = parseGsub(reader, 0)!;
@@ -326,8 +385,12 @@ void main() {
 
     test('parses multiple first-glyph ligature sets', () {
       final Uint8List bytes = _buildGsubTable(<int, List<(List<int>, int)>>{
-        36: <(List<int>, int)>[(<int>[74], 500)],  // f + i
-        37: <(List<int>, int)>[(<int>[75], 502)],  // another pair
+        36: <(List<int>, int)>[
+          (<int>[74], 500),
+        ], // f + i
+        37: <(List<int>, int)>[
+          (<int>[75], 502),
+        ], // another pair
       });
       final BinaryReader reader = BinaryReader(bytes);
       final GsubTable result = parseGsub(reader, 0)!;
@@ -338,8 +401,8 @@ void main() {
     test('returns both rules when two rules exist in a LigatureSet', () {
       final Uint8List bytes = _buildGsubTable(<int, List<(List<int>, int)>>{
         36: <(List<int>, int)>[
-          (<int>[74], 500),      // f + i -> fi
-          (<int>[36, 74], 501),  // f + f + i -> ffi
+          (<int>[74], 500), // f + i -> fi
+          (<int>[36, 74], 501), // f + f + i -> ffi
         ],
       });
       final BinaryReader reader = BinaryReader(bytes);
@@ -349,9 +412,10 @@ void main() {
       expect(result.lookups[0].ligatureSets[36]![1].ligGlyph, equals(501));
     });
 
-    test('does not throw an exception when parsing a LigatureSet with multiple rules', () {
-      expect(
-        () {
+    test(
+      'does not throw an exception when parsing a LigatureSet with multiple rules',
+      () {
+        expect(() {
           final Uint8List bytes = _buildGsubTable(<int, List<(List<int>, int)>>{
             36: <(List<int>, int)>[
               (<int>[74], 500),
@@ -359,10 +423,9 @@ void main() {
             ],
           });
           parseGsub(BinaryReader(bytes), 0);
-        },
-        returnsNormally,
-      );
-    });
+        }, returnsNormally);
+      },
+    );
 
     test('Lookups other than Type 4 are skipped', () {
       final Uint8List bytes = _buildGsubTableWithNonType4Lookup();
@@ -372,22 +435,28 @@ void main() {
       expect(result.lookups, isEmpty);
     });
 
-    test('ligaLookupIndices retains original LookupList index even when lookup is skipped', () {
-      // LookupList index [0] is Type 1 (not Type 4), so it gets skipped in
-      // lookups, but ligaLookupIndices must still reflect the raw index from
-      // the GSUB FeatureTable — it is NOT an index into GsubTable.lookups.
-      final Uint8List bytes = _buildGsubTableWithNonType4Lookup();
-      final BinaryReader reader = BinaryReader(bytes);
-      final GsubTable result = parseGsub(reader, 0)!;
-      expect(result.ligaLookupIndices, equals(<int>[0]));
-      expect(result.lookups, isEmpty);
-    });
+    test(
+      'ligaLookupIndices retains original LookupList index even when lookup is skipped',
+      () {
+        // LookupList index [0] is Type 1 (not Type 4), so it gets skipped in
+        // lookups, but ligaLookupIndices must still reflect the raw index from
+        // the GSUB FeatureTable — it is NOT an index into GsubTable.lookups.
+        final Uint8List bytes = _buildGsubTableWithNonType4Lookup();
+        final BinaryReader reader = BinaryReader(bytes);
+        final GsubTable result = parseGsub(reader, 0)!;
+        expect(result.ligaLookupIndices, equals(<int>[0]));
+        expect(result.lookups, isEmpty);
+      },
+    );
 
-    test('throws FontParseException when tableOffset + 10 exceeds buffer length', () {
-      // 9 bytes — one byte short of the 10-byte GSUB header minimum.
-      final BinaryReader reader = BinaryReader(Uint8List(9));
-      expect(() => parseGsub(reader, 0), throwsA(isA<FontParseException>()));
-    });
+    test(
+      'throws FontParseException when tableOffset + 10 exceeds buffer length',
+      () {
+        // 9 bytes — one byte short of the 10-byte GSUB header minimum.
+        final BinaryReader reader = BinaryReader(Uint8List(9));
+        expect(() => parseGsub(reader, 0), throwsA(isA<FontParseException>()));
+      },
+    );
 
     test('returns empty lookups when no liga feature present', () {
       // Build a GSUB table with no features (we can reuse _buildGsubTable but
@@ -437,8 +506,11 @@ Uint8List _buildGsubTableNoLiga() {
   bytes[featureListOffset + 3] = 0x61; // 'a'
   bytes[featureListOffset + 4] = 0x6c; // 'l'
   bytes[featureListOffset + 5] = 0x74; // 't'
-  v.setUint16(featureListOffset + 6,
-      featureTableOffset - featureListOffset, Endian.big,);
+  v.setUint16(
+    featureListOffset + 6,
+    featureTableOffset - featureListOffset,
+    Endian.big,
+  );
 
   // FeatureTable
   v.setUint16(featureTableOffset, 0, Endian.big); // featureParams
@@ -482,7 +554,11 @@ Uint8List _buildGsubTableWithNonType4Lookup() {
   bytes[featureListOffset + 3] = 0x69; // 'i'
   bytes[featureListOffset + 4] = 0x67; // 'g'
   bytes[featureListOffset + 5] = 0x61; // 'a'
-  v.setUint16(featureListOffset + 6, featureTableOffset - featureListOffset, Endian.big);
+  v.setUint16(
+    featureListOffset + 6,
+    featureTableOffset - featureListOffset,
+    Endian.big,
+  );
 
   // FeatureTable: lookupIndex = 0
   v.setUint16(featureTableOffset, 0, Endian.big); // featureParams
@@ -491,7 +567,11 @@ Uint8List _buildGsubTableWithNonType4Lookup() {
 
   // LookupList: 1 lookup, offset to lookupTable
   v.setUint16(lookupListOffset, 1, Endian.big);
-  v.setUint16(lookupListOffset + 2, lookupTableOffset - lookupListOffset, Endian.big);
+  v.setUint16(
+    lookupListOffset + 2,
+    lookupTableOffset - lookupListOffset,
+    Endian.big,
+  );
 
   // LookupTable: type=1 (Single Substitution, NOT 4), flag=0, subtableCount=0
   v.setUint16(lookupTableOffset, 1, Endian.big); // lookupType = 1 (skipped)

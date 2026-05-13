@@ -49,7 +49,6 @@ Uint8List buildMinimalCff() {
   ]);
 }
 
-
 void main() {
   group('parseCff', () {
     test('returns CffFont with glyphCount = 2', () {
@@ -72,7 +71,6 @@ void main() {
       final CffFont cff = parseCff(reader, 0);
       expect(cff.charstrings[1].length, equals(10));
     });
-
   });
 
   group('interpretCharstring', () {
@@ -101,7 +99,7 @@ void main() {
       // 10 = 0x8B+10-0 ... actually 10+139=149=0x95
       // 20=159=0x9F, 30=169=0xA9, 40=179=0xB3, 50=189=0xBD, 60=199=0xC7
       final List<int> cs = <int>[
-        0x8B, 0x8B, 0x15,         // 0 0 rmoveto
+        0x8B, 0x8B, 0x15, // 0 0 rmoveto
         0x95, 0x9F, 0xA9, 0xB3, 0xBD, 0xC7, 0x08, // 10 20 30 40 50 60 rrcurveto
         0x0E,
       ];
@@ -112,8 +110,8 @@ void main() {
       expect(ct.control1Y, closeTo(20.0, 0.001));
       expect(ct.control2X, closeTo(40.0, 0.001)); // 10+30
       expect(ct.control2Y, closeTo(60.0, 0.001)); // 20+40
-      expect(ct.x, closeTo(90.0, 0.001));          // 10+30+50
-      expect(ct.y, closeTo(120.0, 0.001));          // 20+40+60
+      expect(ct.x, closeTo(90.0, 0.001)); // 10+30+50
+      expect(ct.y, closeTo(120.0, 0.001)); // 20+40+60
     });
 
     test('endchar closes the path', () {
@@ -156,7 +154,12 @@ void main() {
       // charstring: 0 0 rmoveto  (-107) callgsubr  endchar
       // -107 + 139 = 32 → 0x20 (single byte encoding)
       final List<int> cs = <int>[0x8B, 0x8B, 0x15, 0x20, 0x1D, 0x0E];
-      final List<PathCommand> cmds = interpretCharstring(cs, 1.0, 0.0, globalSubrs: globalSubrs);
+      final List<PathCommand> cmds = interpretCharstring(
+        cs,
+        1.0,
+        0.0,
+        globalSubrs: globalSubrs,
+      );
       expect(cmds.whereType<LineTo>(), isNotEmpty);
     });
 
@@ -166,7 +169,12 @@ void main() {
       ];
       // (-107) callsubr → index 0
       final List<int> cs = <int>[0x8B, 0x8B, 0x15, 0x20, 0x0A, 0x0E];
-      final List<PathCommand> cmds = interpretCharstring(cs, 1.0, 0.0, localSubrs: localSubrs);
+      final List<PathCommand> cmds = interpretCharstring(
+        cs,
+        1.0,
+        0.0,
+        localSubrs: localSubrs,
+      );
       expect(cmds.whereType<LineTo>(), isNotEmpty);
     });
   });

@@ -5,9 +5,9 @@ sealed class PathCommand {}
 
 /// Moves the drawing cursor to ([x], [y]) without drawing.
 class MoveTo extends PathCommand {
-
   /// Creates a move-to command for the given [x] and [y] position.
   MoveTo(this.x, this.y);
+
   /// Horizontal target coordinate in scaled font units.
   final double x;
 
@@ -17,9 +17,9 @@ class MoveTo extends PathCommand {
 
 /// Draws a straight line from the current cursor position to ([x], [y]).
 class LineTo extends PathCommand {
-
   /// Creates a line-to command targeting ([x], [y]).
   LineTo(this.x, this.y);
+
   /// Horizontal endpoint coordinate in scaled font units.
   final double x;
 
@@ -29,9 +29,9 @@ class LineTo extends PathCommand {
 
 /// Draws a quadratic Bézier curve to ([x], [y]) using one control point.
 class QuadTo extends PathCommand {
-
   /// Creates a quadratic curve command with the given control point and endpoint.
   QuadTo(this.controlX, this.controlY, this.x, this.y);
+
   /// Horizontal coordinate of the Bézier control point.
   final double controlX;
 
@@ -47,10 +47,16 @@ class QuadTo extends PathCommand {
 
 /// Draws a cubic Bézier curve to ([x], [y]) using two control points.
 class CubicTo extends PathCommand {
-
   /// Creates a cubic curve command with two control points and an endpoint.
-  CubicTo(this.control1X, this.control1Y, this.control2X, this.control2Y,
-      this.x, this.y,);
+  CubicTo(
+    this.control1X,
+    this.control1Y,
+    this.control2X,
+    this.control2Y,
+    this.x,
+    this.y,
+  );
+
   /// Horizontal coordinate of the first control point.
   final double control1X;
 
@@ -75,7 +81,6 @@ class ClosePath extends PathCommand {}
 
 /// Holds the complete set of path commands for a rendered text string.
 class TextPathResult {
-
   /// Creates a [TextPathResult] with the given path data and font metrics.
   TextPathResult({
     required this.commands,
@@ -83,6 +88,7 @@ class TextPathResult {
     required this.ascender,
     required this.descender,
   });
+
   /// Ordered list of drawing commands that reproduce the text outline.
   final List<PathCommand> commands;
 

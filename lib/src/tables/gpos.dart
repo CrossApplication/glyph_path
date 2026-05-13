@@ -55,7 +55,10 @@ Map<int, int> parseGpos(BinaryReader reader, int tableOffset) {
   // Read LookupList offsets (relative to lookupListBase).
   reader.seek(lookupListBase);
   final int lookupCount = reader.readUint16();
-  final List<int> lookupRelOffsets = List<int>.generate(lookupCount, (_) => reader.readUint16());
+  final List<int> lookupRelOffsets = List<int>.generate(
+    lookupCount,
+    (_) => reader.readUint16(),
+  );
 
   for (final int lookupIndex in kernLookupIndices) {
     if (lookupIndex >= lookupCount) continue;
@@ -68,8 +71,10 @@ Map<int, int> parseGpos(BinaryReader reader, int tableOffset) {
 
     if (lookupType != 2) continue; // Only PairPos lookups.
 
-    final List<int> subtableRelOffsets =
-        List<int>.generate(subTableCount, (_) => reader.readUint16());
+    final List<int> subtableRelOffsets = List<int>.generate(
+      subTableCount,
+      (_) => reader.readUint16(),
+    );
 
     for (final int subtableRelOff in subtableRelOffsets) {
       final int subtableBase = lookupBase + subtableRelOff;
@@ -87,17 +92,24 @@ Map<int, int> parseGpos(BinaryReader reader, int tableOffset) {
 }
 
 void _parsePairPosFormat1(
-    BinaryReader reader, int subtableBase, Map<int, int> result,) {
+  BinaryReader reader,
+  int subtableBase,
+  Map<int, int> result,
+) {
   // reader is positioned at subtableBase + 2 (PosFormat already consumed).
   final int coverageOffset = reader.readUint16();
   final int valueFormat1 = reader.readUint16();
   final int valueFormat2 = reader.readUint16();
   final int pairSetCount = reader.readUint16();
-  final List<int> pairSetRelOffsets =
-      List<int>.generate(pairSetCount, (_) => reader.readUint16());
+  final List<int> pairSetRelOffsets = List<int>.generate(
+    pairSetCount,
+    (_) => reader.readUint16(),
+  );
 
-  final List<int> leftGlyphs =
-      _parseCoverageOrdered(reader, subtableBase + coverageOffset);
+  final List<int> leftGlyphs = _parseCoverageOrdered(
+    reader,
+    subtableBase + coverageOffset,
+  );
 
   for (int i = 0; i < pairSetCount && i < leftGlyphs.length; i++) {
     reader.seek(subtableBase + pairSetRelOffsets[i]);
@@ -114,7 +126,10 @@ void _parsePairPosFormat1(
 }
 
 void _parsePairPosFormat2(
-    BinaryReader reader, int subtableBase, Map<int, int> result,) {
+  BinaryReader reader,
+  int subtableBase,
+  Map<int, int> result,
+) {
   // reader is positioned at subtableBase + 2 (PosFormat already consumed).
   final int coverageOffset = reader.readUint16();
   final int valueFormat1 = reader.readUint16();
@@ -126,10 +141,18 @@ void _parsePairPosFormat2(
   // reader is now at subtableBase + 16: the start of the Class1 × Class2 matrix.
   final int matrixBase = subtableBase + 16;
 
-  final Map<int, int> classDef1 = _parseClassDef(reader, subtableBase + classDef1Offset);
-  final Map<int, int> classDef2 = _parseClassDef(reader, subtableBase + classDef2Offset);
-  final Set<int> coveredGlyphs =
-      _parseCoverageOrdered(reader, subtableBase + coverageOffset).toSet();
+  final Map<int, int> classDef1 = _parseClassDef(
+    reader,
+    subtableBase + classDef1Offset,
+  );
+  final Map<int, int> classDef2 = _parseClassDef(
+    reader,
+    subtableBase + classDef2Offset,
+  );
+  final Set<int> coveredGlyphs = _parseCoverageOrdered(
+    reader,
+    subtableBase + coverageOffset,
+  ).toSet();
 
   // Build reverse maps: class → list of glyph IDs.
   final Map<int, List<int>> class1ToGlyphs = <int, List<int>>{};

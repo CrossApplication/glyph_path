@@ -3,9 +3,9 @@ import '../binary_reader.dart';
 
 /// A single point in a TrueType glyph contour.
 class GlyphPoint {
-
   /// Creates a [GlyphPoint] at ([x], [y]) with the given [onCurve] flag.
   GlyphPoint(this.x, this.y, this.onCurve);
+
   /// X coordinate in font design units.
   final double x;
 
@@ -40,6 +40,7 @@ class CompositeComponent {
     required this.c,
     required this.d,
   });
+
   /// Index of the referenced glyph.
   final int glyphIndex;
 
@@ -64,9 +65,9 @@ class CompositeComponent {
 
 /// A simple (non-composite) TrueType glyph made up of one or more contours.
 class SimpleGlyph extends GlyphData {
-
   /// Creates a [SimpleGlyph] with the given contour data.
   SimpleGlyph({required this.numberOfContours, required this.contours});
+
   /// Number of contours in this glyph.
   final int numberOfContours;
 
@@ -76,9 +77,9 @@ class SimpleGlyph extends GlyphData {
 
 /// A composite glyph that references and transforms other glyphs.
 class CompositeGlyph extends GlyphData {
-
   /// Creates a [CompositeGlyph] with the given [components].
   CompositeGlyph({required this.components});
+
   /// Ordered list of component references that make up this glyph.
   final List<CompositeComponent> components;
 }
@@ -157,11 +158,17 @@ CompositeGlyph _parseCompositeGlyph(BinaryReader reader) {
       d = reader.readF2Dot14();
     }
 
-    components.add(CompositeComponent(
-      glyphIndex: glyphIndex,
-      dx: dx, dy: dy,
-      a: a, b: b, c: c, d: d,
-    ),);
+    components.add(
+      CompositeComponent(
+        glyphIndex: glyphIndex,
+        dx: dx,
+        dy: dy,
+        a: a,
+        b: b,
+        c: c,
+        d: d,
+      ),
+    );
   } while (flags & _moreComponentsFlag != 0);
 
   // Skip hinting instructions if present after the last component.
@@ -176,10 +183,11 @@ CompositeGlyph _parseCompositeGlyph(BinaryReader reader) {
 }
 
 SimpleGlyph _parseSimpleGlyph(BinaryReader reader, int numberOfContours) {
-  final List<int> endPtsOfContours =
-      List<int>.generate(numberOfContours, (_) => reader.readUint16());
-  final int numPoints =
-      numberOfContours > 0 ? endPtsOfContours.last + 1 : 0;
+  final List<int> endPtsOfContours = List<int>.generate(
+    numberOfContours,
+    (_) => reader.readUint16(),
+  );
+  final int numPoints = numberOfContours > 0 ? endPtsOfContours.last + 1 : 0;
 
   final int instructionLength = reader.readUint16();
   // skip instructions
@@ -202,10 +210,20 @@ SimpleGlyph _parseSimpleGlyph(BinaryReader reader, int numberOfContours) {
   }
 
   // Read x-coordinates (delta encoded)
-  final List<int> xCoords = _readCoordinates(reader, flags, shortBit: 0x02, sameBit: 0x10);
+  final List<int> xCoords = _readCoordinates(
+    reader,
+    flags,
+    shortBit: 0x02,
+    sameBit: 0x10,
+  );
 
   // Read y-coordinates (delta encoded)
-  final List<int> yCoords = _readCoordinates(reader, flags, shortBit: 0x04, sameBit: 0x20);
+  final List<int> yCoords = _readCoordinates(
+    reader,
+    flags,
+    shortBit: 0x04,
+    sameBit: 0x20,
+  );
 
   // Build contours
   final List<List<GlyphPoint>> contours = <List<GlyphPoint>>[];
@@ -214,11 +232,13 @@ SimpleGlyph _parseSimpleGlyph(BinaryReader reader, int numberOfContours) {
     final int endPt = endPtsOfContours[c];
     final List<GlyphPoint> contour = <GlyphPoint>[];
     while (pointIndex <= endPt) {
-      contour.add(GlyphPoint(
-        xCoords[pointIndex].toDouble(),
-        yCoords[pointIndex].toDouble(),
-        flags[pointIndex] & 0x01 != 0,
-      ),);
+      contour.add(
+        GlyphPoint(
+          xCoords[pointIndex].toDouble(),
+          yCoords[pointIndex].toDouble(),
+          flags[pointIndex] & 0x01 != 0,
+        ),
+      );
       pointIndex++;
     }
     contours.add(contour);
@@ -228,8 +248,11 @@ SimpleGlyph _parseSimpleGlyph(BinaryReader reader, int numberOfContours) {
 }
 
 List<int> _readCoordinates(
-    BinaryReader reader, List<int> flags,
-    {required int shortBit, required int sameBit,}) {
+  BinaryReader reader,
+  List<int> flags, {
+  required int shortBit,
+  required int sameBit,
+}) {
   final List<int> coords = <int>[];
   int current = 0;
   for (final int flag in flags) {

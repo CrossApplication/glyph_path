@@ -6,7 +6,6 @@ import 'dart:typed_data';
 /// Maintains a [position] cursor that advances after each sequential read.
 /// Random-access reads (e.g. [readUint16At]) do not move the cursor.
 class BinaryReader {
-
   /// Creates a reader over [data].
   BinaryReader(this._data) : _view = ByteData.sublistView(_data) {
     assert(() {
@@ -120,8 +119,7 @@ class BinaryReader {
 
   void _checkBounds(int size) {
     if (position + size > _data.length) {
-      throw RangeError.range(
-          position, 0, _data.length - size, 'position',);
+      throw RangeError.range(position, 0, _data.length - size, 'position');
     }
   }
 

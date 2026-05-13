@@ -76,34 +76,55 @@ Uint8List _buildMinimalFont({
     final Uint8List b = Uint8List(totalCmapSize);
     final ByteData v = ByteData.sublistView(b);
     int pos = 0;
-    v.setUint16(pos, 0, Endian.big); pos += 2; // version
-    v.setUint16(pos, 1, Endian.big); pos += 2; // numTables = 1
+    v.setUint16(pos, 0, Endian.big);
+    pos += 2; // version
+    v.setUint16(pos, 1, Endian.big);
+    pos += 2; // numTables = 1
     // encoding record: platformID=3, encodingID=1, offset=12
-    v.setUint16(pos, 3, Endian.big); pos += 2; // platformID
-    v.setUint16(pos, 1, Endian.big); pos += 2; // encodingID
-    v.setUint32(pos, cmapHeaderSize, Endian.big); pos += 4; // offset to subtable
+    v.setUint16(pos, 3, Endian.big);
+    pos += 2; // platformID
+    v.setUint16(pos, 1, Endian.big);
+    pos += 2; // encodingID
+    v.setUint32(pos, cmapHeaderSize, Endian.big);
+    pos += 4; // offset to subtable
 
     // format 4 subtable at offset 12
-    v.setUint16(pos, 4, Endian.big); pos += 2; // format
-    v.setUint16(pos, subtableLength, Endian.big); pos += 2; // length
-    v.setUint16(pos, 0, Endian.big); pos += 2; // language
-    v.setUint16(pos, segCount * 2, Endian.big); pos += 2; // segCountX2
-    v.setUint16(pos, 0, Endian.big); pos += 2; // searchRange
-    v.setUint16(pos, 0, Endian.big); pos += 2; // entrySelector
-    v.setUint16(pos, 0, Endian.big); pos += 2; // rangeShift
+    v.setUint16(pos, 4, Endian.big);
+    pos += 2; // format
+    v.setUint16(pos, subtableLength, Endian.big);
+    pos += 2; // length
+    v.setUint16(pos, 0, Endian.big);
+    pos += 2; // language
+    v.setUint16(pos, segCount * 2, Endian.big);
+    pos += 2; // segCountX2
+    v.setUint16(pos, 0, Endian.big);
+    pos += 2; // searchRange
+    v.setUint16(pos, 0, Endian.big);
+    pos += 2; // entrySelector
+    v.setUint16(pos, 0, Endian.big);
+    pos += 2; // rangeShift
     // endCode
-    v.setUint16(pos, 0x0041, Endian.big); pos += 2; // end = 0x41
-    v.setUint16(pos, 0xFFFF, Endian.big); pos += 2; // sentinel
-    v.setUint16(pos, 0, Endian.big); pos += 2; // reservedPad
+    v.setUint16(pos, 0x0041, Endian.big);
+    pos += 2; // end = 0x41
+    v.setUint16(pos, 0xFFFF, Endian.big);
+    pos += 2; // sentinel
+    v.setUint16(pos, 0, Endian.big);
+    pos += 2; // reservedPad
     // startCode
-    v.setUint16(pos, 0x0041, Endian.big); pos += 2;
-    v.setUint16(pos, 0xFFFF, Endian.big); pos += 2;
+    v.setUint16(pos, 0x0041, Endian.big);
+    pos += 2;
+    v.setUint16(pos, 0xFFFF, Endian.big);
+    pos += 2;
     // idDelta: glyph = code + delta. For 'A'=0x41 -> glyph 1: delta = 1-0x41 = -64
-    v.setInt16(pos, 1 - 0x41, Endian.big); pos += 2;
-    v.setInt16(pos, 1, Endian.big); pos += 2; // sentinel
+    v.setInt16(pos, 1 - 0x41, Endian.big);
+    pos += 2;
+    v.setInt16(pos, 1, Endian.big);
+    pos += 2; // sentinel
     // idRangeOffset
-    v.setUint16(pos, 0, Endian.big); pos += 2;
-    v.setUint16(pos, 0, Endian.big); pos += 2;
+    v.setUint16(pos, 0, Endian.big);
+    pos += 2;
+    v.setUint16(pos, 0, Endian.big);
+    pos += 2;
     tableData['cmap'] = b;
   }
 
@@ -168,7 +189,15 @@ Uint8List _buildMinimalFont({
 
   // Assemble the font binary
   // Layout: offsetTable(12) + tableDirectory(numTables*16) + table data
-  final List<String> tableNames = <String>['cmap', 'glyf', 'head', 'hhea', 'hmtx', 'loca', 'maxp'];
+  final List<String> tableNames = <String>[
+    'cmap',
+    'glyf',
+    'head',
+    'hhea',
+    'hmtx',
+    'loca',
+    'maxp',
+  ];
   final int numTables = tableNames.length;
   final int dirOffset = 12 + numTables * 16;
 
@@ -263,24 +292,44 @@ Uint8List _buildMinimalOtfFont({int unitsPerEm = 1000}) {
     final Uint8List b = Uint8List(cmapHeaderSize + subtableLength);
     final ByteData v = ByteData.sublistView(b);
     int pos = 0;
-    v.setUint16(pos, 0, Endian.big); pos += 2;
-    v.setUint16(pos, 1, Endian.big); pos += 2;
-    v.setUint16(pos, 3, Endian.big); pos += 2;
-    v.setUint16(pos, 1, Endian.big); pos += 2;
-    v.setUint32(pos, cmapHeaderSize, Endian.big); pos += 4;
-    v.setUint16(pos, 4, Endian.big); pos += 2;
-    v.setUint16(pos, subtableLength, Endian.big); pos += 2;
-    v.setUint16(pos, 0, Endian.big); pos += 2;
-    v.setUint16(pos, segCount * 2, Endian.big); pos += 2;
-    for (int k = 0; k < 3; k++) { v.setUint16(pos, 0, Endian.big); pos += 2; }
-    v.setUint16(pos, 0x0041, Endian.big); pos += 2;
-    v.setUint16(pos, 0xFFFF, Endian.big); pos += 2;
-    v.setUint16(pos, 0, Endian.big); pos += 2;
-    v.setUint16(pos, 0x0041, Endian.big); pos += 2;
-    v.setUint16(pos, 0xFFFF, Endian.big); pos += 2;
-    v.setInt16(pos, 1 - 0x41, Endian.big); pos += 2;
-    v.setInt16(pos, 1, Endian.big); pos += 2;
-    v.setUint16(pos, 0, Endian.big); pos += 2;
+    v.setUint16(pos, 0, Endian.big);
+    pos += 2;
+    v.setUint16(pos, 1, Endian.big);
+    pos += 2;
+    v.setUint16(pos, 3, Endian.big);
+    pos += 2;
+    v.setUint16(pos, 1, Endian.big);
+    pos += 2;
+    v.setUint32(pos, cmapHeaderSize, Endian.big);
+    pos += 4;
+    v.setUint16(pos, 4, Endian.big);
+    pos += 2;
+    v.setUint16(pos, subtableLength, Endian.big);
+    pos += 2;
+    v.setUint16(pos, 0, Endian.big);
+    pos += 2;
+    v.setUint16(pos, segCount * 2, Endian.big);
+    pos += 2;
+    for (int k = 0; k < 3; k++) {
+      v.setUint16(pos, 0, Endian.big);
+      pos += 2;
+    }
+    v.setUint16(pos, 0x0041, Endian.big);
+    pos += 2;
+    v.setUint16(pos, 0xFFFF, Endian.big);
+    pos += 2;
+    v.setUint16(pos, 0, Endian.big);
+    pos += 2;
+    v.setUint16(pos, 0x0041, Endian.big);
+    pos += 2;
+    v.setUint16(pos, 0xFFFF, Endian.big);
+    pos += 2;
+    v.setInt16(pos, 1 - 0x41, Endian.big);
+    pos += 2;
+    v.setInt16(pos, 1, Endian.big);
+    pos += 2;
+    v.setUint16(pos, 0, Endian.big);
+    pos += 2;
     v.setUint16(pos, 0, Endian.big);
     tableData['cmap'] = b;
   }
@@ -298,22 +347,70 @@ Uint8List _buildMinimalOtfFont({int unitsPerEm = 1000}) {
 
   // CFF  table — minimal CFF (same bytes as cff_table_test.dart)
   tableData['CFF '] = Uint8List.fromList(<int>[
-    0x01, 0x00, 0x04, 0x01,
-    0x00, 0x01, 0x01, 0x01, 0x05, 0x54, 0x65, 0x73, 0x74,
-    0x00, 0x01, 0x01, 0x01, 0x0C,
-    0x1C, 0x00, 0x21, 0x0F,
-    0x1C, 0x00, 0x24, 0x11,
-    0x8B, 0x8B, 0x12,
-    0x00, 0x00,
-    0x00, 0x00,
-    0x00, 0x00, 0x24,
-    0x00, 0x02, 0x01, 0x01, 0x02, 0x0C,
+    0x01,
+    0x00,
+    0x04,
+    0x01,
+    0x00,
+    0x01,
+    0x01,
+    0x01,
+    0x05,
+    0x54,
+    0x65,
+    0x73,
+    0x74,
+    0x00,
+    0x01,
+    0x01,
+    0x01,
+    0x0C,
+    0x1C,
+    0x00,
+    0x21,
+    0x0F,
+    0x1C,
+    0x00,
+    0x24,
+    0x11,
+    0x8B,
+    0x8B,
+    0x12,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x24,
+    0x00,
+    0x02,
+    0x01,
+    0x01,
+    0x02,
+    0x0C,
     0x0E,
-    0x8B, 0x8B, 0x15, 0xEF, 0x8B, 0x05, 0x8B, 0xEF, 0x05, 0x0E,
+    0x8B,
+    0x8B,
+    0x15,
+    0xEF,
+    0x8B,
+    0x05,
+    0x8B,
+    0xEF,
+    0x05,
+    0x0E,
   ]);
 
   // Assemble OTTO font (sfVersion = 0x4F54544F)
-  final List<String> tableNames = <String>['CFF ', 'cmap', 'head', 'hhea', 'hmtx', 'maxp'];
+  final List<String> tableNames = <String>[
+    'CFF ',
+    'cmap',
+    'head',
+    'hhea',
+    'hmtx',
+    'maxp',
+  ];
   final int numTables = tableNames.length;
   final int dirOffset = 12 + numTables * 16;
   final Map<String, int> tableOffsets = <String, int>{};
@@ -330,8 +427,10 @@ Uint8List _buildMinimalOtfFont({int unitsPerEm = 1000}) {
   int dirPos = 12;
   for (final String name in tableNames) {
     final List<int> nb = name.codeUnits;
-    font[dirPos] = nb[0]; font[dirPos + 1] = nb[1];
-    font[dirPos + 2] = nb[2]; font[dirPos + 3] = nb[3];
+    font[dirPos] = nb[0];
+    font[dirPos + 1] = nb[1];
+    font[dirPos + 2] = nb[2];
+    font[dirPos + 3] = nb[3];
     fontView.setUint32(dirPos + 4, 0, Endian.big);
     fontView.setUint32(dirPos + 8, tableOffsets[name]!, Endian.big);
     fontView.setUint32(dirPos + 12, tableData[name]!.length, Endian.big);
@@ -367,8 +466,10 @@ Uint8List _assembleFont({
   int dirPos = 12;
   for (final String name in tableNames) {
     final List<int> nb = name.codeUnits;
-    font[dirPos] = nb[0]; font[dirPos + 1] = nb[1];
-    font[dirPos + 2] = nb[2]; font[dirPos + 3] = nb[3];
+    font[dirPos] = nb[0];
+    font[dirPos + 1] = nb[1];
+    font[dirPos + 2] = nb[2];
+    font[dirPos + 3] = nb[3];
     fontView.setUint32(dirPos + 4, 0, Endian.big);
     fontView.setUint32(dirPos + 8, tableOffsets[name]!, Endian.big);
     fontView.setUint32(dirPos + 12, tables[name]!.length, Endian.big);
@@ -430,8 +531,10 @@ Map<String, Uint8List> _buildCommonTables({
 
   // cmap: build one segment per contiguous range (simplified: one segment + sentinel)
   // Sort mappings and build minimal format-4 subtable
-  final List<(int, int)> sortedMaps = <(int, int)>[...charMappings]..sort(((int, int) a, (int, int) b) => a.$1.compareTo(b.$1));
-  final List<(int, int, int)> segments = <(int, int, int)>[]; // (start, end, delta)
+  final List<(int, int)> sortedMaps = <(int, int)>[...charMappings]
+    ..sort(((int, int) a, (int, int) b) => a.$1.compareTo(b.$1));
+  final List<(int, int, int)> segments =
+      <(int, int, int)>[]; // (start, end, delta)
   if (sortedMaps.isNotEmpty) {
     int segStart = sortedMaps[0].$1;
     int segEnd = sortedMaps[0].$1;
@@ -460,23 +563,48 @@ Map<String, Uint8List> _buildCommonTables({
   final Uint8List cmap = Uint8List(cmapHeaderSize + subtableLength);
   final ByteData cv = ByteData.sublistView(cmap);
   int pos = 0;
-  cv.setUint16(pos, 0, Endian.big); pos += 2; // version
-  cv.setUint16(pos, 1, Endian.big); pos += 2; // numTables
-  cv.setUint16(pos, 3, Endian.big); pos += 2; // platformID
-  cv.setUint16(pos, 1, Endian.big); pos += 2; // encodingID
-  cv.setUint32(pos, cmapHeaderSize, Endian.big); pos += 4;
-  cv.setUint16(pos, 4, Endian.big); pos += 2; // format
-  cv.setUint16(pos, subtableLength, Endian.big); pos += 2;
-  cv.setUint16(pos, 0, Endian.big); pos += 2; // language
-  cv.setUint16(pos, segCount * 2, Endian.big); pos += 2;
-  cv.setUint16(pos, 0, Endian.big); pos += 2;
-  cv.setUint16(pos, 0, Endian.big); pos += 2;
-  cv.setUint16(pos, 0, Endian.big); pos += 2;
-  for (final (int, int, int) s in segments) { cv.setUint16(pos, s.$2, Endian.big); pos += 2; }
-  cv.setUint16(pos, 0, Endian.big); pos += 2; // reservedPad
-  for (final (int, int, int) s in segments) { cv.setUint16(pos, s.$1, Endian.big); pos += 2; }
-  for (final (int, int, int) s in segments) { cv.setInt16(pos, s.$3, Endian.big); pos += 2; }
-  for (int i = 0; i < segCount; i++) { cv.setUint16(pos, 0, Endian.big); pos += 2; }
+  cv.setUint16(pos, 0, Endian.big);
+  pos += 2; // version
+  cv.setUint16(pos, 1, Endian.big);
+  pos += 2; // numTables
+  cv.setUint16(pos, 3, Endian.big);
+  pos += 2; // platformID
+  cv.setUint16(pos, 1, Endian.big);
+  pos += 2; // encodingID
+  cv.setUint32(pos, cmapHeaderSize, Endian.big);
+  pos += 4;
+  cv.setUint16(pos, 4, Endian.big);
+  pos += 2; // format
+  cv.setUint16(pos, subtableLength, Endian.big);
+  pos += 2;
+  cv.setUint16(pos, 0, Endian.big);
+  pos += 2; // language
+  cv.setUint16(pos, segCount * 2, Endian.big);
+  pos += 2;
+  cv.setUint16(pos, 0, Endian.big);
+  pos += 2;
+  cv.setUint16(pos, 0, Endian.big);
+  pos += 2;
+  cv.setUint16(pos, 0, Endian.big);
+  pos += 2;
+  for (final (int, int, int) s in segments) {
+    cv.setUint16(pos, s.$2, Endian.big);
+    pos += 2;
+  }
+  cv.setUint16(pos, 0, Endian.big);
+  pos += 2; // reservedPad
+  for (final (int, int, int) s in segments) {
+    cv.setUint16(pos, s.$1, Endian.big);
+    pos += 2;
+  }
+  for (final (int, int, int) s in segments) {
+    cv.setInt16(pos, s.$3, Endian.big);
+    pos += 2;
+  }
+  for (int i = 0; i < segCount; i++) {
+    cv.setUint16(pos, 0, Endian.big);
+    pos += 2;
+  }
   tables['cmap'] = cmap;
 
   // hmtx
@@ -508,8 +636,8 @@ Uint8List _buildFontWithCompositeGlyph() {
   // loca (short): [0, 0, 12, 23] → offsets: [0, 0, 24, 46]
   final Uint8List loca = Uint8List(8);
   final ByteData lv = ByteData.sublistView(loca);
-  lv.setUint16(0, 0, Endian.big);  // glyph 0 start
-  lv.setUint16(2, 0, Endian.big);  // glyph 1 start (glyph 0 empty)
+  lv.setUint16(0, 0, Endian.big); // glyph 0 start
+  lv.setUint16(2, 0, Endian.big); // glyph 1 start (glyph 0 empty)
   lv.setUint16(4, 12, Endian.big); // glyph 2 start (glyph 1 = 24 bytes)
   lv.setUint16(6, 23, Endian.big); // end (glyph 2 = 22 bytes → 24+22=46→/2=23)
 
@@ -603,7 +731,11 @@ Uint8List _buildFontWithNestedComposite() {
   final Uint8List comp2Padded = composite2.length % 2 == 0
       ? composite2
       : Uint8List.fromList(<int>[...composite2, 0]);
-  final Uint8List glyfData = Uint8List.fromList(<int>[...simple, ...comp2Padded, ...composite3]);
+  final Uint8List glyfData = Uint8List.fromList(<int>[
+    ...simple,
+    ...comp2Padded,
+    ...composite3,
+  ]);
 
   // loca: 5 entries for 4 glyphs
   const int glyph2Start = 24;
@@ -612,8 +744,8 @@ Uint8List _buildFontWithNestedComposite() {
 
   final Uint8List loca = Uint8List(10); // 5 * 2
   final ByteData lv = ByteData.sublistView(loca);
-  lv.setUint16(0, 0, Endian.big);             // glyph 0
-  lv.setUint16(2, 0, Endian.big);             // glyph 1 start
+  lv.setUint16(0, 0, Endian.big); // glyph 0
+  lv.setUint16(2, 0, Endian.big); // glyph 1 start
   lv.setUint16(4, glyph2Start ~/ 2, Endian.big); // glyph 2 start
   lv.setUint16(6, glyph3Start ~/ 2, Endian.big); // glyph 3 start
   lv.setUint16(8, (glyph3End + glyph3End % 2) ~/ 2, Endian.big); // end
@@ -640,27 +772,44 @@ Uint8List _buildFontWithNoOutlines() {
   maxpView.setUint16(4, 1, Endian.big);
   // minimal cmap: platform=0 encoding=0 subtableOffset=12, format4 sentinel-only
   final Uint8List cmap = Uint8List.fromList(<int>[
-    0x00, 0x00,              // version
-    0x00, 0x01,              // numTables
-    0x00, 0x00,              // platformID = 0
-    0x00, 0x00,              // encodingID = 0
+    0x00, 0x00, // version
+    0x00, 0x01, // numTables
+    0x00, 0x00, // platformID = 0
+    0x00, 0x00, // encodingID = 0
     0x00, 0x00, 0x00, 0x0C, // subtableOffset = 12
-    0x00, 0x04,  // format = 4
-    0x00, 0x18,  // length = 24
-    0x00, 0x00,  // language
-    0x00, 0x02,  // segCountX2 = 2 (1 sentinel segment)
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // searchRange, entrySelector, rangeShift
-    0xFF, 0xFF,  // endCode[0] = sentinel
-    0x00, 0x00,  // reservedPad
-    0xFF, 0xFF,  // startCode[0] = sentinel
-    0x00, 0x01,  // idDelta[0]
-    0x00, 0x00,  // idRangeOffset[0]
+    0x00, 0x04, // format = 4
+    0x00, 0x18, // length = 24
+    0x00, 0x00, // language
+    0x00, 0x02, // segCountX2 = 2 (1 sentinel segment)
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00, // searchRange, entrySelector, rangeShift
+    0xFF, 0xFF, // endCode[0] = sentinel
+    0x00, 0x00, // reservedPad
+    0xFF, 0xFF, // startCode[0] = sentinel
+    0x00, 0x01, // idDelta[0]
+    0x00, 0x00, // idRangeOffset[0]
   ]);
   final Uint8List hmtx = Uint8List(4);
   ByteData.sublistView(hmtx).setUint16(0, 500, Endian.big);
 
-  final Map<String, Uint8List> tableData = <String, Uint8List>{'head': head, 'hhea': hhea, 'maxp': maxp, 'cmap': cmap, 'hmtx': hmtx};
-  final List<String> tableNames = <String>['cmap', 'head', 'hhea', 'hmtx', 'maxp'];
+  final Map<String, Uint8List> tableData = <String, Uint8List>{
+    'head': head,
+    'hhea': hhea,
+    'maxp': maxp,
+    'cmap': cmap,
+    'hmtx': hmtx,
+  };
+  final List<String> tableNames = <String>[
+    'cmap',
+    'head',
+    'hhea',
+    'hmtx',
+    'maxp',
+  ];
   final int numTables = tableNames.length;
   final int dirOffset = 12 + numTables * 16;
   final Map<String, int> tableOffsets = <String, int>{};
@@ -677,8 +826,10 @@ Uint8List _buildFontWithNoOutlines() {
   int dirPos = 12;
   for (final String name in tableNames) {
     final List<int> nb = name.codeUnits;
-    font[dirPos] = nb[0]; font[dirPos + 1] = nb[1];
-    font[dirPos + 2] = nb[2]; font[dirPos + 3] = nb[3];
+    font[dirPos] = nb[0];
+    font[dirPos + 1] = nb[1];
+    font[dirPos + 2] = nb[2];
+    font[dirPos + 3] = nb[3];
     fontView.setUint32(dirPos + 4, 0, Endian.big);
     fontView.setUint32(dirPos + 8, tableOffsets[name]!, Endian.big);
     fontView.setUint32(dirPos + 12, tableData[name]!.length, Endian.big);
@@ -750,8 +901,10 @@ Uint8List _buildGsubBytes({
 
   // FeatureList: 1 feature 'liga'
   v.setUint16(featureListAbs, 1, Endian.big);
-  bytes[featureListAbs + 2] = 0x6c; bytes[featureListAbs + 3] = 0x69;
-  bytes[featureListAbs + 4] = 0x67; bytes[featureListAbs + 5] = 0x61; // 'liga'
+  bytes[featureListAbs + 2] = 0x6c;
+  bytes[featureListAbs + 3] = 0x69;
+  bytes[featureListAbs + 4] = 0x67;
+  bytes[featureListAbs + 5] = 0x61; // 'liga'
   v.setUint16(featureListAbs + 6, featureTableAbs - featureListAbs, Endian.big);
 
   // FeatureTable: lookupIndex = 0
@@ -771,9 +924,17 @@ Uint8List _buildGsubBytes({
 
   // Subtable Format 1: substFormat + coverageOffset + ligSetCount + ligSetOffset
   v.setUint16(subtableAbs, 1, Endian.big); // substFormat
-  v.setUint16(subtableAbs + 2, coverageAbs - subtableAbs, Endian.big); // coverageOffset
+  v.setUint16(
+    subtableAbs + 2,
+    coverageAbs - subtableAbs,
+    Endian.big,
+  ); // coverageOffset
   v.setUint16(subtableAbs + 4, 1, Endian.big); // ligSetCount = 1
-  v.setUint16(subtableAbs + 6, ligSetAbs - subtableAbs, Endian.big); // LigatureSet[0] offset
+  v.setUint16(
+    subtableAbs + 6,
+    ligSetAbs - subtableAbs,
+    Endian.big,
+  ); // LigatureSet[0] offset
 
   // Coverage Format 1: [firstGlyph]
   v.setUint16(coverageAbs, 1, Endian.big); // format = 1
@@ -782,11 +943,19 @@ Uint8List _buildGsubBytes({
 
   // LigatureSet: count=1 + offset to Ligature record
   v.setUint16(ligSetAbs, 1, Endian.big); // ligCount = 1
-  v.setUint16(ligSetAbs + 2, ligRecAbs - ligSetAbs, Endian.big); // ligRecordOffset
+  v.setUint16(
+    ligSetAbs + 2,
+    ligRecAbs - ligSetAbs,
+    Endian.big,
+  ); // ligRecordOffset
 
   // Ligature record: ligGlyph + componentCount + components
   v.setUint16(ligRecAbs, ligGlyph, Endian.big);
-  v.setUint16(ligRecAbs + 2, components.length + 1, Endian.big); // includes firstGlyph
+  v.setUint16(
+    ligRecAbs + 2,
+    components.length + 1,
+    Endian.big,
+  ); // includes firstGlyph
   for (int i = 0; i < components.length; i++) {
     v.setUint16(ligRecAbs + 4 + i * 2, components[i], Endian.big);
   }
@@ -802,7 +971,10 @@ Uint8List _buildGsubBytes({
 Uint8List _buildFontWithLigature() {
   // Build 4 identical simple glyphs (all triangles), each 24 bytes (padded).
   final Uint8List glyphBlock = Uint8List.fromList(
-    List<List<int>>.generate(4, (_) => _simpleGlyphBytes.toList()).expand((List<int> x) => x).toList(),
+    List<List<int>>.generate(
+      4,
+      (_) => _simpleGlyphBytes.toList(),
+    ).expand((List<int> x) => x).toList(),
   );
   assert(glyphBlock.length == 96); // 4 * 24
 
@@ -810,8 +982,12 @@ Uint8List _buildFontWithLigature() {
   // glyphs 0-3 are each 24 bytes → stored as 24/2=12 per entry
   final Uint8List loca = Uint8List(10);
   final ByteData lv = ByteData.sublistView(loca);
-  lv.setUint16(0, 0, Endian.big);  // glyph 0 start: byte 0 / 2
-  lv.setUint16(2, 0, Endian.big);  // glyph 1 start: byte 0 (glyph 0 empty: loca[0]==loca[1])
+  lv.setUint16(0, 0, Endian.big); // glyph 0 start: byte 0 / 2
+  lv.setUint16(
+    2,
+    0,
+    Endian.big,
+  ); // glyph 1 start: byte 0 (glyph 0 empty: loca[0]==loca[1])
   lv.setUint16(4, 12, Endian.big); // glyph 2 start: byte 24 / 2
   lv.setUint16(6, 24, Endian.big); // glyph 3 start: byte 48 / 2
   lv.setUint16(8, 36, Endian.big); // end: byte 72 / 2
@@ -822,7 +998,11 @@ Uint8List _buildFontWithLigature() {
   );
   tables['glyf'] = glyphBlock;
   tables['loca'] = loca;
-  tables['GSUB'] = _buildGsubBytes(firstGlyph: 1, components: <int>[2], ligGlyph: 3);
+  tables['GSUB'] = _buildGsubBytes(
+    firstGlyph: 1,
+    components: <int>[2],
+    ligGlyph: 3,
+  );
 
   return _assembleFont(tables: tables, sfVersion: 0x00010000);
 }
@@ -833,19 +1013,31 @@ Uint8List _buildKernTableBytes(List<(int left, int right, int value)> pairs) {
   final Uint8List bytes = Uint8List(4 + subtableLength);
   final ByteData v = ByteData.sublistView(bytes);
   int pos = 0;
-  v.setUint16(pos, 0, Endian.big); pos += 2;
-  v.setUint16(pos, 1, Endian.big); pos += 2;
-  v.setUint16(pos, 0, Endian.big); pos += 2;
-  v.setUint16(pos, subtableLength, Endian.big); pos += 2;
-  v.setUint16(pos, 0x0001, Endian.big); pos += 2;
-  v.setUint16(pos, pairs.length, Endian.big); pos += 2;
-  v.setUint16(pos, 0, Endian.big); pos += 2;
-  v.setUint16(pos, 0, Endian.big); pos += 2;
-  v.setUint16(pos, 0, Endian.big); pos += 2;
+  v.setUint16(pos, 0, Endian.big);
+  pos += 2;
+  v.setUint16(pos, 1, Endian.big);
+  pos += 2;
+  v.setUint16(pos, 0, Endian.big);
+  pos += 2;
+  v.setUint16(pos, subtableLength, Endian.big);
+  pos += 2;
+  v.setUint16(pos, 0x0001, Endian.big);
+  pos += 2;
+  v.setUint16(pos, pairs.length, Endian.big);
+  pos += 2;
+  v.setUint16(pos, 0, Endian.big);
+  pos += 2;
+  v.setUint16(pos, 0, Endian.big);
+  pos += 2;
+  v.setUint16(pos, 0, Endian.big);
+  pos += 2;
   for (final (int, int, int) p in pairs) {
-    v.setUint16(pos, p.$1, Endian.big); pos += 2;
-    v.setUint16(pos, p.$2, Endian.big); pos += 2;
-    v.setInt16(pos, p.$3, Endian.big); pos += 2;
+    v.setUint16(pos, p.$1, Endian.big);
+    pos += 2;
+    v.setUint16(pos, p.$2, Endian.big);
+    pos += 2;
+    v.setInt16(pos, p.$3, Endian.big);
+    pos += 2;
   }
   return bytes;
 }
@@ -875,21 +1067,37 @@ Uint8List _buildGposTableBytes(List<(int left, int right, int xAdv)> pairs) {
   final Uint8List subtable = Uint8List(subtableSize);
   final ByteData sv = ByteData.sublistView(subtable);
   int pos = 0;
-  sv.setUint16(pos, 1, Endian.big); pos += 2;
-  sv.setUint16(pos, coverageRelOff, Endian.big); pos += 2;
-  sv.setUint16(pos, 0x0004, Endian.big); pos += 2;
-  sv.setUint16(pos, 0, Endian.big); pos += 2;
-  sv.setUint16(pos, leftGlyphs.length, Endian.big); pos += 2;
-  for (final int off in pairSetRelOffsets) { sv.setUint16(pos, off, Endian.big); pos += 2; }
-  sv.setUint16(pos, 1, Endian.big); pos += 2;
-  sv.setUint16(pos, leftGlyphs.length, Endian.big); pos += 2;
-  for (final int g in leftGlyphs) { sv.setUint16(pos, g, Endian.big); pos += 2; }
+  sv.setUint16(pos, 1, Endian.big);
+  pos += 2;
+  sv.setUint16(pos, coverageRelOff, Endian.big);
+  pos += 2;
+  sv.setUint16(pos, 0x0004, Endian.big);
+  pos += 2;
+  sv.setUint16(pos, 0, Endian.big);
+  pos += 2;
+  sv.setUint16(pos, leftGlyphs.length, Endian.big);
+  pos += 2;
+  for (final int off in pairSetRelOffsets) {
+    sv.setUint16(pos, off, Endian.big);
+    pos += 2;
+  }
+  sv.setUint16(pos, 1, Endian.big);
+  pos += 2;
+  sv.setUint16(pos, leftGlyphs.length, Endian.big);
+  pos += 2;
+  for (final int g in leftGlyphs) {
+    sv.setUint16(pos, g, Endian.big);
+    pos += 2;
+  }
   for (final int lg in leftGlyphs) {
     final List<(int, int)> rp = byLeft[lg]!;
-    sv.setUint16(pos, rp.length, Endian.big); pos += 2;
+    sv.setUint16(pos, rp.length, Endian.big);
+    pos += 2;
     for (final (int r, int x) in rp) {
-      sv.setUint16(pos, r, Endian.big); pos += 2;
-      sv.setInt16(pos, x, Endian.big); pos += 2;
+      sv.setUint16(pos, r, Endian.big);
+      pos += 2;
+      sv.setInt16(pos, x, Endian.big);
+      pos += 2;
     }
   }
 
@@ -910,8 +1118,10 @@ Uint8List _buildGposTableBytes(List<(int left, int right, int xAdv)> pairs) {
   v.setUint16(8, lookupListOff, Endian.big);
   v.setUint16(scriptListOff, 0, Endian.big);
   v.setUint16(featureListOff, 1, Endian.big);
-  bytes[featureListOff + 2] = 0x6B; bytes[featureListOff + 3] = 0x65;
-  bytes[featureListOff + 4] = 0x72; bytes[featureListOff + 5] = 0x6E; // 'kern'
+  bytes[featureListOff + 2] = 0x6B;
+  bytes[featureListOff + 3] = 0x65;
+  bytes[featureListOff + 4] = 0x72;
+  bytes[featureListOff + 5] = 0x6E; // 'kern'
   v.setUint16(featureListOff + 6, featureDataOff - featureListOff, Endian.big);
   v.setUint16(featureDataOff, 0, Endian.big);
   v.setUint16(featureDataOff + 2, 1, Endian.big);
@@ -933,7 +1143,10 @@ Uint8List _buildFontWithGpos(List<(int left, int right, int xAdv)> gposPairs) {
     numGlyphs: 3,
     charMappings: <(int, int)>[(0x41, 1), (0x56, 2)], // 'A'→1, 'V'→2
   );
-  final Uint8List glyfData = Uint8List.fromList(<int>[..._simpleGlyphBytes, ..._simpleGlyphBytes]);
+  final Uint8List glyfData = Uint8List.fromList(<int>[
+    ..._simpleGlyphBytes,
+    ..._simpleGlyphBytes,
+  ]);
   tables['glyf'] = glyfData;
   final Uint8List loca = Uint8List(8);
   final ByteData lv = ByteData.sublistView(loca);
@@ -955,7 +1168,10 @@ Uint8List _buildFontWithKernAndGpos({
     numGlyphs: 3,
     charMappings: <(int, int)>[(0x41, 1), (0x56, 2)],
   );
-  final Uint8List glyfData = Uint8List.fromList(<int>[..._simpleGlyphBytes, ..._simpleGlyphBytes]);
+  final Uint8List glyfData = Uint8List.fromList(<int>[
+    ..._simpleGlyphBytes,
+    ..._simpleGlyphBytes,
+  ]);
   tables['glyf'] = glyfData;
   final Uint8List loca = Uint8List(8);
   final ByteData lv = ByteData.sublistView(loca);
@@ -1006,10 +1222,16 @@ void main() {
       expect(() => FontParser.parse(bytes), returnsNormally);
     });
 
-    test('throws FontParseException when neither glyf nor CFF  table is present', () {
-      final Uint8List bytes = _buildFontWithNoOutlines();
-      expect(() => FontParser.parse(bytes), throwsA(isA<FontParseException>()));
-    });
+    test(
+      'throws FontParseException when neither glyf nor CFF  table is present',
+      () {
+        final Uint8List bytes = _buildFontWithNoOutlines();
+        expect(
+          () => FontParser.parse(bytes),
+          throwsA(isA<FontParseException>()),
+        );
+      },
+    );
   });
 
   group('FontParser.generatePath', () {
@@ -1051,11 +1273,16 @@ void main() {
       // Space maps to notdef (glyph 0) which is empty in our test font
       final TextPathResult resultA = font.generatePath('A', fontSize: 24.0);
       final TextPathResult resultSpace = font.generatePath(' ', fontSize: 24.0);
-      final TextPathResult resultSpaceA = font.generatePath(' A', fontSize: 24.0);
+      final TextPathResult resultSpaceA = font.generatePath(
+        ' A',
+        fontSize: 24.0,
+      );
       expect(resultSpace.commands, isEmpty);
       // First moveTo of " A" should have x > first moveTo of "A" (space advanced cursor)
       final MoveTo moveToA = resultA.commands.whereType<MoveTo>().first;
-      final MoveTo moveToSpaceA = resultSpaceA.commands.whereType<MoveTo>().first;
+      final MoveTo moveToSpaceA = resultSpaceA.commands
+          .whereType<MoveTo>()
+          .first;
       expect(moveToSpaceA.x, greaterThan(moveToA.x));
     });
 
@@ -1100,11 +1327,16 @@ void main() {
       expect(() => font.generatePath('B', fontSize: 24.0), returnsNormally);
     });
 
-    test('nested composite (composite of composite) produces path commands', () {
-      final FontParser font = FontParser.parse(_buildFontWithNestedComposite());
-      final TextPathResult result = font.generatePath('C', fontSize: 24.0);
-      expect(result.commands, isNotEmpty);
-    });
+    test(
+      'nested composite (composite of composite) produces path commands',
+      () {
+        final FontParser font = FontParser.parse(
+          _buildFontWithNestedComposite(),
+        );
+        final TextPathResult result = font.generatePath('C', fontSize: 24.0);
+        expect(result.commands, isNotEmpty);
+      },
+    );
   });
 
   group('FontParser kerning', () {
@@ -1116,7 +1348,9 @@ void main() {
     test('kerning=true applies kern adjustment between glyph pair', () {
       // kern(1, 1) = -80, advance of glyph 1 = 600, unitsPerEm=1000 → scale=1.0
       // second 'A' starts at 600 + (-80) = 520
-      final FontParser font = FontParser.parse(_buildFontWithKern(<(int, int, int)>[(1, 1, -80)]));
+      final FontParser font = FontParser.parse(
+        _buildFontWithKern(<(int, int, int)>[(1, 1, -80)]),
+      );
       final TextPathResult result = font.generatePath('AA', fontSize: 1000.0);
       final List<MoveTo> moveTos = result.commands.whereType<MoveTo>().toList();
       expect(moveTos.length, greaterThanOrEqualTo(2));
@@ -1125,21 +1359,31 @@ void main() {
 
     test('kerning=false skips kern adjustment', () {
       // Without kerning: second 'A' starts at advance width 600
-      final FontParser font = FontParser.parse(_buildFontWithKern(<(int, int, int)>[(1, 1, -80)]));
-      final TextPathResult result = font.generatePath('AA', fontSize: 1000.0, kerning: false);
+      final FontParser font = FontParser.parse(
+        _buildFontWithKern(<(int, int, int)>[(1, 1, -80)]),
+      );
+      final TextPathResult result = font.generatePath(
+        'AA',
+        fontSize: 1000.0,
+        kerning: false,
+      );
       final List<MoveTo> moveTos = result.commands.whereType<MoveTo>().toList();
       expect(moveTos.length, greaterThanOrEqualTo(2));
       expect(moveTos[1].x, closeTo(600.0, 0.001));
     });
 
     test('single character returns normally with kerning=true', () {
-      final FontParser font = FontParser.parse(_buildFontWithKern(<(int, int, int)>[(1, 1, -80)]));
+      final FontParser font = FontParser.parse(
+        _buildFontWithKern(<(int, int, int)>[(1, 1, -80)]),
+      );
       expect(() => font.generatePath('A', fontSize: 24.0), returnsNormally);
     });
 
     test('pair without kern entry is unaffected', () {
       // kern only covers pair (1,1); 'AA' with no kern should give 600
-      final FontParser font = FontParser.parse(_buildFontWithKern(<(int, int, int)>[(2, 2, -80)]));
+      final FontParser font = FontParser.parse(
+        _buildFontWithKern(<(int, int, int)>[(2, 2, -80)]),
+      );
       final TextPathResult result = font.generatePath('AA', fontSize: 1000.0);
       final List<MoveTo> moveTos = result.commands.whereType<MoveTo>().toList();
       expect(moveTos.length, greaterThanOrEqualTo(2));
@@ -1153,16 +1397,26 @@ void main() {
       // Without GSUB: 'fi' → glyph 1 + glyph 2 (two glyph paths)
       final FontParser font = FontParser.parse(_buildFontWithLigature());
       final TextPathResult resultLig = font.generatePath('fi', fontSize: 24.0);
-      final TextPathResult resultNoLig = font.generatePath('fi', fontSize: 24.0, ligatures: false);
+      final TextPathResult resultNoLig = font.generatePath(
+        'fi',
+        fontSize: 24.0,
+        ligatures: false,
+      );
       // With ligature: only 1 glyph rendered → fewer ClosePath commands
       final int closeWithLig = resultLig.commands.whereType<ClosePath>().length;
-      final int closeWithoutLig = resultNoLig.commands.whereType<ClosePath>().length;
+      final int closeWithoutLig = resultNoLig.commands
+          .whereType<ClosePath>()
+          .length;
       expect(closeWithLig, lessThan(closeWithoutLig));
     });
 
     test('ligatures=false renders f and i as separate glyphs', () {
       final FontParser font = FontParser.parse(_buildFontWithLigature());
-      final TextPathResult result = font.generatePath('fi', fontSize: 24.0, ligatures: false);
+      final TextPathResult result = font.generatePath(
+        'fi',
+        fontSize: 24.0,
+        ligatures: false,
+      );
       // Two glyphs → two ClosePath commands
       expect(result.commands.whereType<ClosePath>().length, equals(2));
     });
@@ -1179,27 +1433,40 @@ void main() {
       expect(() => font.generatePath('A', fontSize: 24.0), returnsNormally);
     });
 
-    test('font without GSUB table: generatePath result is same with ligatures=true and false', () {
-      final FontParser font = FontParser.parse(_buildMinimalFont());
-      final TextPathResult withLig = font.generatePath('A', fontSize: 24.0);
-      final TextPathResult withoutLig = font.generatePath('A', fontSize: 24.0, ligatures: false);
-      expect(withLig.commands.length, equals(withoutLig.commands.length));
-    });
+    test(
+      'font without GSUB table: generatePath result is same with ligatures=true and false',
+      () {
+        final FontParser font = FontParser.parse(_buildMinimalFont());
+        final TextPathResult withLig = font.generatePath('A', fontSize: 24.0);
+        final TextPathResult withoutLig = font.generatePath(
+          'A',
+          fontSize: 24.0,
+          ligatures: false,
+        );
+        expect(withLig.commands.length, equals(withoutLig.commands.length));
+      },
+    );
   });
 
   group('FontParser metric getters', () {
     test('unitsPerEm returns value from head table', () {
-      final FontParser font = FontParser.parse(_buildMinimalFont(unitsPerEm: 2048));
+      final FontParser font = FontParser.parse(
+        _buildMinimalFont(unitsPerEm: 2048),
+      );
       expect(font.unitsPerEm, equals(2048.0));
     });
 
     test('ascender returns value from hhea table', () {
-      final FontParser font = FontParser.parse(_buildMinimalFont(ascender: 800));
+      final FontParser font = FontParser.parse(
+        _buildMinimalFont(ascender: 800),
+      );
       expect(font.ascender, equals(800.0));
     });
 
     test('descender returns value from hhea table', () {
-      final FontParser font = FontParser.parse(_buildMinimalFont(descender: -200));
+      final FontParser font = FontParser.parse(
+        _buildMinimalFont(descender: -200),
+      );
       expect(font.descender, equals(-200.0));
     });
 
@@ -1224,12 +1491,25 @@ void main() {
       expect(font.measureText('A', fontSize: 16.0), greaterThan(0.0));
     });
 
-    test('kerning=false returns wider value than kerning=true for a kern-pair string', () {
-      final FontParser kernFont = FontParser.parse(_buildFontWithKern(<(int, int, int)>[(1, 1, -80)]));
-      final double withKern = kernFont.measureText('AA', fontSize: 1000.0, kerning: true);
-      final double withoutKern = kernFont.measureText('AA', fontSize: 1000.0, kerning: false);
-      expect(withoutKern, greaterThan(withKern));
-    });
+    test(
+      'kerning=false returns wider value than kerning=true for a kern-pair string',
+      () {
+        final FontParser kernFont = FontParser.parse(
+          _buildFontWithKern(<(int, int, int)>[(1, 1, -80)]),
+        );
+        final double withKern = kernFont.measureText(
+          'AA',
+          fontSize: 1000.0,
+          kerning: true,
+        );
+        final double withoutKern = kernFont.measureText(
+          'AA',
+          fontSize: 1000.0,
+          kerning: false,
+        );
+        expect(withoutKern, greaterThan(withKern));
+      },
+    );
   });
 
   group('PathCommand sealed hierarchy', () {
@@ -1259,69 +1539,96 @@ void main() {
   });
 
   group('BinaryReader per-generatePath reuse', () {
-    test('1.1 generatePath with N uncached TrueType glyphs allocates exactly one BinaryReader', () {
-      // _buildFontWithCompositeGlyph has 'A'→glyph1 (simple) and 'B'→glyph2 (composite).
-      // Calling generatePath('AB') triggers two top-level TrueType glyph renders.
-      // Before fix: 2 BinaryReader allocations (one per _appendTrueTypeGlyphCommands call).
-      // After fix: 1 BinaryReader allocation (shared in generatePath).
-      final FontParser font = FontParser.parse(_buildFontWithCompositeGlyph());
-      BinaryReader.resetDebugAllocationCount(); // isolate from parse-phase allocations
-      font.generatePath('AB', fontSize: 24.0);
-      expect(BinaryReader.debugAllocationCount, equals(1));
-    });
+    test(
+      '1.1 generatePath with N uncached TrueType glyphs allocates exactly one BinaryReader',
+      () {
+        // _buildFontWithCompositeGlyph has 'A'→glyph1 (simple) and 'B'→glyph2 (composite).
+        // Calling generatePath('AB') triggers two top-level TrueType glyph renders.
+        // Before fix: 2 BinaryReader allocations (one per _appendTrueTypeGlyphCommands call).
+        // After fix: 1 BinaryReader allocation (shared in generatePath).
+        final FontParser font = FontParser.parse(
+          _buildFontWithCompositeGlyph(),
+        );
+        BinaryReader.resetDebugAllocationCount(); // isolate from parse-phase allocations
+        font.generatePath('AB', fontSize: 24.0);
+        expect(BinaryReader.debugAllocationCount, equals(1));
+      },
+    );
 
-    test('3.2 BinaryReader reuse across all glyphs in a generatePath call (multiple simple glyphs)', () {
-      // _buildFontWithGpos has 'A'→glyph1 and 'V'→glyph2, both simple TrueType glyphs.
-      // 'AVA' = 3 glyphs (2 uncached on first render of each distinct glyph) → should still be 1 reader.
-      final FontParser font = FontParser.parse(_buildFontWithGpos(<(int, int, int)>[]));
-      BinaryReader.resetDebugAllocationCount();
-      font.generatePath('AVA', fontSize: 24.0);
-      expect(BinaryReader.debugAllocationCount, equals(1));
-    });
+    test(
+      '3.2 BinaryReader reuse across all glyphs in a generatePath call (multiple simple glyphs)',
+      () {
+        // _buildFontWithGpos has 'A'→glyph1 and 'V'→glyph2, both simple TrueType glyphs.
+        // 'AVA' = 3 glyphs (2 uncached on first render of each distinct glyph) → should still be 1 reader.
+        final FontParser font = FontParser.parse(
+          _buildFontWithGpos(<(int, int, int)>[]),
+        );
+        BinaryReader.resetDebugAllocationCount();
+        font.generatePath('AVA', fontSize: 24.0);
+        expect(BinaryReader.debugAllocationCount, equals(1));
+      },
+    );
   });
 
   group('Scaled path command cache', () {
-    test('2.1 second generatePath call at same fontSize does not re-invoke _applyScaleOffset for cached glyphs', () {
-      final FontParser font = FontParser.parse(_buildMinimalFont());
-      font.generatePath('A', fontSize: 24.0); // cold render: populates scaled cache
-      font.resetDebugScaleOffsetCallCount();
-      font.generatePath('A', fontSize: 24.0); // warm render: should hit scaled cache
-      expect(font.debugScaleOffsetCallCount, equals(0));
-    });
+    test(
+      '2.1 second generatePath call at same fontSize does not re-invoke _applyScaleOffset for cached glyphs',
+      () {
+        final FontParser font = FontParser.parse(_buildMinimalFont());
+        font.generatePath(
+          'A',
+          fontSize: 24.0,
+        ); // cold render: populates scaled cache
+        font.resetDebugScaleOffsetCallCount();
+        font.generatePath(
+          'A',
+          fontSize: 24.0,
+        ); // warm render: should hit scaled cache
+        expect(font.debugScaleOffsetCallCount, equals(0));
+      },
+    );
 
-    test('2.2 scaled cache output is numerically identical to direct render output', () {
-      final FontParser font = FontParser.parse(_buildMinimalFont());
-      final TextPathResult first = font.generatePath('A', fontSize: 24.0);
-      final TextPathResult second = font.generatePath('A', fontSize: 24.0);
-      expect(first.commands.length, equals(second.commands.length));
-      for (int i = 0; i < first.commands.length; i++) {
-        final PathCommand a = first.commands[i];
-        final PathCommand b = second.commands[i];
-        expect(a.runtimeType, equals(b.runtimeType));
-        if (a is MoveTo && b is MoveTo) {
-          expect(a.x, closeTo(b.x, 0.0001));
-          expect(a.y, closeTo(b.y, 0.0001));
-        } else if (a is LineTo && b is LineTo) {
-          expect(a.x, closeTo(b.x, 0.0001));
-          expect(a.y, closeTo(b.y, 0.0001));
+    test(
+      '2.2 scaled cache output is numerically identical to direct render output',
+      () {
+        final FontParser font = FontParser.parse(_buildMinimalFont());
+        final TextPathResult first = font.generatePath('A', fontSize: 24.0);
+        final TextPathResult second = font.generatePath('A', fontSize: 24.0);
+        expect(first.commands.length, equals(second.commands.length));
+        for (int i = 0; i < first.commands.length; i++) {
+          final PathCommand a = first.commands[i];
+          final PathCommand b = second.commands[i];
+          expect(a.runtimeType, equals(b.runtimeType));
+          if (a is MoveTo && b is MoveTo) {
+            expect(a.x, closeTo(b.x, 0.0001));
+            expect(a.y, closeTo(b.y, 0.0001));
+          } else if (a is LineTo && b is LineTo) {
+            expect(a.x, closeTo(b.x, 0.0001));
+            expect(a.y, closeTo(b.y, 0.0001));
+          }
         }
-      }
-    });
+      },
+    );
 
-    test('2.3 different fontSize values produce separate scaled cache entries', () {
-      final FontParser font = FontParser.parse(_buildMinimalFont());
-      font.generatePath('A', fontSize: 12.0); // stores entry for scale=0.012
-      font.generatePath('A', fontSize: 24.0); // stores entry for scale=0.024
-      // glyph 1 ('A') should have two independent scale entries
-      expect(font.debugScaledCacheScaleCount(1), equals(2));
-    });
+    test(
+      '2.3 different fontSize values produce separate scaled cache entries',
+      () {
+        final FontParser font = FontParser.parse(_buildMinimalFont());
+        font.generatePath('A', fontSize: 12.0); // stores entry for scale=0.012
+        font.generatePath('A', fontSize: 24.0); // stores entry for scale=0.024
+        // glyph 1 ('A') should have two independent scale entries
+        expect(font.debugScaledCacheScaleCount(1), equals(2));
+      },
+    );
   });
 
   group('FontParser GPOS kerning', () {
     test('GPOS kerning adjusts cursor between glyph pair (task 3.1/3.2)', () {
       // glyph 1 ('A') advance = 600, GPOS kern(1, 2) = -80, scale = 1.0
       // 'V' (glyph 2) should start at 600 - 80 = 520.
-      final FontParser font = FontParser.parse(_buildFontWithGpos(<(int, int, int)>[(1, 2, -80)]));
+      final FontParser font = FontParser.parse(
+        _buildFontWithGpos(<(int, int, int)>[(1, 2, -80)]),
+      );
       final TextPathResult result = font.generatePath('AV', fontSize: 1000.0);
       final List<MoveTo> moveTos = result.commands.whereType<MoveTo>().toList();
       expect(moveTos.length, greaterThanOrEqualTo(2));
@@ -1329,30 +1636,47 @@ void main() {
     });
 
     test('GPOS kerning=false skips GPOS adjustment', () {
-      final FontParser font = FontParser.parse(_buildFontWithGpos(<(int, int, int)>[(1, 2, -80)]));
-      final TextPathResult result = font.generatePath('AV', fontSize: 1000.0, kerning: false);
+      final FontParser font = FontParser.parse(
+        _buildFontWithGpos(<(int, int, int)>[(1, 2, -80)]),
+      );
+      final TextPathResult result = font.generatePath(
+        'AV',
+        fontSize: 1000.0,
+        kerning: false,
+      );
       final List<MoveTo> moveTos = result.commands.whereType<MoveTo>().toList();
       expect(moveTos.length, greaterThanOrEqualTo(2));
       // Without kerning: 'V' starts at glyph 1 advance = 600.
       expect(moveTos[1].x, closeTo(600.0, 0.001));
     });
 
-    test('GPOS value overrides kern table value for the same pair (task 3.3)', () {
-      // kern table: (1, 2) = -40; GPOS: (1, 2) = -80 → GPOS wins.
-      // 'V' (glyph 2) should start at 600 - 80 = 520.
-      final FontParser font = FontParser.parse(_buildFontWithKernAndGpos(
-        kernPairs: <(int, int, int)>[(1, 2, -40)],
-        gposPairs: <(int, int, int)>[(1, 2, -80)],
-      ),);
-      final TextPathResult result = font.generatePath('AV', fontSize: 1000.0);
-      final List<MoveTo> moveTos = result.commands.whereType<MoveTo>().toList();
-      expect(moveTos.length, greaterThanOrEqualTo(2));
-      expect(moveTos[1].x, closeTo(520.0, 0.001));
-    });
+    test(
+      'GPOS value overrides kern table value for the same pair (task 3.3)',
+      () {
+        // kern table: (1, 2) = -40; GPOS: (1, 2) = -80 → GPOS wins.
+        // 'V' (glyph 2) should start at 600 - 80 = 520.
+        final FontParser font = FontParser.parse(
+          _buildFontWithKernAndGpos(
+            kernPairs: <(int, int, int)>[(1, 2, -40)],
+            gposPairs: <(int, int, int)>[(1, 2, -80)],
+          ),
+        );
+        final TextPathResult result = font.generatePath('AV', fontSize: 1000.0);
+        final List<MoveTo> moveTos = result.commands
+            .whereType<MoveTo>()
+            .toList();
+        expect(moveTos.length, greaterThanOrEqualTo(2));
+        expect(moveTos[1].x, closeTo(520.0, 0.001));
+      },
+    );
 
     test('font with only GPOS (no kern table) parses without throwing', () {
-      expect(() => FontParser.parse(_buildFontWithGpos(<(int, int, int)>[(1, 2, -80)])),
-          returnsNormally,);
+      expect(
+        () => FontParser.parse(
+          _buildFontWithGpos(<(int, int, int)>[(1, 2, -80)]),
+        ),
+        returnsNormally,
+      );
     });
   });
 
@@ -1363,51 +1687,62 @@ void main() {
       font = FontParser.parse(_buildMinimalFont());
     });
 
-    test('repeated character in one generatePath call produces correct commands', () {
-      final TextPathResult result = font.generatePath('AA', fontSize: 24.0);
-      expect(result.commands, isNotEmpty);
-      // Two 'A' glyphs → at least two MoveTo commands (one per glyph outline start)
-      final List<MoveTo> moveTos = result.commands.whereType<MoveTo>().toList();
-      expect(moveTos.length, greaterThanOrEqualTo(2));
-      // Second 'A' must be offset to the right of the first
-      expect(moveTos[1].x, greaterThan(moveTos[0].x));
-    });
+    test(
+      'repeated character in one generatePath call produces correct commands',
+      () {
+        final TextPathResult result = font.generatePath('AA', fontSize: 24.0);
+        expect(result.commands, isNotEmpty);
+        // Two 'A' glyphs → at least two MoveTo commands (one per glyph outline start)
+        final List<MoveTo> moveTos = result.commands
+            .whereType<MoveTo>()
+            .toList();
+        expect(moveTos.length, greaterThanOrEqualTo(2));
+        // Second 'A' must be offset to the right of the first
+        expect(moveTos[1].x, greaterThan(moveTos[0].x));
+      },
+    );
 
-    test('two generatePath calls produce identical commands for the same input', () {
-      final TextPathResult first = font.generatePath('A', fontSize: 24.0);
-      final TextPathResult second = font.generatePath('A', fontSize: 24.0);
+    test(
+      'two generatePath calls produce identical commands for the same input',
+      () {
+        final TextPathResult first = font.generatePath('A', fontSize: 24.0);
+        final TextPathResult second = font.generatePath('A', fontSize: 24.0);
 
-      expect(first.commands.length, equals(second.commands.length));
-      for (int i = 0; i < first.commands.length; i++) {
-        final PathCommand a = first.commands[i];
-        final PathCommand b = second.commands[i];
-        expect(a.runtimeType, equals(b.runtimeType));
-        if (a is MoveTo && b is MoveTo) {
-          expect(a.x, closeTo(b.x, 0.0001));
-          expect(a.y, closeTo(b.y, 0.0001));
-        } else if (a is LineTo && b is LineTo) {
-          expect(a.x, closeTo(b.x, 0.0001));
-          expect(a.y, closeTo(b.y, 0.0001));
+        expect(first.commands.length, equals(second.commands.length));
+        for (int i = 0; i < first.commands.length; i++) {
+          final PathCommand a = first.commands[i];
+          final PathCommand b = second.commands[i];
+          expect(a.runtimeType, equals(b.runtimeType));
+          if (a is MoveTo && b is MoveTo) {
+            expect(a.x, closeTo(b.x, 0.0001));
+            expect(a.y, closeTo(b.y, 0.0001));
+          } else if (a is LineTo && b is LineTo) {
+            expect(a.x, closeTo(b.x, 0.0001));
+            expect(a.y, closeTo(b.y, 0.0001));
+          }
         }
-      }
-    });
+      },
+    );
 
-    test('generatePath at double font size produces coordinates scaled by 2', () {
-      final TextPathResult small = font.generatePath('A', fontSize: 12.0);
-      final TextPathResult large = font.generatePath('A', fontSize: 24.0);
+    test(
+      'generatePath at double font size produces coordinates scaled by 2',
+      () {
+        final TextPathResult small = font.generatePath('A', fontSize: 12.0);
+        final TextPathResult large = font.generatePath('A', fontSize: 24.0);
 
-      expect(small.commands.length, equals(large.commands.length));
-      for (int i = 0; i < small.commands.length; i++) {
-        final PathCommand s = small.commands[i];
-        final PathCommand l = large.commands[i];
-        if (s is MoveTo && l is MoveTo) {
-          expect(l.x, closeTo(s.x * 2.0, 0.001));
-          expect(l.y, closeTo(s.y * 2.0, 0.001));
-        } else if (s is LineTo && l is LineTo) {
-          expect(l.x, closeTo(s.x * 2.0, 0.001));
-          expect(l.y, closeTo(s.y * 2.0, 0.001));
+        expect(small.commands.length, equals(large.commands.length));
+        for (int i = 0; i < small.commands.length; i++) {
+          final PathCommand s = small.commands[i];
+          final PathCommand l = large.commands[i];
+          if (s is MoveTo && l is MoveTo) {
+            expect(l.x, closeTo(s.x * 2.0, 0.001));
+            expect(l.y, closeTo(s.y * 2.0, 0.001));
+          } else if (s is LineTo && l is LineTo) {
+            expect(l.x, closeTo(s.x * 2.0, 0.001));
+            expect(l.y, closeTo(s.y * 2.0, 0.001));
+          }
         }
-      }
-    });
+      },
+    );
   });
 }

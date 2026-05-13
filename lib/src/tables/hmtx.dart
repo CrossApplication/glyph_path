@@ -3,9 +3,9 @@ import '../binary_reader.dart';
 
 /// Parsed data from the OpenType `hmtx` table.
 class HmtxTable {
-
   /// Creates an [HmtxTable] with the given advance widths and left side bearings.
   HmtxTable({required this.advanceWidths, required this.leftSideBearings});
+
   /// Advance widths in design units, one entry per glyph.
   ///
   /// Glyphs beyond [numberOfHMetrics] reuse the last entry (monospaced fallback).
@@ -25,10 +25,10 @@ class HmtxTable {
 ///
 /// [numberOfHMetrics] is read from the `hhea` table; [numGlyphs] from `maxp`.
 HmtxTable parseHmtx(
-    BinaryReader reader, {
-    required int numberOfHMetrics,
-    required int numGlyphs,
-  }) {
+  BinaryReader reader, {
+  required int numberOfHMetrics,
+  required int numGlyphs,
+}) {
   final List<int> advanceWidths = <int>[];
   final List<int> lsbs = <int>[];
 

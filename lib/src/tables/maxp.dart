@@ -3,9 +3,9 @@ import '../binary_reader.dart';
 
 /// Parsed data from the OpenType `maxp` table.
 class MaxpTable {
-
   /// Creates a [MaxpTable] with the given glyph count.
   MaxpTable({required this.numGlyphs});
+
   /// Total number of glyphs in the font.
   final int numGlyphs;
 }
