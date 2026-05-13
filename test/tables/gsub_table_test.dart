@@ -189,7 +189,6 @@ Uint8List _buildGsubTable(
   for (int i = 0; i < firstGlyphs.length; i++) {
     final int fg = firstGlyphs[i];
     final List<(List<int>, int)> rules = ligatureSets[fg]!;
-    final int ligSetStart = pos;
     assert(pos == subtableStart + ligSetOffsetsInSubtable[i]);
 
     // LigatureSet header: count + offsets
@@ -203,8 +202,6 @@ Uint8List _buildGsubTable(
 
     // Ligature records
     for (final (List<int>, int) rule in rules) {
-      assert(pos == ligSetStart + (2 + 2 * rules.length) +
-          rules.indexOf(rule) * 0,); // sanity
       v.setUint16(pos, rule.$2, Endian.big); pos += 2; // ligGlyph
       v.setUint16(pos, rule.$1.length + 1, Endian.big); pos += 2; // componentCount (includes firstGlyph)
       for (final int c in rule.$1) {
@@ -338,7 +335,36 @@ void main() {
       expect(result.lookups[0].ligatureSets, contains(37));
     });
 
-    test('Type 4以外のLookupはスキップされる', () {
+    test('returns both rules when two rules exist in a LigatureSet', () {
+      final Uint8List bytes = _buildGsubTable(<int, List<(List<int>, int)>>{
+        36: <(List<int>, int)>[
+          (<int>[74], 500),      // f + i -> fi
+          (<int>[36, 74], 501),  // f + f + i -> ffi
+        ],
+      });
+      final BinaryReader reader = BinaryReader(bytes);
+      final GsubTable result = parseGsub(reader, 0)!;
+      expect(result.lookups[0].ligatureSets[36], hasLength(2));
+      expect(result.lookups[0].ligatureSets[36]![0].ligGlyph, equals(500));
+      expect(result.lookups[0].ligatureSets[36]![1].ligGlyph, equals(501));
+    });
+
+    test('does not throw an exception when parsing a LigatureSet with multiple rules', () {
+      expect(
+        () {
+          final Uint8List bytes = _buildGsubTable(<int, List<(List<int>, int)>>{
+            36: <(List<int>, int)>[
+              (<int>[74], 500),
+              (<int>[36, 74], 501),
+            ],
+          });
+          parseGsub(BinaryReader(bytes), 0);
+        },
+        returnsNormally,
+      );
+    });
+
+    test('Lookups other than Type 4 are skipped', () {
       final Uint8List bytes = _buildGsubTableWithNonType4Lookup();
       final BinaryReader reader = BinaryReader(bytes);
       final GsubTable result = parseGsub(reader, 0)!;
