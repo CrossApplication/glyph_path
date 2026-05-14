@@ -19,6 +19,9 @@ import 'ligature_substitution.dart';
 
 export 'font_header.dart' show FontParseException;
 
+// Pre-computed shape data for a single glyph at one (scale, normalizeToCubic) pair.
+typedef _GlyphShape = ({List<Contour> contours, GlyphBounds bounds});
+
 /// Typographic metric values for a parsed font.
 class FontMetrics {
   /// Creates a [FontMetrics] with the given typographic values.
@@ -79,7 +82,14 @@ class FontParser {
   final Map<int, Map<double, List<PathCommand>>> _scaledCache =
       <int, Map<double, List<PathCommand>>>{};
 
+  // Shape cache: maps (glyphId → scale → normalizeToCubic → _GlyphShape).
+  // Caches the result of _quadToCubic + _splitIntoContours + _computeBounds so those
+  // three O(n) passes are skipped entirely on cache hits.
+  final Map<int, Map<double, Map<bool, _GlyphShape>>> _shapeCache =
+      <int, Map<double, Map<bool, _GlyphShape>>>{};
+
   int _debugScaleOffsetCallCount = 0;
+  int _debugShapeCacheHitCount = 0;
 
   /// Number of times `_applyScaleOffset` has been called since the last reset.
   int get debugScaleOffsetCallCount => _debugScaleOffsetCallCount;
@@ -90,6 +100,12 @@ class FontParser {
   /// Returns the number of distinct scales cached for [glyphId] in the scaled path cache.
   int debugScaledCacheScaleCount(int glyphId) =>
       _scaledCache[glyphId]?.length ?? 0;
+
+  /// Number of shape cache hits since this instance was created (or since the last reset).
+  int get debugShapeCacheHitCount => _debugShapeCacheHitCount;
+
+  /// Resets [debugShapeCacheHitCount] to zero.
+  void resetDebugShapeCacheHitCount() => _debugShapeCacheHitCount = 0;
 
   // TrueType outline data (null for CFF fonts)
   final List<int>? _locaOffsets;
@@ -418,23 +434,40 @@ class FontParser {
         cursorX += kernValue * scale;
       }
 
-      final List<PathCommand> rawCommands = <PathCommand>[];
-      _appendGlyphCommands(
-        rawCommands,
-        glyphId,
-        0.0, // glyph-local: origin at (0,0), no cursor offset
-        scale,
-        reader: sharedReader,
-      );
+      final List<Contour> contours;
+      final GlyphBounds bounds;
 
-      final List<PathCommand> finalCommands =
-          normalizeToCubic ? _quadToCubic(rawCommands) : rawCommands;
+      final _GlyphShape? cached =
+          _lookupShapeCache(glyphId, scale, normalizeToCubic);
+      if (cached != null) {
+        _debugShapeCacheHitCount++;
+        contours = cached.contours;
+        bounds = cached.bounds;
+      } else {
+        final List<PathCommand> rawCommands = <PathCommand>[];
+        _appendGlyphCommands(
+          rawCommands,
+          glyphId,
+          0.0, // glyph-local: origin at (0,0), no cursor offset
+          scale,
+          reader: sharedReader,
+        );
 
-      final List<Contour> contours = _splitIntoContours(finalCommands);
+        final List<PathCommand> finalCommands =
+            normalizeToCubic ? _quadToCubic(rawCommands) : rawCommands;
 
-      final double advanceWidth =
-          _hmtx.advanceWidthForGlyph(glyphId) * scale + kernValue * scale;
-      final GlyphBounds bounds = _computeBounds(finalCommands);
+        contours = _splitIntoContours(finalCommands);
+        bounds = _computeBounds(finalCommands);
+        _writeShapeCache(
+          glyphId,
+          scale,
+          normalizeToCubic,
+          (contours: contours, bounds: bounds),
+        );
+      }
+
+      final double glyphAdvance = _hmtx.advanceWidthForGlyph(glyphId) * scale;
+      final double advanceWidth = glyphAdvance + kernValue * scale;
 
       results.add(
         GlyphPathResult(
@@ -446,7 +479,7 @@ class FontParser {
         ),
       );
 
-      cursorX += _hmtx.advanceWidthForGlyph(glyphId) * scale;
+      cursorX += glyphAdvance;
     }
 
     return TextPathResult(
@@ -455,6 +488,20 @@ class FontParser {
       ascender: _hhea.ascender.toDouble(),
       descender: _hhea.descender.toDouble(),
     );
+  }
+
+  _GlyphShape? _lookupShapeCache(int glyphId, double scale, bool normalize) =>
+      _shapeCache[glyphId]?[scale]?[normalize];
+
+  void _writeShapeCache(
+    int glyphId,
+    double scale,
+    bool normalize,
+    _GlyphShape shape,
+  ) {
+    _shapeCache
+        .putIfAbsent(glyphId, () => <double, Map<bool, _GlyphShape>>{})
+        .putIfAbsent(scale, () => <bool, _GlyphShape>{})[normalize] = shape;
   }
 
   static List<Contour> _splitIntoContours(List<PathCommand> commands) =>

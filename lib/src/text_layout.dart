@@ -2,6 +2,10 @@
 import 'font_parser.dart';
 import 'path_commands.dart';
 
+// Internal record returned by _wrapParagraph.
+// precomputedWidth is non-null when the width was already measured during wrapping.
+typedef _WrappedLine = ({String text, double? precomputedWidth});
+
 /// Horizontal alignment for multi-line text layout.
 enum TextAlign {
   /// Aligns text to the left edge.
@@ -132,11 +136,11 @@ class TextLayout {
         (maxWidth != null && maxWidth > 0) ? maxWidth : null;
 
     final List<String> paragraphs = text.split('\n');
-    final List<String> lineTexts = <String>[];
+    final List<_WrappedLine> wrappedLines = <_WrappedLine>[];
 
     for (final String para in paragraphs) {
       if (effectiveMaxWidth != null) {
-        lineTexts.addAll(
+        wrappedLines.addAll(
           _wrapParagraph(
             para,
             effectiveMaxWidth,
@@ -146,14 +150,15 @@ class TextLayout {
           ),
         );
       } else {
-        lineTexts.add(para);
+        wrappedLines.add((text: para, precomputedWidth: null));
       }
     }
 
     // Generate per-line glyph data.
     final List<List<GlyphPathResult>> lineGlyphs = <List<GlyphPathResult>>[];
     final List<double> lineWidths = <double>[];
-    for (final String lineText in lineTexts) {
+    for (final _WrappedLine wrapped in wrappedLines) {
+      final String lineText = wrapped.text;
       if (lineText.isEmpty) {
         lineGlyphs.add(<GlyphPathResult>[]);
         lineWidths.add(0.0);
@@ -168,10 +173,12 @@ class TextLayout {
             )
             .glyphs;
         lineGlyphs.add(glyphs);
+        // Use precomputed width when available to avoid re-deriving from glyph data.
         lineWidths.add(
-          glyphs.isEmpty
-              ? 0.0
-              : glyphs.last.positionX + glyphs.last.advanceWidth,
+          wrapped.precomputedWidth ??
+              (glyphs.isEmpty
+                  ? 0.0
+                  : glyphs.last.positionX + glyphs.last.advanceWidth),
         );
       }
     }
@@ -185,7 +192,7 @@ class TextLayout {
 
     // Build TextLineResult for each line with alignment applied.
     final List<TextLineResult> lines = <TextLineResult>[];
-    for (int i = 0; i < lineTexts.length; i++) {
+    for (int i = 0; i < wrappedLines.length; i++) {
       final double baselineY = i * lineHeight;
       final List<GlyphPathResult> glyphs = lineGlyphs[i];
       final double lineWidth = lineWidths[i];
@@ -208,7 +215,7 @@ class TextLayout {
 
     return TextLayoutResult(
       lines: lines,
-      totalHeight: lineTexts.length * lineHeight,
+      totalHeight: wrappedLines.length * lineHeight,
       unitsPerEm: _font.unitsPerEm,
       ascender: _font.ascender,
       descender: _font.descender,
@@ -216,18 +223,27 @@ class TextLayout {
     );
   }
 
-  List<String> _wrapParagraph(
+  List<_WrappedLine> _wrapParagraph(
     String para,
     double maxWidth, {
     required double fontSize,
     required bool kerning,
     required bool ligatures,
   }) {
-    if (para.isEmpty) return <String>[''];
+    if (para.isEmpty) return <_WrappedLine>[(text: '', precomputedWidth: 0.0)];
 
     final List<String> words = para.split(' ');
-    final List<String> lines = <String>[];
-    String currentLine = '';
+    final List<_WrappedLine> lines = <_WrappedLine>[];
+
+    // Compute space width once per call (constant for all word gaps in this paragraph).
+    final double spaceWidth = _font.measureText(
+      ' ',
+      fontSize: fontSize,
+      kerning: false,
+      ligatures: false,
+    );
+
+    final StringBuffer currentLine = StringBuffer();
     double currentWidth = 0.0;
 
     for (final String word in words) {
@@ -238,26 +254,24 @@ class TextLayout {
         ligatures: ligatures,
       );
       if (currentLine.isEmpty) {
-        currentLine = word;
+        currentLine.write(word);
         currentWidth = wordWidth;
       } else {
-        final double spaceWidth = _font.measureText(
-          ' ',
-          fontSize: fontSize,
-          kerning: false,
-          ligatures: false,
-        );
         if (currentWidth + spaceWidth + wordWidth > maxWidth) {
-          lines.add(currentLine);
-          currentLine = word;
+          lines.add(
+            (text: currentLine.toString(), precomputedWidth: currentWidth),
+          );
+          currentLine.clear();
+          currentLine.write(word);
           currentWidth = wordWidth;
         } else {
-          currentLine = '$currentLine $word';
+          currentLine.write(' ');
+          currentLine.write(word);
           currentWidth += spaceWidth + wordWidth;
         }
       }
     }
-    lines.add(currentLine);
+    lines.add((text: currentLine.toString(), precomputedWidth: currentWidth));
     return lines;
   }
 }

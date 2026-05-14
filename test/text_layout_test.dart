@@ -823,6 +823,50 @@ void main() {
     });
   });
 
+  // Task 4.1: measureText と generateGlyphPaths が同じ幅を返すことのアサート
+  group('measureText and generateGlyphPaths width equivalence', () {
+    test(
+        'measureText matches generateGlyphPaths total advance for single glyph',
+        () {
+      final double measured = font.measureText('A', fontSize: 1000.0);
+      final TextPathResult result =
+          font.generateGlyphPaths('A', fontSize: 1000.0);
+      final double fromPath =
+          result.glyphs.last.positionX + result.glyphs.last.advanceWidth;
+      expect(measured, closeTo(fromPath, 0.001));
+    });
+
+    test(
+        'measureText matches generateGlyphPaths total advance for multi-char string',
+        () {
+      const String text = 'AA';
+      final double measured = font.measureText(text, fontSize: 1000.0);
+      final TextPathResult result =
+          font.generateGlyphPaths(text, fontSize: 1000.0);
+      final double fromPath =
+          result.glyphs.last.positionX + result.glyphs.last.advanceWidth;
+      expect(measured, closeTo(fromPath, 0.001));
+    });
+  });
+
+  // Task 4.2: layout が返す lineWidth が generateGlyphPaths から再計算した幅と一致すること
+  group('layout lineWidth matches generateGlyphPaths width (word-wrap)', () {
+    test(
+        'lineWidth of a wrapped line equals generateGlyphPaths advance for that text',
+        () {
+      // 'A A' wrapped at maxWidth=700 → two lines: ['A', 'A']
+      final TextLayoutResult result =
+          layout.layout('A A', fontSize: 1000.0, maxWidth: 700.0);
+      expect(result.lines, hasLength(2));
+      for (final TextLineResult line in result.lines) {
+        if (line.glyphs.isEmpty) continue;
+        final double expected =
+            line.glyphs.last.positionX + line.glyphs.last.advanceWidth;
+        expect(line.lineWidth, closeTo(expected, 0.001));
+      }
+    });
+  });
+
   group('normalizeToCubic', () {
     late FontParser curvedFont;
     late TextLayout curvedLayout;
