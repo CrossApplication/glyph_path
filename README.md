@@ -224,22 +224,39 @@ The [`example/`](example/) directory contains runnable examples (01–05 via `da
 
 ## Contributing
 
-Contributions are welcome! If you want to contribute code, please follow these steps to set up your local environment:
+Contributions are welcome! To maintain code quality, this project uses a strict CI pipeline. 
 
-1.  **Activate Pre-commit Hooks**: Run the following command once to ensure your changes are automatically formatted and fixed before committing:
-    ```sh
-    sh scripts/setup-hooks.sh
-    ```
-    This creates a symlink from `.git/hooks/pre-commit` to `scripts/pre-commit`.
+### Local Setup
 
-2.  **Testing**: Run tests to ensure your changes don't break existing functionality:
-    ```sh
-    dart test
-    ```
+We recommend setting up the pre-commit hook to automate formatting and lint fixes before every commit:
 
-3.  **Regenerate Previews**: If you've modified the layout or rendering logic, please update the preview SVGs:
-    ```sh
-    dart run example/generate_preview_svgs.dart
-    ```
+```sh
+sh scripts/setup-hooks.sh
+```
+
+This links .git/hooks/pre-commit to scripts/pre-commit, ensuring your changes match the project's style guide automatically.
+
+### Development Workflow
+
+If you prefer to run checks manually, or need to verify your changes before pushing, follow these steps in order:
+
+```sh
+# 1. Apply automated fixes (trailing commas, type annotations, etc.)
+dart fix --apply
+
+# 2. Format the code
+dart format .
+
+# 3. Run static analysis to catch potential issues
+dart analyze
+
+# 4. Run the test suite
+dart test
+```
+
+> **Note**: If you've modified layout or rendering logic, please update the preview SVGs:
+> ```sh
+> dart run example/generate_preview_svgs.dart
+> ```
 
 Feel free to open an issue or submit a pull request for any suggestions or bug fixes.
