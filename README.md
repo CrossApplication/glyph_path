@@ -5,6 +5,7 @@ vector path commands — no Flutter, no native code, no external dependencies.
 
 [![pub package](https://img.shields.io/pub/v/glyph_path.svg)](https://pub.dev/packages/glyph_path)
 [![Dart SDK](https://img.shields.io/badge/dart-%3E%3D3.0.0-blue.svg)](https://dart.dev)
+[![CI](https://github.com/CrossApplication/glyph_path/actions/workflows/ci.yml/badge.svg)](https://github.com/CrossApplication/glyph_path/actions/workflows/ci.yml)
 
 ## Preview
 
