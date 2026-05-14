@@ -30,6 +30,7 @@ vector path commands — no Flutter, no native code, no external dependencies.
 - **SVG export helper** — `writeSvgFromLayout` utility in the example utilities
 - **PDF content stream export** — `toPdfContentStream()` emits PDF path operators
 - **JSON export** — `toJson()` serialises all path commands to JSON-encodable maps
+- **Per-glyph path generation** — `generateGlyphPaths()` returns one `GlyphPathResult` per glyph with its `advanceWidth`, tight `bounds`, and `sourceText` (useful for morphing, hit-testing, and layout)
 - **CJK / full Unicode support** — any character present in the font's cmap is rendered
 
 ## Installation
@@ -80,6 +81,59 @@ void main() {
       case ClosePath():
         print('close');
     }
+  }
+}
+```
+
+### Per-glyph path generation
+
+`generateGlyphPaths()` decomposes a string into individual `GlyphPathResult` entries —
+one per rendered glyph in visual left-to-right order. Each entry carries its drawing
+commands, a tight bounding box (`bounds`), horizontal advance (`advanceWidth`), and the
+original source characters (`sourceText`). Because the result is glyph-level rather than
+string-level, this API is well suited for **morphing across different font formats
+(TTF/OTF)**, per-glyph animation, hit-testing, and custom layout engines.
+
+```
+"Hi!" → generateGlyphPaths()
+        │
+        ├─ GlyphPathResult { sourceText: "H", advanceWidth: 34.6,
+        │    bounds: GlyphBounds(minX:0, minY:0, maxX:33, maxY:47),
+        │    commands: [MoveTo, LineTo, …] }
+        │
+        ├─ GlyphPathResult { sourceText: "i", advanceWidth: 14.2,
+        │    bounds: GlyphBounds(minX:0, minY:0, maxX:13, maxY:47),
+        │    commands: [MoveTo, LineTo, …] }
+        │
+        └─ GlyphPathResult { sourceText: "!", advanceWidth: 15.1,
+             bounds: GlyphBounds(minX:0, minY:0, maxX:14, maxY:47),
+             commands: [MoveTo, LineTo, …] }
+```
+
+```dart
+import 'dart:io';
+import 'dart:typed_data';
+import 'package:glyph_path/glyph_path.dart';
+
+void main() {
+  final Uint8List fontBytes = File('assets/MyFont.ttf').readAsBytesSync();
+  final font = FontParser.parse(fontBytes);
+
+  final List<GlyphPathResult> glyphs = font.generateGlyphPaths(
+    'Hi!',
+    fontSize: 48.0,
+    kerning: true,
+    ligatures: true,
+    normalizeToCubic: true, // converts QuadTo → CubicTo for uniform output
+                            // enabling morphing across different font formats (TTF/OTF)
+  );
+
+  for (final GlyphPathResult glyph in glyphs) {
+    print('glyph: "${glyph.sourceText}"');
+    print('  advance : ${glyph.advanceWidth}');
+    print('  bounds  : minX=${glyph.bounds.minX}, minY=${glyph.bounds.minY}'
+        ', maxX=${glyph.bounds.maxX}, maxY=${glyph.bounds.maxY}');
+    print('  commands: ${glyph.commands.length}');
   }
 }
 ```
@@ -195,6 +249,8 @@ print(json);
 | `FontParser` | Parses a raw `Uint8List` font file (`.ttf`/`.otf`) and exposes `generatePath()` and `measureText()`. |
 | `TextLayout` | Multi-line layout engine; wraps a `FontParser` and exposes `layout()` with word-wrap and alignment. |
 | `TextPathResult` | Output of `FontParser.generatePath()` — holds the flat `List<PathCommand>` and font metrics (`unitsPerEm`, `ascender`, `descender`). |
+| `GlyphPathResult` | Output element of `FontParser.generateGlyphPaths()` — holds per-glyph `commands`, `advanceWidth`, `bounds`, and `sourceText`. |
+| `GlyphBounds` | Tight axis-aligned bounding box (`minX`, `minY`, `maxX`, `maxY`) of all coordinate and control points in a glyph's path commands. |
 | `TextLayoutResult` | Output of `TextLayout.layout()` — holds per-line `TextLineResult` objects and the overall `totalHeight`. |
 | `PdfContentStreamExporter` | Extension on `TextPathResult`; `toPdfContentStream()` returns a PDF path operator string. |
 | `JsonExporter` | Extension on `TextPathResult`; `toJson()` returns a JSON-encodable `List<Map<String, dynamic>>`. |

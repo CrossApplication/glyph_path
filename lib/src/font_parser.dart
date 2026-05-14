@@ -375,11 +375,138 @@ class FontParser {
     );
   }
 
+  /// Generates per-glyph path data for [text] at [fontSize] points.
+  ///
+  /// Returns one [GlyphPathResult] per rendered glyph in visual left-to-right
+  /// order. Ligature glyphs (e.g. "fi" → one entry) have a [GlyphPathResult.sourceText]
+  /// spanning all substituted characters.
+  ///
+  /// When [normalizeToCubic] is `true`, all [QuadTo] commands are converted to
+  /// geometrically equivalent [CubicTo] commands using the 2/3-interpolation
+  /// formula, making TrueType and CFF glyph output type-uniform.
+  List<GlyphPathResult> generateGlyphPaths(
+    String text, {
+    required double fontSize,
+    bool kerning = true,
+    bool ligatures = true,
+    bool normalizeToCubic = false,
+  }) {
+    if (text.isEmpty) return <GlyphPathResult>[];
+
+    final double scale = fontSize / _head.unitsPerEm.toDouble();
+    final List<GlyphPathResult> results = <GlyphPathResult>[];
+    double cursorX = 0.0;
+
+    final List<({int glyphId, String sourceText})> glyphsWithSource =
+        _resolveGlyphIdsWithSource(text, ligatures: ligatures);
+
+    final BinaryReader? sharedReader =
+        _glyfData != null ? BinaryReader(_glyfData!) : null;
+
+    for (int i = 0; i < glyphsWithSource.length; i++) {
+      final int glyphId = glyphsWithSource[i].glyphId;
+      final String sourceText = glyphsWithSource[i].sourceText;
+
+      int kernValue = 0;
+      if (kerning && i > 0) {
+        final int prevGlyphId = glyphsWithSource[i - 1].glyphId;
+        kernValue = _kernPairs[(prevGlyphId << 16) | glyphId] ?? 0;
+        cursorX += kernValue * scale;
+      }
+
+      final List<PathCommand> commands = <PathCommand>[];
+      _appendGlyphCommands(
+        commands,
+        glyphId,
+        cursorX,
+        scale,
+        reader: sharedReader,
+      );
+
+      final List<PathCommand> finalCommands =
+          normalizeToCubic ? _quadToCubic(commands) : commands;
+
+      final double advanceWidth =
+          _hmtx.advanceWidthForGlyph(glyphId) * scale + kernValue * scale;
+      final GlyphBounds bounds = _computeBounds(finalCommands);
+
+      results.add(
+        GlyphPathResult(
+          commands: finalCommands,
+          advanceWidth: advanceWidth,
+          bounds: bounds,
+          sourceText: sourceText,
+        ),
+      );
+
+      cursorX += _hmtx.advanceWidthForGlyph(glyphId) * scale;
+    }
+
+    return results;
+  }
+
   List<int> _resolveGlyphIds(String text, {required bool ligatures}) {
     final List<int> runes = text.runes.toList();
     final List<int> glyphIds =
         runes.map((int r) => _charToGlyph[r] ?? 0).toList();
     return applyLigatures(glyphIds, _gsubTable, enabled: ligatures);
+  }
+
+  // Resolves glyphs with source text mapping, applying ligature substitution
+  // while tracking which input runes map to each output glyph.
+  List<({int glyphId, String sourceText})> _resolveGlyphIdsWithSource(
+    String text, {
+    required bool ligatures,
+  }) {
+    final List<int> runes = text.runes.toList();
+    final List<int> glyphIds =
+        runes.map((int r) => _charToGlyph[r] ?? 0).toList();
+
+    final GsubTable? gsub = _gsubTable;
+    if (!ligatures || gsub == null || gsub.lookups.isEmpty) {
+      return <({int glyphId, String sourceText})>[
+        for (int i = 0; i < glyphIds.length; i++)
+          (glyphId: glyphIds[i], sourceText: String.fromCharCode(runes[i])),
+      ];
+    }
+
+    final List<({int glyphId, String sourceText})> result =
+        <({int glyphId, String sourceText})>[];
+    int i = 0;
+    while (i < glyphIds.length) {
+      final int firstGlyph = glyphIds[i];
+      int? replacementGlyph;
+      int matchLength = 1;
+
+      for (final GsubLookup lookup in gsub.lookups) {
+        final List<LigatureRule>? rules = lookup.ligatureSets[firstGlyph];
+        if (rules == null) continue;
+        for (final LigatureRule rule in rules) {
+          final int totalLength = 1 + rule.components.length;
+          if (totalLength <= matchLength) continue;
+          if (i + totalLength > glyphIds.length) continue;
+          bool matches = true;
+          for (int c = 0; c < rule.components.length; c++) {
+            if (glyphIds[i + 1 + c] != rule.components[c]) {
+              matches = false;
+              break;
+            }
+          }
+          if (matches) {
+            replacementGlyph = rule.ligGlyph;
+            matchLength = totalLength;
+          }
+        }
+      }
+
+      final String sourceText =
+          String.fromCharCodes(runes.sublist(i, i + matchLength));
+      result.add(
+        (glyphId: replacementGlyph ?? firstGlyph, sourceText: sourceText),
+      );
+      i += matchLength;
+    }
+    return result;
   }
 
   void _appendGlyphCommands(
@@ -722,6 +849,78 @@ class FontParser {
     }
 
     commands.add(ClosePath());
+  }
+
+  // Converts all QuadTo commands to geometrically equivalent CubicTo commands
+  // using the standard 2/3-interpolation formula, tracking cursor position.
+  // Non-QuadTo commands are passed through unchanged.
+  static List<PathCommand> _quadToCubic(List<PathCommand> commands) {
+    final List<PathCommand> result = <PathCommand>[];
+    double px = 0.0, py = 0.0;
+    for (final PathCommand cmd in commands) {
+      if (cmd is MoveTo) {
+        px = cmd.x;
+        py = cmd.y;
+        result.add(cmd);
+      } else if (cmd is LineTo) {
+        px = cmd.x;
+        py = cmd.y;
+        result.add(cmd);
+      } else if (cmd is QuadTo) {
+        final double qx = cmd.controlX, qy = cmd.controlY;
+        final double ex = cmd.x, ey = cmd.y;
+        final double c1x = px + 2.0 * (qx - px) / 3.0;
+        final double c1y = py + 2.0 * (qy - py) / 3.0;
+        final double c2x = ex + 2.0 * (qx - ex) / 3.0;
+        final double c2y = ey + 2.0 * (qy - ey) / 3.0;
+        px = ex;
+        py = ey;
+        result.add(CubicTo(c1x, c1y, c2x, c2y, ex, ey));
+      } else if (cmd is CubicTo) {
+        px = cmd.x;
+        py = cmd.y;
+        result.add(cmd);
+      } else {
+        result.add(cmd); // ClosePath: no coordinate change needed
+      }
+    }
+    return result;
+  }
+
+  // Computes the axis-aligned bounding box of all coordinate and control
+  // points in [commands]. Returns GlyphBounds.zero for empty or outline-free glyphs.
+  static GlyphBounds _computeBounds(List<PathCommand> commands) {
+    double minX = double.infinity, minY = double.infinity;
+    double maxX = double.negativeInfinity, maxY = double.negativeInfinity;
+    bool hasCoords = false;
+
+    void update(double x, double y) {
+      hasCoords = true;
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+    }
+
+    for (final PathCommand cmd in commands) {
+      if (cmd is MoveTo) {
+        update(cmd.x, cmd.y);
+      } else if (cmd is LineTo) {
+        update(cmd.x, cmd.y);
+      } else if (cmd is QuadTo) {
+        update(cmd.controlX, cmd.controlY);
+        update(cmd.x, cmd.y);
+      } else if (cmd is CubicTo) {
+        update(cmd.control1X, cmd.control1Y);
+        update(cmd.control2X, cmd.control2Y);
+        update(cmd.x, cmd.y);
+      }
+      // ClosePath: no coordinates
+    }
+
+    return hasCoords
+        ? GlyphBounds(minX, minY, maxX, maxY)
+        : const GlyphBounds.zero();
   }
 
   List<GlyphPoint> _expandImplicitOnCurve(List<GlyphPoint> contour) {

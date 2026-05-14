@@ -79,6 +79,66 @@ class CubicTo extends PathCommand {
 /// Closes the current sub-path by drawing a line back to the most recent [MoveTo].
 class ClosePath extends PathCommand {}
 
+/// Axis-aligned bounding box of a single glyph in scaled font units.
+///
+/// All coordinate values are in the same units as [PathCommand] coordinates
+/// (i.e., scaled by the `fontSize / unitsPerEm` ratio).
+/// Use [GlyphBounds.zero] for glyphs with no outline (e.g., the space character).
+class GlyphBounds {
+  /// Creates a [GlyphBounds] with explicit extents.
+  const GlyphBounds(this.minX, this.minY, this.maxX, this.maxY);
+
+  /// Creates a zero [GlyphBounds] with all fields set to `0.0`.
+  const GlyphBounds.zero()
+      : minX = 0.0,
+        minY = 0.0,
+        maxX = 0.0,
+        maxY = 0.0;
+
+  /// Minimum x-coordinate across all command points (including control points).
+  final double minX;
+
+  /// Minimum y-coordinate across all command points (including control points).
+  final double minY;
+
+  /// Maximum x-coordinate across all command points (including control points).
+  final double maxX;
+
+  /// Maximum y-coordinate across all command points (including control points).
+  final double maxY;
+}
+
+/// Path data and metrics for a single rendered glyph.
+///
+/// Returned as part of a [List] by [FontParser.generateGlyphPaths]. Each entry
+/// corresponds to one rendered glyph in visual left-to-right order.
+/// For ligature glyphs, [sourceText] contains all source characters (e.g. `"fi"`).
+class GlyphPathResult {
+  /// Creates a [GlyphPathResult] with the given drawing commands and metrics.
+  const GlyphPathResult({
+    required this.commands,
+    required this.advanceWidth,
+    required this.bounds,
+    required this.sourceText,
+  });
+
+  /// Ordered drawing commands for this glyph in scaled font coordinates.
+  final List<PathCommand> commands;
+
+  /// Horizontal advance in scaled units, including any kerning applied before this glyph.
+  final double advanceWidth;
+
+  /// Tight axis-aligned bounding box of all coordinate and control points in [commands].
+  ///
+  /// Equals [GlyphBounds.zero] when [commands] is empty (e.g., the space character).
+  final GlyphBounds bounds;
+
+  /// Substring of the original input text that maps to this glyph.
+  ///
+  /// Contains a single character for most glyphs, or multiple characters for ligatures.
+  final String sourceText;
+}
+
 /// Holds the complete set of path commands for a rendered text string.
 class TextPathResult {
   /// Creates a [TextPathResult] with the given path data and font metrics.
