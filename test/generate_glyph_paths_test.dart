@@ -478,6 +478,34 @@ Uint8List _buildGsubBytes({
 
 void main() {
   // -------------------------------------------------------------------------
+  // Group 0: FontMetrics (Tasks 2.1–2.4)
+  // -------------------------------------------------------------------------
+  group('FontMetrics', () {
+    test('metrics.unitsPerEm matches TextPathResult.unitsPerEm', () {
+      final FontParser font = FontParser.parse(_buildCurvedFont());
+      final TextPathResult result = font.generatePath('A', fontSize: 16.0);
+      expect(font.metrics.unitsPerEm, equals(result.unitsPerEm));
+    });
+
+    test('metrics.ascender matches TextPathResult.ascender', () {
+      final FontParser font = FontParser.parse(_buildCurvedFont());
+      final TextPathResult result = font.generatePath('A', fontSize: 16.0);
+      expect(font.metrics.ascender, equals(result.ascender));
+    });
+
+    test('metrics.descender matches TextPathResult.descender', () {
+      final FontParser font = FontParser.parse(_buildCurvedFont());
+      final TextPathResult result = font.generatePath('A', fontSize: 16.0);
+      expect(font.metrics.descender, equals(result.descender));
+    });
+
+    test('metrics is accessible without calling generatePath first', () {
+      final FontParser font = FontParser.parse(_buildCurvedFont());
+      expect(() => font.metrics, returnsNormally);
+      expect(font.metrics.unitsPerEm, greaterThan(0));
+    });
+  });
+  // -------------------------------------------------------------------------
   // Group 1: GlyphBounds unit tests (tasks 2.1, 2.2)
   // -------------------------------------------------------------------------
   group('GlyphBounds', () {
@@ -497,6 +525,89 @@ void main() {
       expect(b.minY, equals(2.0));
       expect(b.maxX, equals(3.0));
       expect(b.maxY, equals(4.0));
+    });
+  });
+
+  // -------------------------------------------------------------------------
+  // Group: GlyphPathResult.contours (Tasks 3.1, 4.1)
+  // -------------------------------------------------------------------------
+  group('GlyphPathResult.contours', () {
+    test('space character produces empty contours list', () {
+      final FontParser font = FontParser.parse(_buildCurvedFont());
+      final List<GlyphPathResult> results =
+          font.generateGlyphPaths(' ', fontSize: 24.0, normalizeToCubic: false);
+      expect(results[0].contours, isEmpty);
+    });
+
+    test('single-contour glyph produces one Contour', () {
+      final FontParser font = FontParser.parse(_buildCurvedFont());
+      final List<GlyphPathResult> results =
+          font.generateGlyphPaths('A', fontSize: 24.0, normalizeToCubic: false);
+      expect(results[0].contours.length, equals(1));
+    });
+
+    test('contour commands start with MoveTo and end with ClosePath', () {
+      final FontParser font = FontParser.parse(_buildCurvedFont());
+      final List<GlyphPathResult> results =
+          font.generateGlyphPaths('A', fontSize: 24.0, normalizeToCubic: false);
+      final Contour c = results[0].contours[0];
+      expect(c.commands.first, isA<MoveTo>());
+      expect(c.commands.last, isA<ClosePath>());
+    });
+
+    test('concatenating contour commands equals GlyphPathResult.commands', () {
+      final FontParser font = FontParser.parse(_buildCurvedFont());
+      final List<GlyphPathResult> results =
+          font.generateGlyphPaths('A', fontSize: 24.0, normalizeToCubic: false);
+      final GlyphPathResult g = results[0];
+      final List<PathCommand> fromContours = <PathCommand>[
+        for (final Contour c in g.contours) ...c.commands,
+      ];
+      expect(fromContours.length, equals(g.commands.length));
+      for (int i = 0; i < fromContours.length; i++) {
+        expect(
+          fromContours[i].runtimeType,
+          equals(g.commands[i].runtimeType),
+        );
+      }
+    });
+  });
+
+  // -------------------------------------------------------------------------
+  // Group: positionX (Task 6.1)
+  // -------------------------------------------------------------------------
+  group('positionX', () {
+    test('first glyph positionX is 0.0', () {
+      final FontParser font = FontParser.parse(_buildCurvedFont());
+      final List<GlyphPathResult> results =
+          font.generateGlyphPaths('A', fontSize: 24.0);
+      expect(results[0].positionX, equals(0.0));
+    });
+
+    test('second glyph positionX equals first glyph advance width (scale=1)',
+        () {
+      // glyph 1 advance=600, unitsPerEm=1000, fontSize=1000 → scale=1.0
+      // positionX of second 'A' = 600.0
+      final FontParser font = FontParser.parse(_buildCurvedFont());
+      final List<GlyphPathResult> results =
+          font.generateGlyphPaths('AA', fontSize: 1000.0);
+      expect(results[1].positionX, closeTo(600.0, 0.001));
+    });
+
+    test(
+        'glyph commands are in glyph-local coordinates (both glyphs share same origin)',
+        () {
+      // Both 'A' glyphs should produce identical command coordinates.
+      final FontParser font = FontParser.parse(_buildCurvedFont());
+      final List<GlyphPathResult> results = font.generateGlyphPaths(
+        'AA',
+        fontSize: 1000.0,
+        normalizeToCubic: false,
+      );
+      final MoveTo first0 = results[0].commands.whereType<MoveTo>().first;
+      final MoveTo first1 = results[1].commands.whereType<MoveTo>().first;
+      expect(first0.x, closeTo(first1.x, 0.001));
+      expect(first0.y, closeTo(first1.y, 0.001));
     });
   });
 
@@ -533,25 +644,6 @@ void main() {
       expect(results.length, equals(2));
       expect(results[0].sourceText, equals('A'));
       expect(results[1].sourceText, equals('A'));
-    });
-
-    test('concatenated commands match generatePath output', () {
-      // Task 5.4 (Red)
-      final TextPathResult flatResult = font.generatePath('AA', fontSize: 24.0);
-      final List<GlyphPathResult> glyphResults =
-          font.generateGlyphPaths('AA', fontSize: 24.0);
-
-      final List<PathCommand> concatenated = <PathCommand>[
-        for (final GlyphPathResult g in glyphResults) ...g.commands,
-      ];
-
-      expect(concatenated.length, equals(flatResult.commands.length));
-      for (int i = 0; i < concatenated.length; i++) {
-        expect(
-          concatenated[i].runtimeType,
-          equals(flatResult.commands[i].runtimeType),
-        );
-      }
     });
 
     test('advanceWidth matches scaled font hmtx advance', () {
@@ -629,12 +721,39 @@ void main() {
       expect(cubics[1].control2Y, closeTo(200.0 / 3.0, 0.001));
     });
 
-    test('without normalizeToCubic, TrueType glyph retains QuadTo', () {
-      // Verify normalization is opt-in (default false)
+    test('with normalizeToCubic: false, TrueType glyph retains QuadTo', () {
+      final FontParser font = FontParser.parse(_buildCurvedFont());
+      final List<GlyphPathResult> results = font.generateGlyphPaths(
+        'A',
+        fontSize: 1000.0,
+        normalizeToCubic: false,
+      );
+      expect(results[0].commands.whereType<QuadTo>(), isNotEmpty);
+    });
+
+    test(
+        'default behavior normalizes to cubic (no QuadTo in commands or contours)',
+        () {
+      // Task 7.2: normalization applies to both commands and Contour.commands
       final FontParser font = FontParser.parse(_buildCurvedFont());
       final List<GlyphPathResult> results =
           font.generateGlyphPaths('A', fontSize: 1000.0);
-      expect(results[0].commands.whereType<QuadTo>(), isNotEmpty);
+      for (final GlyphPathResult g in results) {
+        expect(
+          g.commands.whereType<QuadTo>(),
+          isEmpty,
+          reason:
+              'commands should have no QuadTo with default normalizeToCubic',
+        );
+        for (final Contour c in g.contours) {
+          expect(
+            c.commands.whereType<QuadTo>(),
+            isEmpty,
+            reason:
+                'Contour.commands should have no QuadTo with default normalizeToCubic',
+          );
+        }
+      }
     });
 
     test('CFF glyph commands unchanged with normalizeToCubic: true', () {
@@ -669,12 +788,15 @@ void main() {
   group('generateGlyphPaths bounds', () {
     test('bounds encompass all command coordinates (including control point)',
         () {
-      // Task 4.1 (Red)
       // Glyph: MoveTo(0,0), QuadTo(50,100, 100,0), ClosePath at scale=1
-      // minX=0, maxX=100, minY=0, maxY=100
+      // Using normalizeToCubic: false to retain QuadTo for this bounds test.
+      // minX=0, maxX=100, minY=0, maxY=100 (QuadTo control at y=100)
       final FontParser font = FontParser.parse(_buildCurvedFont());
-      final List<GlyphPathResult> results =
-          font.generateGlyphPaths('A', fontSize: 1000.0);
+      final List<GlyphPathResult> results = font.generateGlyphPaths(
+        'A',
+        fontSize: 1000.0,
+        normalizeToCubic: false,
+      );
       final GlyphBounds b = results[0].bounds;
       expect(b.minX, closeTo(0.0, 0.001));
       expect(b.maxX, closeTo(100.0, 0.001));
@@ -683,7 +805,6 @@ void main() {
     });
 
     test('empty glyph (space) returns GlyphBounds.zero', () {
-      // Task 4.2 (Red): unmapped char → glyph 0 (notdef, empty)
       final FontParser font = FontParser.parse(_buildCurvedFont());
       final List<GlyphPathResult> results =
           font.generateGlyphPaths(' ', fontSize: 1000.0);
@@ -695,11 +816,14 @@ void main() {
 
     test('control point is included in AABB (maxY reflects QuadTo control)',
         () {
-      // Task 4.3 (Red): without control point, maxY would be 0 (both endpoints y=0)
+      // Using normalizeToCubic: false to retain QuadTo; control point at y=100.
+      // Without control point, maxY would be 0 (both endpoints at y=0).
       final FontParser font = FontParser.parse(_buildCurvedFont());
-      final List<GlyphPathResult> results =
-          font.generateGlyphPaths('A', fontSize: 1000.0);
-      // QuadTo control is at y=100; endpoints are at y=0
+      final List<GlyphPathResult> results = font.generateGlyphPaths(
+        'A',
+        fontSize: 1000.0,
+        normalizeToCubic: false,
+      );
       expect(results[0].bounds.maxY, closeTo(100.0, 0.001));
     });
   });

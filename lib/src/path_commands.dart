@@ -1,5 +1,86 @@
 /// Core path command types and result structure for text-to-path conversion.
 
+/// Orientation of a closed contour outline.
+enum WindingDirection {
+  /// Clockwise orientation (positive signed area in screen coordinates, Y-axis down).
+  clockwise,
+
+  /// Counter-clockwise orientation (negative signed area in screen coordinates).
+  counterClockwise,
+}
+
+/// A closed sub-path of a glyph outline with its computed winding direction.
+///
+/// [commands] begins with exactly one [MoveTo] and ends with exactly one [ClosePath].
+/// [winding] is pre-computed at construction time using the shoelace formula.
+class Contour {
+  /// Creates a [Contour] with the given drawing commands and winding direction.
+  const Contour({required this.commands, required this.winding});
+
+  /// Ordered drawing commands for this sub-path in glyph-local coordinates.
+  final List<PathCommand> commands;
+
+  /// Orientation of the closed outline, computed from on-curve endpoints.
+  final WindingDirection winding;
+}
+
+/// Computes the winding direction of a closed contour using the signed-area
+/// (shoelace) formula.
+///
+/// Only on-curve endpoints are used (MoveTo, and the endpoint of LineTo /
+/// QuadTo / CubicTo); Bézier control points are excluded. The implicit closing
+/// segment (last point → MoveTo point) is included. A positive signed area
+/// yields [WindingDirection.clockwise]; zero area is treated as clockwise.
+WindingDirection computeWindingDirection(List<PathCommand> commands) {
+  double sum = 0.0;
+  double? firstX, firstY;
+  double? prevX, prevY;
+
+  for (final PathCommand cmd in commands) {
+    double? x, y;
+    if (cmd is MoveTo) {
+      firstX = cmd.x;
+      firstY = cmd.y;
+      prevX = cmd.x;
+      prevY = cmd.y;
+      continue;
+    } else if (cmd is LineTo) {
+      x = cmd.x;
+      y = cmd.y;
+    } else if (cmd is QuadTo) {
+      x = cmd.x;
+      y = cmd.y;
+    } else if (cmd is CubicTo) {
+      x = cmd.x;
+      y = cmd.y;
+    } else if (cmd is ClosePath) {
+      if (prevX != null && firstX != null && prevY != null && firstY != null) {
+        sum += prevX * firstY - firstX * prevY;
+      }
+      firstX = null;
+      firstY = null;
+      prevX = null;
+      prevY = null;
+      continue;
+    }
+
+    if (x != null && prevX != null && y != null && prevY != null) {
+      sum += prevX * y - x * prevY;
+    }
+    prevX = x;
+    prevY = y;
+  }
+
+  // Include implicit close if the list ends without a ClosePath.
+  if (prevX != null && firstX != null && prevY != null && firstY != null) {
+    sum += prevX * firstY - firstX * prevY;
+  }
+
+  return sum >= 0
+      ? WindingDirection.clockwise
+      : WindingDirection.counterClockwise;
+}
+
 /// Base class for all vector path drawing commands.
 sealed class PathCommand {}
 
@@ -113,16 +194,37 @@ class GlyphBounds {
 /// Returned as part of a [List] by [FontParser.generateGlyphPaths]. Each entry
 /// corresponds to one rendered glyph in visual left-to-right order.
 /// For ligature glyphs, [sourceText] contains all source characters (e.g. `"fi"`).
+///
+/// Coordinates are glyph-local (origin at 0, 0). Use [positionX] to obtain the
+/// glyph's absolute offset in the text line.
 class GlyphPathResult {
-  /// Creates a [GlyphPathResult] with the given drawing commands and metrics.
-  const GlyphPathResult({
-    required this.commands,
+  /// Creates a [GlyphPathResult] from a list of [Contour]s and metrics.
+  ///
+  /// [commands] is derived from [contours] at construction time.
+  GlyphPathResult({
+    required this.contours,
+    required this.positionX,
     required this.advanceWidth,
     required this.bounds,
     required this.sourceText,
-  });
+  }) : commands = <PathCommand>[
+          for (final Contour c in contours) ...c.commands,
+        ];
 
-  /// Ordered drawing commands for this glyph in scaled font coordinates.
+  /// Closed sub-paths of this glyph in glyph-local coordinates.
+  ///
+  /// Empty for glyphs with no outline (e.g., the space character).
+  final List<Contour> contours;
+
+  /// Absolute X offset of this glyph's origin in the text line in scaled units.
+  ///
+  /// The cursor position (including kerning) at the time this glyph was rendered.
+  /// Apply this offset to [commands] coordinates to obtain text-line coordinates.
+  final double positionX;
+
+  /// Flattened view of all contour commands in glyph-local coordinates.
+  ///
+  /// Equivalent to concatenating `contours.map((c) => c.commands)` in order.
   final List<PathCommand> commands;
 
   /// Horizontal advance in scaled units, including any kerning applied before this glyph.

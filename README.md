@@ -31,7 +31,9 @@ vector path commands — no Flutter, no native code, no external dependencies.
 - **SVG export helper** — `writeSvgFromLayout` utility in the example utilities
 - **PDF content stream export** — `toPdfContentStream()` emits PDF path operators
 - **JSON export** — `toJson()` serialises all path commands to JSON-encodable maps
-- **Per-glyph path generation** — `generateGlyphPaths()` returns one `GlyphPathResult` per glyph with its `advanceWidth`, tight `bounds`, and `sourceText` (useful for morphing, hit-testing, and layout)
+- **Per-glyph path generation** — `generateGlyphPaths()` returns one `GlyphPathResult` per glyph with glyph-local commands (origin at 0, 0 per glyph), `positionX` for text-line placement, `advanceWidth`, tight `bounds`, and `sourceText` (useful for morphing, hit-testing, and layout)
+- **Contour decomposition with winding direction** — `GlyphPathResult.contours` is a `List<Contour>` where each `Contour` groups a closed sub-path with its pre-computed `WindingDirection` (clockwise or counter-clockwise, computed via the shoelace formula)
+- **Font metrics** — `FontParser.metrics` returns a `FontMetrics` instance with `unitsPerEm`, `ascender`, and `descender` in design units, available without generating paths
 - **CJK / full Unicode support** — any character present in the font's cmap is rendered
 
 ## Installation
@@ -111,6 +113,15 @@ string-level, this API is well suited for **morphing across different font forma
              commands: [MoveTo, LineTo, …] }
 ```
 
+Each glyph's `commands` use **glyph-local coordinates** — the origin is at (0, 0) for every
+glyph regardless of its position in the text line. Use `positionX` to get the absolute X
+offset of the glyph's origin within the rendered text line; translate by that value when
+compositing glyphs or performing hit-testing.
+
+`normalizeToCubic` defaults to `true`, converting all `QuadTo` commands to `CubicTo` for
+uniform output across TTF (quadratic) and OTF/CFF (cubic) fonts — this is what enables
+cross-format glyph morphing.
+
 ```dart
 import 'dart:io';
 import 'dart:typed_data';
@@ -120,21 +131,27 @@ void main() {
   final Uint8List fontBytes = File('assets/MyFont.ttf').readAsBytesSync();
   final font = FontParser.parse(fontBytes);
 
+  // normalizeToCubic defaults to true; pass false to keep native QuadTo curves.
   final List<GlyphPathResult> glyphs = font.generateGlyphPaths(
     'Hi!',
     fontSize: 48.0,
     kerning: true,
     ligatures: true,
-    normalizeToCubic: true, // converts QuadTo → CubicTo for uniform output
-                            // enabling morphing across different font formats (TTF/OTF)
   );
 
   for (final GlyphPathResult glyph in glyphs) {
     print('glyph: "${glyph.sourceText}"');
-    print('  advance : ${glyph.advanceWidth}');
-    print('  bounds  : minX=${glyph.bounds.minX}, minY=${glyph.bounds.minY}'
+    print('  positionX : ${glyph.positionX}');  // absolute X offset in the text line
+    print('  advance   : ${glyph.advanceWidth}');
+    print('  bounds    : minX=${glyph.bounds.minX}, minY=${glyph.bounds.minY}'
         ', maxX=${glyph.bounds.maxX}, maxY=${glyph.bounds.maxY}');
-    print('  commands: ${glyph.commands.length}');
+    print('  commands  : ${glyph.commands.length}');
+
+    // Each Contour groups a closed sub-path with its pre-computed WindingDirection
+    for (final contour in glyph.contours) {
+      print('  contour: ${contour.commands.length} cmds, '
+          'winding=${contour.winding}');  // WindingDirection.clockwise / .counterClockwise
+    }
   }
 }
 ```
@@ -252,6 +269,9 @@ print(json);
 | `TextPathResult` | Output of `FontParser.generatePath()` — holds the flat `List<PathCommand>` and font metrics (`unitsPerEm`, `ascender`, `descender`). |
 | `GlyphPathResult` | Output element of `FontParser.generateGlyphPaths()` — holds per-glyph `commands`, `advanceWidth`, `bounds`, and `sourceText`. |
 | `GlyphBounds` | Tight axis-aligned bounding box (`minX`, `minY`, `maxX`, `maxY`) of all coordinate and control points in a glyph's path commands. |
+| `FontMetrics` | Typographic metric values (`unitsPerEm`, `ascender`, `descender`) in design units; obtained via `FontParser.metrics` without generating paths. |
+| `Contour` | A closed sub-path of a glyph outline, grouping its `List<PathCommand>` with a pre-computed `WindingDirection`. |
+| `WindingDirection` | Enum (`clockwise` / `counterClockwise`) indicating the orientation of a `Contour`'s outline, computed via the shoelace formula. |
 | `TextLayoutResult` | Output of `TextLayout.layout()` — holds per-line `TextLineResult` objects and the overall `totalHeight`. |
 | `PdfContentStreamExporter` | Extension on `TextPathResult`; `toPdfContentStream()` returns a PDF path operator string. |
 | `JsonExporter` | Extension on `TextPathResult`; `toJson()` returns a JSON-encodable `List<Map<String, dynamic>>`. |

@@ -19,6 +19,25 @@ import 'ligature_substitution.dart';
 
 export 'font_header.dart' show FontParseException;
 
+/// Typographic metric values for a parsed font.
+class FontMetrics {
+  /// Creates a [FontMetrics] with the given typographic values.
+  const FontMetrics({
+    required this.unitsPerEm,
+    required this.ascender,
+    required this.descender,
+  });
+
+  /// Design units per em square.
+  final double unitsPerEm;
+
+  /// Typographic ascender height in design units.
+  final double ascender;
+
+  /// Typographic descender depth in design units (typically negative).
+  final double descender;
+}
+
 /// Parses a TrueType or OpenType font and generates vector path data for text strings.
 ///
 /// Construct an instance via [FontParser.parse] (an expensive operation) and reuse
@@ -298,6 +317,13 @@ class FontParser {
   /// Typographic line gap in design units.
   double get lineGap => _hhea.lineGap.toDouble();
 
+  /// Returns the typographic metrics for this font.
+  FontMetrics get metrics => FontMetrics(
+        unitsPerEm: _head.unitsPerEm.toDouble(),
+        ascender: _hhea.ascender.toDouble(),
+        descender: _hhea.descender.toDouble(),
+      );
+
   /// Returns the total advance width of [text] at [fontSize] points without emitting path commands.
   ///
   /// Useful for layout calculations such as line-width measurement before word-wrap.
@@ -381,15 +407,20 @@ class FontParser {
   /// order. Ligature glyphs (e.g. "fi" → one entry) have a [GlyphPathResult.sourceText]
   /// spanning all substituted characters.
   ///
-  /// When [normalizeToCubic] is `true`, all [QuadTo] commands are converted to
-  /// geometrically equivalent [CubicTo] commands using the 2/3-interpolation
-  /// formula, making TrueType and CFF glyph output type-uniform.
+  /// Commands are in glyph-local coordinates (origin at 0, 0 per glyph).
+  /// Use [GlyphPathResult.positionX] to obtain each glyph's absolute offset in
+  /// the text line.
+  ///
+  /// When [normalizeToCubic] is `true` (the default), all [QuadTo] commands are
+  /// converted to geometrically equivalent [CubicTo] commands using the
+  /// 2/3-interpolation formula, making TrueType and CFF output type-uniform.
+  /// Pass `normalizeToCubic: false` to retain the original quadratic commands.
   List<GlyphPathResult> generateGlyphPaths(
     String text, {
     required double fontSize,
     bool kerning = true,
     bool ligatures = true,
-    bool normalizeToCubic = false,
+    bool normalizeToCubic = true,
   }) {
     if (text.isEmpty) return <GlyphPathResult>[];
 
@@ -414,17 +445,19 @@ class FontParser {
         cursorX += kernValue * scale;
       }
 
-      final List<PathCommand> commands = <PathCommand>[];
+      final List<PathCommand> rawCommands = <PathCommand>[];
       _appendGlyphCommands(
-        commands,
+        rawCommands,
         glyphId,
-        cursorX,
+        0.0, // glyph-local: origin at (0,0), no cursor offset
         scale,
         reader: sharedReader,
       );
 
       final List<PathCommand> finalCommands =
-          normalizeToCubic ? _quadToCubic(commands) : commands;
+          normalizeToCubic ? _quadToCubic(rawCommands) : rawCommands;
+
+      final List<Contour> contours = _splitIntoContours(finalCommands);
 
       final double advanceWidth =
           _hmtx.advanceWidthForGlyph(glyphId) * scale + kernValue * scale;
@@ -432,7 +465,8 @@ class FontParser {
 
       results.add(
         GlyphPathResult(
-          commands: finalCommands,
+          contours: contours,
+          positionX: cursorX,
           advanceWidth: advanceWidth,
           bounds: bounds,
           sourceText: sourceText,
@@ -443,6 +477,30 @@ class FontParser {
     }
 
     return results;
+  }
+
+  // Splits a flat list of path commands into closed contours.
+  // Each contour spans from a MoveTo to the following ClosePath (inclusive).
+  static List<Contour> _splitIntoContours(List<PathCommand> commands) {
+    final List<Contour> contours = <Contour>[];
+    final List<PathCommand> current = <PathCommand>[];
+
+    for (final PathCommand cmd in commands) {
+      current.add(cmd);
+      if (cmd is ClosePath) {
+        if (current.isNotEmpty && current.first is MoveTo) {
+          contours.add(
+            Contour(
+              commands: List<PathCommand>.unmodifiable(current),
+              winding: computeWindingDirection(current),
+            ),
+          );
+        }
+        current.clear();
+      }
+    }
+
+    return contours;
   }
 
   List<int> _resolveGlyphIds(String text, {required bool ligatures}) {
