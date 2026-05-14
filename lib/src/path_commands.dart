@@ -96,6 +96,54 @@ class Contour {
   return (winding: winding, signedArea: sum / 2.0);
 }
 
+/// Splits a flat [List<PathCommand>] into sub-paths ([Contour] instances).
+///
+/// A sub-path ending with [ClosePath] is extracted as a closed [Contour].
+/// A sub-path terminated by the next [MoveTo] or by the end of the list is
+/// extracted as an open [Contour]. For open contours, [Contour.winding] and
+/// [Contour.signedArea] are computed via the shoelace formula with an implicit
+/// closing segment assumed (last point → [MoveTo] point); morphing consumers
+/// are responsible for interpreting these values correctly since no actual
+/// closing segment exists in the path data.
+///
+/// A [ClosePath] with no preceding [MoveTo] is ignored. An empty list returns
+/// an empty result.
+List<Contour> splitIntoContours(List<PathCommand> commands) {
+  final List<Contour> contours = <Contour>[];
+  final List<PathCommand> current = <PathCommand>[];
+
+  void flush() {
+    if (current.isEmpty || current.first is! MoveTo) {
+      current.clear();
+      return;
+    }
+    final ({WindingDirection winding, double signedArea}) result =
+        computeWindingResult(current);
+    contours.add(
+      Contour(
+        commands: List<PathCommand>.unmodifiable(current),
+        winding: result.winding,
+        signedArea: result.signedArea,
+      ),
+    );
+    current.clear();
+  }
+
+  for (final PathCommand cmd in commands) {
+    if (cmd is MoveTo && current.isNotEmpty) {
+      flush();
+    }
+    current.add(cmd);
+    if (cmd is ClosePath) {
+      flush();
+    }
+  }
+
+  flush();
+
+  return contours;
+}
+
 /// Computes the winding direction of a closed contour using the signed-area
 /// (shoelace) formula.
 ///

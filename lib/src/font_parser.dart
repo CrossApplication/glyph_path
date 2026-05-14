@@ -490,34 +490,8 @@ class FontParser {
     return results;
   }
 
-  // Splits a flat list of path commands into closed contours.
-  // Each contour spans from a MoveTo to the following ClosePath (inclusive).
-  static List<Contour> _splitIntoContours(List<PathCommand> commands) {
-    final List<Contour> contours = <Contour>[];
-    final List<PathCommand> current = <PathCommand>[];
-
-    for (final PathCommand cmd in commands) {
-      current.add(cmd);
-      if (cmd is ClosePath) {
-        if (current.isNotEmpty && current.first is MoveTo) {
-          final (
-            :WindingDirection winding,
-            :double signedArea,
-          ) = computeWindingResult(current);
-          contours.add(
-            Contour(
-              commands: List<PathCommand>.unmodifiable(current),
-              winding: winding,
-              signedArea: signedArea,
-            ),
-          );
-        }
-        current.clear();
-      }
-    }
-
-    return contours;
-  }
+  static List<Contour> _splitIntoContours(List<PathCommand> commands) =>
+      splitIntoContours(commands);
 
   List<int> _resolveGlyphIds(String text, {required bool ligatures}) {
     final List<int> runes = text.runes.toList();

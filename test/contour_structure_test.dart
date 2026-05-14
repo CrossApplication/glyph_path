@@ -139,6 +139,102 @@ void main() {
   });
 
   // -------------------------------------------------------------------------
+  // Group 5: splitIntoContours
+  // -------------------------------------------------------------------------
+  group('splitIntoContours', () {
+    test('empty input returns empty list', () {
+      expect(splitIntoContours(<PathCommand>[]), isEmpty);
+    });
+
+    test('ClosePath with no preceding MoveTo returns empty list', () {
+      expect(splitIntoContours(<PathCommand>[ClosePath()]), isEmpty);
+    });
+
+    test('single closed sub-path produces one Contour', () {
+      final List<Contour> result = splitIntoContours(<PathCommand>[
+        MoveTo(0, 0),
+        LineTo(10, 0),
+        LineTo(0, 10),
+        ClosePath(),
+      ]);
+      expect(result, hasLength(1));
+    });
+
+    test('closed Contour ends with ClosePath', () {
+      final List<Contour> result = splitIntoContours(<PathCommand>[
+        MoveTo(0, 0),
+        LineTo(10, 0),
+        ClosePath(),
+      ]);
+      expect(result.first.commands.last, isA<ClosePath>());
+    });
+
+    test('multiple closed sub-paths produce multiple Contours', () {
+      final List<Contour> result = splitIntoContours(<PathCommand>[
+        MoveTo(0, 0),
+        LineTo(5, 0),
+        ClosePath(),
+        MoveTo(10, 0),
+        LineTo(15, 0),
+        ClosePath(),
+      ]);
+      expect(result, hasLength(2));
+    });
+
+    test('open sub-path at end of list is extracted', () {
+      final List<Contour> result = splitIntoContours(<PathCommand>[
+        MoveTo(0, 0),
+        LineTo(10, 0),
+        LineTo(10, 10),
+      ]);
+      expect(result, hasLength(1));
+      expect(result.first.commands, hasLength(3));
+    });
+
+    test('open Contour does not end with ClosePath', () {
+      final List<Contour> result = splitIntoContours(<PathCommand>[
+        MoveTo(0, 0),
+        LineTo(10, 0),
+      ]);
+      expect(result.first.commands.last, isNot(isA<ClosePath>()));
+    });
+
+    test('open sub-path flushed when next MoveTo encountered', () {
+      final List<Contour> result = splitIntoContours(<PathCommand>[
+        MoveTo(0, 0),
+        LineTo(5, 0),
+        MoveTo(10, 0),
+        LineTo(15, 0),
+        ClosePath(),
+      ]);
+      expect(result, hasLength(2));
+      expect(result[0].commands.last, isNot(isA<ClosePath>()));
+      expect(result[1].commands.last, isA<ClosePath>());
+    });
+
+    test('first contour commands start at the first MoveTo', () {
+      final List<Contour> result = splitIntoContours(<PathCommand>[
+        MoveTo(1, 2),
+        LineTo(5, 0),
+        ClosePath(),
+      ]);
+      expect(result.first.commands.first, isA<MoveTo>());
+      expect((result.first.commands.first as MoveTo).x, equals(1.0));
+    });
+
+    test('winding and signedArea are computed for open contours', () {
+      // Triangle (0,0)→(10,0)→(0,10) without ClosePath
+      final List<Contour> result = splitIntoContours(<PathCommand>[
+        MoveTo(0, 0),
+        LineTo(10, 0),
+        LineTo(0, 10),
+      ]);
+      expect(result.first.winding, equals(WindingDirection.clockwise));
+      expect(result.first.signedArea.abs(), greaterThan(0.0));
+    });
+  });
+
+  // -------------------------------------------------------------------------
   // Group 3: computeWindingDirection (Tasks 5.1–5.2)
   // -------------------------------------------------------------------------
   group('computeWindingDirection', () {

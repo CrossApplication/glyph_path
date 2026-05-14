@@ -33,6 +33,8 @@ vector path commands — no Flutter, no native code, no external dependencies.
 - **JSON export** — `toJson()` serialises all path commands to JSON-encodable maps
 - **Per-glyph path generation** — `generateGlyphPaths()` returns one `GlyphPathResult` per glyph with glyph-local commands (origin at 0, 0 per glyph), `positionX` for text-line placement, `advanceWidth`, tight `bounds`, and `sourceText` (useful for morphing, hit-testing, and layout)
 - **Contour decomposition with winding direction and signed area** — `GlyphPathResult.contours` is a `List<Contour>` where each `Contour` groups a closed sub-path with its pre-computed `WindingDirection` and `signedArea` (a `double` — shoelace sum / 2; use `signedArea.abs()` to distinguish outer from inner contours by size)
+- **`splitIntoContours`** — public top-level function that splits any `List<PathCommand>` (not just font glyph output) into `List<Contour>`, supporting both closed sub-paths (ending with `ClosePath`) and open sub-paths (terminated by the next `MoveTo` or end of list)
+- **Per-glyph access in multi-line layout** — `TextLineResult.glyphs` exposes one `GlyphPathResult` per rendered glyph in glyph-local coordinates; `TextLineResult.alignmentOffset` carries the alignment X shift so consumers can reconstruct absolute positions without reverse-engineering baked coordinates
 - **Font metrics** — `FontParser.metrics` returns a `FontMetrics` instance with `unitsPerEm`, `ascender`, and `descender` in design units, available without generating paths
 - **CJK / full Unicode support** — any character present in the font's cmap is rendered
 
@@ -187,11 +189,37 @@ final TextLayoutResult result = engine.layout(
 // Each line carries its own path commands and baseline position
 for (final line in result.lines) {
   print('baseline y=${line.baselineY}, width=${line.lineWidth}');
-  // line.commands is a List<PathCommand> — render or export as needed
+  // line.commands — List<PathCommand> with alignment baked in; render or export directly
+
+  // Per-glyph access: commands in glyph-local coordinates, unaffected by alignment
+  // Absolute x of a glyph: glyph.positionX + line.alignmentOffset
+  for (final glyph in line.glyphs) {
+    final double absoluteX = glyph.positionX + line.alignmentOffset;
+    print('  glyph "${glyph.sourceText}" at x=$absoluteX');
+  }
 }
 ```
 
 Available alignment values: `TextAlign.left`, `TextAlign.center`, `TextAlign.right`.
+
+`TextLineResult.glyphs` holds the same `GlyphPathResult` list produced by `generateGlyphPaths` for the same line text and `fontSize`, with commands in glyph-local coordinates. `TextLineResult.alignmentOffset` is `0.0` for `TextAlign.left`; for center/right it is the shift applied to `commands` so that `glyph.positionX + line.alignmentOffset` gives the absolute X of each glyph.
+
+#### Splitting arbitrary path data into contours
+
+`splitIntoContours` converts any `List<PathCommand>` into `List<Contour>`, independently of font parsing. It handles both closed sub-paths (ending with `ClosePath`) and open sub-paths:
+
+```dart
+import 'package:glyph_path/glyph_path.dart';
+
+final List<Contour> contours = splitIntoContours(<PathCommand>[
+  MoveTo(0, 0), LineTo(100, 0), LineTo(50, 100), ClosePath(),  // closed triangle
+  MoveTo(200, 0), LineTo(300, 0),                               // open sub-path
+]);
+// contours[0].commands.last is ClosePath — closed
+// contours[1].commands.last is LineTo  — open; winding/signedArea use implicit close
+```
+
+For open contours, `winding` and `signedArea` are computed by the shoelace formula with an implicit closing segment assumed (last point → `MoveTo` point).
 
 ### PDF content stream export
 
@@ -283,7 +311,9 @@ print(json);
 | `Contour` | A closed sub-path of a glyph outline, grouping its `List<PathCommand>` with a pre-computed `WindingDirection` (`winding`) and `signedArea` (`double`). `signedArea.abs()` gives the area in font units² — use it to distinguish outer from inner contours by size. |
 | `WindingDirection` | Enum (`clockwise` / `counterClockwise`) indicating the orientation of a `Contour`'s outline, computed via the shoelace formula. |
 | `computeWindingResult` | Low-level function that returns both `WindingDirection` and `signedArea` in a single shoelace pass over a `List<PathCommand>`; used internally to populate each `Contour`. |
+| `splitIntoContours` | Top-level function that splits any `List<PathCommand>` into `List<Contour>`, supporting closed sub-paths (ending with `ClosePath`) and open sub-paths (flushed at the next `MoveTo` or end of list). |
 | `TextLayoutResult` | Output of `TextLayout.layout()` — holds per-line `TextLineResult` objects and the overall `totalHeight`. |
+| `TextLineResult` | One rendered line; exposes `commands` (alignment-baked), `baselineY`, `lineWidth`, `glyphs` (`List<GlyphPathResult>` in glyph-local coordinates), and `alignmentOffset` (absolute x = `glyph.positionX + alignmentOffset`). |
 | `PdfContentStreamExporter` | Extension on `TextPathResult`; `toPdfContentStream()` returns a PDF path operator string. |
 | `JsonExporter` | Extension on `TextPathResult`; `toJson()` returns a JSON-encodable `List<Map<String, dynamic>>`. |
 | `PathCommand` | Sealed base class; concrete subtypes are `MoveTo`, `LineTo`, `QuadTo`, `CubicTo`, and `ClosePath`. |

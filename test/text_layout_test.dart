@@ -163,6 +163,159 @@ Uint8List _buildLayoutTestFont() {
   return font;
 }
 
+// Builds a font identical to _buildLayoutTestFont except glyph 1 ('A') uses
+// a quadratic arc: on-curve(0,0) → off-curve(50,100) → on-curve(100,0).
+// Produces MoveTo, QuadTo, ClosePath at scale=1. advance=600.
+Uint8List _buildCurvedLayoutTestFont() {
+  final Map<String, Uint8List> tableData = <String, Uint8List>{};
+
+  final Uint8List head = Uint8List(54);
+  final ByteData hv = ByteData.sublistView(head);
+  hv.setUint32(0, 0x00010000, Endian.big);
+  hv.setUint32(12, 0x5F0F3CF5, Endian.big);
+  hv.setUint16(18, 1000, Endian.big);
+  hv.setInt16(50, 0, Endian.big);
+  tableData['head'] = head;
+
+  final Uint8List hhea = Uint8List(36);
+  final ByteData hhv = ByteData.sublistView(hhea);
+  hhv.setUint32(0, 0x00010000, Endian.big);
+  hhv.setInt16(4, 800, Endian.big);
+  hhv.setInt16(6, -200, Endian.big);
+  hhv.setInt16(8, 0, Endian.big);
+  hhv.setUint16(34, 2, Endian.big);
+  tableData['hhea'] = hhea;
+
+  final Uint8List maxp = Uint8List(6);
+  ByteData.sublistView(maxp)
+    ..setUint32(0, 0x00005000, Endian.big)
+    ..setUint16(4, 2, Endian.big);
+  tableData['maxp'] = maxp;
+
+  // cmap: U+0041 'A' → glyph 1
+  {
+    const int segCount = 2;
+    const int headerSize = 14;
+    const int arraysSize = (segCount * 4 + 1) * 2;
+    const int subtableLength = headerSize + arraysSize;
+    const int cmapHeaderSize = 12;
+    final Uint8List b = Uint8List(cmapHeaderSize + subtableLength);
+    final ByteData v = ByteData.sublistView(b);
+    int pos = 0;
+    v.setUint16(pos, 0, Endian.big);
+    pos += 2;
+    v.setUint16(pos, 1, Endian.big);
+    pos += 2;
+    v.setUint16(pos, 3, Endian.big);
+    pos += 2;
+    v.setUint16(pos, 1, Endian.big);
+    pos += 2;
+    v.setUint32(pos, cmapHeaderSize, Endian.big);
+    pos += 4;
+    v.setUint16(pos, 4, Endian.big);
+    pos += 2;
+    v.setUint16(pos, subtableLength, Endian.big);
+    pos += 2;
+    v.setUint16(pos, 0, Endian.big);
+    pos += 2;
+    v.setUint16(pos, segCount * 2, Endian.big);
+    pos += 2;
+    v.setUint16(pos, 0, Endian.big);
+    pos += 2;
+    v.setUint16(pos, 0, Endian.big);
+    pos += 2;
+    v.setUint16(pos, 0, Endian.big);
+    pos += 2;
+    v.setUint16(pos, 0x0041, Endian.big);
+    pos += 2;
+    v.setUint16(pos, 0xFFFF, Endian.big);
+    pos += 2;
+    v.setUint16(pos, 0, Endian.big);
+    pos += 2;
+    v.setUint16(pos, 0x0041, Endian.big);
+    pos += 2;
+    v.setUint16(pos, 0xFFFF, Endian.big);
+    pos += 2;
+    v.setInt16(pos, 1 - 0x41, Endian.big);
+    pos += 2;
+    v.setInt16(pos, 1, Endian.big);
+    pos += 2;
+    v.setUint16(pos, 0, Endian.big);
+    pos += 2;
+    v.setUint16(pos, 0, Endian.big);
+    tableData['cmap'] = b;
+  }
+
+  // glyf: glyph 0 empty; glyph 1 = quadratic arc (3 pts: on,off,on)
+  {
+    final List<int> g = <int>[];
+    g.addAll(<int>[0x00, 0x01]); // numberOfContours=1
+    g.addAll(<int>[0x00, 0x00, 0x00, 0x00]); // xMin=0, yMin=0
+    g.addAll(<int>[0x00, 0x64, 0x00, 0x64]); // xMax=100, yMax=100
+    g.addAll(<int>[0x00, 0x02]); // endPtsOfContours=[2]
+    g.addAll(<int>[0x00, 0x00]); // instructionLength=0
+    // flags: on-curve, off-curve, on-curve
+    g.addAll(<int>[0x37, 0x36, 0x17]);
+    // x-deltas: 0, +50, +50 → abs: 0, 50, 100
+    g.addAll(<int>[0x00, 0x32, 0x32]);
+    // y-deltas: 0, +100, -100 → abs: 0, 100, 0
+    g.addAll(<int>[0x00, 0x64, 0x64]);
+    g.add(0x00); // padding
+    Uint8List glyfData = Uint8List.fromList(g);
+    if (glyfData.length % 2 != 0) {
+      glyfData = Uint8List.fromList(<int>[...glyfData, 0]);
+    }
+    tableData['glyf'] = glyfData;
+
+    final Uint8List loca = Uint8List(6);
+    final ByteData lv = ByteData.sublistView(loca);
+    lv.setUint16(0, 0, Endian.big);
+    lv.setUint16(2, 0, Endian.big);
+    lv.setUint16(4, glyfData.length ~/ 2, Endian.big);
+    tableData['loca'] = loca;
+  }
+
+  final Uint8List hmtx = Uint8List(8);
+  final ByteData hmv = ByteData.sublistView(hmtx);
+  hmv.setUint16(0, 500, Endian.big);
+  hmv.setInt16(2, 0, Endian.big);
+  hmv.setUint16(4, 600, Endian.big);
+  hmv.setInt16(6, 0, Endian.big);
+  tableData['hmtx'] = hmtx;
+
+  final List<String> tableNames = tableData.keys.toList()..sort();
+  final int numTables = tableNames.length;
+  final int dirOffset = 12 + numTables * 16;
+  final Map<String, int> offsets = <String, int>{};
+  int cur = dirOffset;
+  for (final String name in tableNames) {
+    offsets[name] = cur;
+    cur += tableData[name]!.length;
+    if (cur % 4 != 0) cur += 4 - (cur % 4);
+  }
+  final Uint8List font = Uint8List(cur);
+  final ByteData fv = ByteData.sublistView(font);
+  fv.setUint32(0, 0x00010000, Endian.big);
+  fv.setUint16(4, numTables, Endian.big);
+  int dirPos = 12;
+  for (final String name in tableNames) {
+    final List<int> nb = name.codeUnits;
+    font[dirPos] = nb[0];
+    font[dirPos + 1] = nb[1];
+    font[dirPos + 2] = nb[2];
+    font[dirPos + 3] = nb[3];
+    fv.setUint32(dirPos + 4, 0, Endian.big);
+    fv.setUint32(dirPos + 8, offsets[name]!, Endian.big);
+    fv.setUint32(dirPos + 12, tableData[name]!.length, Endian.big);
+    dirPos += 16;
+  }
+  for (final String name in tableNames) {
+    final int off = offsets[name]!;
+    font.setRange(off, off + tableData[name]!.length, tableData[name]!);
+  }
+  return font;
+}
+
 List<double> _getYValues(List<PathCommand> commands) {
   final List<double> ys = <double>[];
   for (final PathCommand cmd in commands) {
@@ -508,6 +661,234 @@ void main() {
       final MoveTo first = result.lines.first.commands.first as MoveTo;
       // referenceWidth falls back to lineWidth=600 → dx = 600-600 = 0
       expect(first.x, closeTo(0.0, 0.001));
+    });
+  });
+
+  // At fontSize=1000, scale=1.0: 'A' advance=600, 'AA' advance=1200.
+  group('TextLineResult.glyphs', () {
+    test('single character produces one glyph entry', () {
+      final TextLayoutResult result = layout.layout('A', fontSize: 1000.0);
+      expect(result.lines.first.glyphs, hasLength(1));
+    });
+
+    test('two characters produce two glyph entries', () {
+      final TextLayoutResult result = layout.layout('AA', fontSize: 1000.0);
+      expect(result.lines.first.glyphs, hasLength(2));
+    });
+
+    test('first glyph positionX is 0.0', () {
+      final TextLayoutResult result = layout.layout('AA', fontSize: 1000.0);
+      expect(result.lines.first.glyphs.first.positionX, closeTo(0.0, 0.001));
+    });
+
+    test('second glyph positionX equals first glyph advanceWidth (no kern)',
+        () {
+      final TextLayoutResult result =
+          layout.layout('AA', fontSize: 1000.0, kerning: false);
+      final List<GlyphPathResult> glyphs = result.lines.first.glyphs;
+      expect(
+        glyphs[1].positionX,
+        closeTo(glyphs[0].advanceWidth, 0.001),
+      );
+    });
+
+    test('glyph commands are in glyph-local coordinates (same for each line)',
+        () {
+      final TextLayoutResult result =
+          layout.layout('A\nA', fontSize: 1000.0, alignment: TextAlign.right);
+      final List<PathCommand> cmds0 = result.lines[0].glyphs.first.commands;
+      final List<PathCommand> cmds1 = result.lines[1].glyphs.first.commands;
+      // Glyph-local: unaffected by alignment or line position
+      expect(
+        cmds0.whereType<MoveTo>().first.x,
+        closeTo(cmds1.whereType<MoveTo>().first.x, 0.001),
+      );
+    });
+
+    test('empty line produces empty glyphs list', () {
+      final TextLayoutResult result = layout.layout('A\n\nA', fontSize: 1000.0);
+      expect(result.lines[1].glyphs, isEmpty);
+    });
+  });
+
+  group('TextLineResult.alignmentOffset', () {
+    test('left alignment has zero alignmentOffset', () {
+      final TextLayoutResult result =
+          layout.layout('A', fontSize: 1000.0, alignment: TextAlign.left);
+      expect(result.lines.first.alignmentOffset, closeTo(0.0, 0.001));
+    });
+
+    test('right alignment with maxWidth has correct alignmentOffset', () {
+      const double maxWidth = 1000.0;
+      final TextLayoutResult result = layout.layout(
+        'A',
+        fontSize: 1000.0,
+        alignment: TextAlign.right,
+        maxWidth: maxWidth,
+      );
+      // lineWidth=600 → alignmentOffset = 1000 - 600 = 400
+      expect(result.lines.first.alignmentOffset, closeTo(400.0, 0.001));
+    });
+
+    test('center alignment shorter line has half-difference as alignmentOffset',
+        () {
+      // 'AA' lineWidth=1200, 'A' lineWidth=600; referenceWidth=1200
+      final TextLayoutResult result =
+          layout.layout('AA\nA', fontSize: 1000.0, alignment: TextAlign.center);
+      // Line 0: (1200-1200)/2 = 0
+      expect(result.lines[0].alignmentOffset, closeTo(0.0, 0.001));
+      // Line 1: (1200-600)/2 = 300
+      expect(result.lines[1].alignmentOffset, closeTo(300.0, 0.001));
+    });
+  });
+
+  group('commands consistent with glyphs plus offsets', () {
+    test('absolute X from glyph.positionX + alignmentOffset matches commands',
+        () {
+      const double maxWidth = 1000.0;
+      final TextLayoutResult result = layout.layout(
+        'A',
+        fontSize: 1000.0,
+        alignment: TextAlign.right,
+        maxWidth: maxWidth,
+      );
+      final TextLineResult line = result.lines.first;
+      final GlyphPathResult glyph = line.glyphs.first;
+      final double dx = glyph.positionX + line.alignmentOffset;
+
+      final MoveTo glyphMove = glyph.commands.whereType<MoveTo>().first;
+      final MoveTo lineMove = line.commands.whereType<MoveTo>().first;
+      expect(lineMove.x, closeTo(glyphMove.x + dx, 0.001));
+    });
+
+    test('reconstructed commands from glyphs match TextLineResult.commands',
+        () {
+      final TextLayoutResult result = layout.layout(
+        'AA',
+        fontSize: 1000.0,
+        alignment: TextAlign.right,
+        maxWidth: 1500.0,
+      );
+      final TextLineResult line = result.lines.first;
+      final List<PathCommand> reconstructed = <PathCommand>[];
+      for (final GlyphPathResult glyph in line.glyphs) {
+        final double dx = glyph.positionX + line.alignmentOffset;
+        for (final PathCommand cmd in glyph.commands) {
+          reconstructed.add(
+            switch (cmd) {
+              MoveTo(:final double x, :final double y) => MoveTo(x + dx, y),
+              LineTo(:final double x, :final double y) => LineTo(x + dx, y),
+              QuadTo(
+                :final double controlX,
+                :final double controlY,
+                :final double x,
+                :final double y,
+              ) =>
+                QuadTo(controlX + dx, controlY, x + dx, y),
+              CubicTo(
+                :final double control1X,
+                :final double control1Y,
+                :final double control2X,
+                :final double control2Y,
+                :final double x,
+                :final double y,
+              ) =>
+                CubicTo(
+                  control1X + dx,
+                  control1Y,
+                  control2X + dx,
+                  control2Y,
+                  x + dx,
+                  y,
+                ),
+              ClosePath() => ClosePath(),
+            },
+          );
+        }
+      }
+
+      expect(reconstructed.length, equals(line.commands.length));
+      for (int i = 0; i < reconstructed.length; i++) {
+        final PathCommand r = reconstructed[i];
+        final PathCommand c = line.commands[i];
+        if (r is MoveTo && c is MoveTo) {
+          expect(c.x, closeTo(r.x, 0.001));
+          expect(c.y, closeTo(r.y, 0.001));
+        } else if (r is LineTo && c is LineTo) {
+          expect(c.x, closeTo(r.x, 0.001));
+        } else if (r is ClosePath && c is ClosePath) {
+          // ok
+        } else {
+          fail('Command type mismatch at index $i');
+        }
+      }
+    });
+  });
+
+  group('normalizeToCubic', () {
+    late FontParser curvedFont;
+    late TextLayout curvedLayout;
+
+    setUp(() {
+      curvedFont = FontParser.parse(_buildCurvedLayoutTestFont());
+      curvedLayout = TextLayout(curvedFont);
+    });
+
+    test('default normalizeToCubic:true produces no QuadTo in glyphs', () {
+      final TextLayoutResult result =
+          curvedLayout.layout('A', fontSize: 1000.0);
+      for (final TextLineResult line in result.lines) {
+        for (final GlyphPathResult glyph in line.glyphs) {
+          expect(
+            glyph.commands.whereType<QuadTo>(),
+            isEmpty,
+            reason: 'QuadTo should be absent with normalizeToCubic:true',
+          );
+        }
+      }
+    });
+
+    test('default normalizeToCubic:true produces no QuadTo in commands', () {
+      final TextLayoutResult result =
+          curvedLayout.layout('A', fontSize: 1000.0);
+      for (final TextLineResult line in result.lines) {
+        expect(
+          line.commands.whereType<QuadTo>(),
+          isEmpty,
+          reason:
+              'QuadTo should be absent in commands with normalizeToCubic:true',
+        );
+      }
+    });
+
+    test('normalizeToCubic:false preserves QuadTo in glyphs', () {
+      final TextLayoutResult result =
+          curvedLayout.layout('A', fontSize: 1000.0, normalizeToCubic: false);
+      final List<QuadTo> quads = result.lines
+          .expand((TextLineResult l) => l.glyphs)
+          .expand((GlyphPathResult g) => g.commands)
+          .whereType<QuadTo>()
+          .toList();
+      expect(
+        quads,
+        isNotEmpty,
+        reason: 'QuadTo should be preserved with normalizeToCubic:false',
+      );
+    });
+
+    test('normalizeToCubic:false preserves QuadTo in commands', () {
+      final TextLayoutResult result =
+          curvedLayout.layout('A', fontSize: 1000.0, normalizeToCubic: false);
+      final List<QuadTo> quads = result.lines
+          .expand((TextLineResult l) => l.commands)
+          .whereType<QuadTo>()
+          .toList();
+      expect(
+        quads,
+        isNotEmpty,
+        reason:
+            'QuadTo should be preserved in commands with normalizeToCubic:false',
+      );
     });
   });
 }
