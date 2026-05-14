@@ -24,23 +24,20 @@ void main() {
   final TextLayout engine = TextLayout(font);
 
   // preview_latin.svg — basic Latin text path
-  final TextPathResult latin = font.generatePath(
-    'Hello, World!',
-    fontSize: 48.0,
-  );
+  final TextPathResult latin =
+      font.generateGlyphPaths('Hello, World!', fontSize: 48.0);
   writeSvg('doc/preview_latin.svg', latin);
   stdout.writeln('Written: doc/preview_latin.svg');
 
   // preview_cjk.svg — CJK / Japanese text (requires NotoSansJP-Regular.ttf for CJK glyphs)
-  final TextPathResult cjk = cjkFont.generatePath('日本語テキスト', fontSize: 48.0);
+  final TextPathResult cjk =
+      cjkFont.generateGlyphPaths('日本語テキスト', fontSize: 48.0);
   writeSvg('doc/preview_cjk.svg', cjk);
   stdout.writeln('Written: doc/preview_cjk.svg');
 
   // preview_kerning.svg — kerning & ligature substitution
-  final TextPathResult kerning = font.generatePath(
-    'Kerning & fi fl',
-    fontSize: 48.0,
-  );
+  final TextPathResult kerning =
+      font.generateGlyphPaths('Kerning & fi fl', fontSize: 48.0);
   writeSvg('doc/preview_kerning.svg', kerning);
   stdout.writeln('Written: doc/preview_kerning.svg');
 

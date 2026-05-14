@@ -41,7 +41,7 @@ class FontMetrics {
 /// Parses a TrueType or OpenType font and generates vector path data for text strings.
 ///
 /// Construct an instance via [FontParser.parse] (an expensive operation) and reuse
-/// it for multiple [generatePath] calls.
+/// it for multiple [generateGlyphPaths] calls.
 class FontParser {
   FontParser._({
     required HeadTable head,
@@ -353,63 +353,18 @@ class FontParser {
     return totalWidth;
   }
 
-  /// Generates path commands for [text] rendered at [fontSize] points.
-  ///
-  /// When [kerning] is `true` (the default), kern pair adjustments from the font's
-  /// `kern` table are applied between consecutive glyphs.
-  /// When [ligatures] is `true` (the default), GSUB `liga` substitutions are applied
-  /// to the glyph sequence before rendering (e.g. "fi" → fi-ligature glyph).
-  /// Characters without a glyph in the font are substituted with glyph 0 (.notdef).
-  TextPathResult generatePath(
-    String text, {
-    required double fontSize,
-    bool kerning = true,
-    bool ligatures = true,
-  }) {
-    final double scale = fontSize / _head.unitsPerEm.toDouble();
-    final List<PathCommand> commands = <PathCommand>[];
-    double cursorX = 0.0;
-
-    final List<int> glyphIds = _resolveGlyphIds(text, ligatures: ligatures);
-
-    final BinaryReader? sharedReader =
-        _glyfData != null ? BinaryReader(_glyfData!) : null;
-
-    for (int i = 0; i < glyphIds.length; i++) {
-      final int glyphId = glyphIds[i];
-      if (kerning && i > 0) {
-        final int prevGlyphId = glyphIds[i - 1];
-        final int kernValue = _kernPairs[(prevGlyphId << 16) | glyphId] ?? 0;
-        cursorX += kernValue * scale;
-      }
-      _appendGlyphCommands(
-        commands,
-        glyphId,
-        cursorX,
-        scale,
-        reader: sharedReader,
-      );
-      final int advance = _hmtx.advanceWidthForGlyph(glyphId);
-      cursorX += advance * scale;
-    }
-
-    return TextPathResult(
-      commands: commands,
-      unitsPerEm: _head.unitsPerEm.toDouble(),
-      ascender: _hhea.ascender.toDouble(),
-      descender: _hhea.descender.toDouble(),
-    );
-  }
-
   /// Generates per-glyph path data for [text] at [fontSize] points.
   ///
-  /// Returns one [GlyphPathResult] per rendered glyph in visual left-to-right
-  /// order. Ligature glyphs (e.g. "fi" → one entry) have a [GlyphPathResult.sourceText]
+  /// Returns a [TextPathResult] containing one [GlyphPathResult] per rendered
+  /// glyph in [TextPathResult.glyphs] (in visual left-to-right order), plus
+  /// font metrics and a derived [TextPathResult.commands] getter.
+  ///
+  /// Ligature glyphs (e.g. "fi" → one entry) have a [GlyphPathResult.sourceText]
   /// spanning all substituted characters.
   ///
   /// Commands are in glyph-local coordinates (origin at 0, 0 per glyph).
   /// Use [GlyphPathResult.positionX] to obtain each glyph's absolute offset in
-  /// the text line.
+  /// the text line, or access the pre-composed [TextPathResult.commands] getter.
   ///
   /// **fontSize behaviour:**
   /// - When [fontSize] is a non-null `double`, all coordinate values
@@ -417,22 +372,29 @@ class FontParser {
   ///   [GlyphPathResult.bounds]) are multiplied by `fontSize / unitsPerEm`.
   /// - When [fontSize] is `null`, coordinates are returned in raw font design
   ///   units (scale factor = 1.0). This is intended for layout engines and
-  ///   morphing workflows that need scale-independent shape data. To normalise
-  ///   to the em-square, divide each coordinate by [FontMetrics.unitsPerEm]
-  ///   (i.e. `coord / font.metrics.unitsPerEm`).
+  ///   morphing workflows that need scale-independent shape data.
+  /// - Passing `fontSize: 1.0` yields em-normalized (0..1) coordinates because
+  ///   the scale factor equals `1.0 / unitsPerEm`.
   ///
   /// When [normalizeToCubic] is `true` (the default), all [QuadTo] commands are
   /// converted to geometrically equivalent [CubicTo] commands using the
   /// 2/3-interpolation formula, making TrueType and CFF output type-uniform.
   /// Pass `normalizeToCubic: false` to retain the original quadratic commands.
-  List<GlyphPathResult> generateGlyphPaths(
+  TextPathResult generateGlyphPaths(
     String text, {
     double? fontSize,
     bool kerning = true,
     bool ligatures = true,
     bool normalizeToCubic = true,
   }) {
-    if (text.isEmpty) return <GlyphPathResult>[];
+    if (text.isEmpty) {
+      return TextPathResult(
+        glyphs: const <GlyphPathResult>[],
+        unitsPerEm: _head.unitsPerEm.toDouble(),
+        ascender: _hhea.ascender.toDouble(),
+        descender: _hhea.descender.toDouble(),
+      );
+    }
 
     final double scale =
         fontSize != null ? fontSize / _head.unitsPerEm.toDouble() : 1.0;
@@ -487,7 +449,12 @@ class FontParser {
       cursorX += _hmtx.advanceWidthForGlyph(glyphId) * scale;
     }
 
-    return results;
+    return TextPathResult(
+      glyphs: results,
+      unitsPerEm: _head.unitsPerEm.toDouble(),
+      ascender: _hhea.ascender.toDouble(),
+      descender: _hhea.descender.toDouble(),
+    );
   }
 
   static List<Contour> _splitIntoContours(List<PathCommand> commands) =>
@@ -752,29 +719,7 @@ class FontParser {
   // For CFF (no matrix) call with defaults; for TrueType pass the component matrix.
   List<PathCommand> _applyOffsetX(List<PathCommand> cmds, double offsetX) {
     if (offsetX == 0.0) return cmds;
-    return cmds.map((PathCommand cmd) {
-      if (cmd is MoveTo) return MoveTo(cmd.x + offsetX, cmd.y);
-      if (cmd is LineTo) return LineTo(cmd.x + offsetX, cmd.y);
-      if (cmd is QuadTo) {
-        return QuadTo(
-          cmd.controlX + offsetX,
-          cmd.controlY,
-          cmd.x + offsetX,
-          cmd.y,
-        );
-      }
-      if (cmd is CubicTo) {
-        return CubicTo(
-          cmd.control1X + offsetX,
-          cmd.control1Y,
-          cmd.control2X + offsetX,
-          cmd.control2Y,
-          cmd.x + offsetX,
-          cmd.y,
-        );
-      }
-      return cmd;
-    }).toList();
+    return cmds.translate(offsetX);
   }
 
   List<PathCommand> _applyScaleOffset(

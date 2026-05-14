@@ -20,25 +20,30 @@ void main() {
       expect(() => FontParser.parse(fontBytes), returnsNormally);
     });
 
-    test('generatePath returns non-empty TextPathResult for "Hello"', () {
-      final TextPathResult result = font.generatePath('Hello', fontSize: 24.0);
+    test('generateGlyphPaths returns non-empty TextPathResult for "Hello"', () {
+      final TextPathResult result =
+          font.generateGlyphPaths('Hello', fontSize: 24.0);
       expect(result.commands, isNotEmpty);
     });
 
-    test('generatePath unitsPerEm is valid (> 0)', () {
-      final TextPathResult result = font.generatePath('A', fontSize: 24.0);
+    test('generateGlyphPaths unitsPerEm is valid (> 0)', () {
+      final TextPathResult result =
+          font.generateGlyphPaths('A', fontSize: 24.0);
       expect(result.unitsPerEm, greaterThan(0));
     });
 
     test('toSvgPathData returns non-empty SVG path string', () {
-      final TextPathResult result = font.generatePath('Hello', fontSize: 24.0);
+      final TextPathResult result =
+          font.generateGlyphPaths('Hello', fontSize: 24.0);
       final String svg = result.toSvgPathData();
       expect(svg, isNotEmpty);
       expect(svg, contains('M'));
     });
 
-    test('generatePath produces MoveTo as first command for ASCII text', () {
-      final TextPathResult result = font.generatePath('A', fontSize: 12.0);
+    test('generateGlyphPaths produces MoveTo as first command for ASCII text',
+        () {
+      final TextPathResult result =
+          font.generateGlyphPaths('A', fontSize: 12.0);
       expect(result.commands, isNotEmpty);
       expect(result.commands.first, isA<MoveTo>());
     });
@@ -58,7 +63,7 @@ void main() {
       // 'é', 'ü', 'ñ' are composite glyphs in Arial (base letter + diacritic).
       for (final String ch in <String>['é', 'ü', 'ñ']) {
         final TextPathResult result =
-            arialFont.generatePath(ch, fontSize: 24.0);
+            arialFont.generateGlyphPaths(ch, fontSize: 24.0);
         expect(
           result.commands,
           isNotEmpty,
@@ -79,9 +84,9 @@ void main() {
       }
       final FontParser arialFont = FontParser.parse(fontFile.readAsBytesSync());
       final TextPathResult baseResult =
-          arialFont.generatePath('e', fontSize: 24.0);
+          arialFont.generateGlyphPaths('e', fontSize: 24.0);
       final TextPathResult compositeResult =
-          arialFont.generatePath('é', fontSize: 24.0);
+          arialFont.generateGlyphPaths('é', fontSize: 24.0);
       // 'é' = 'e' + combining accent → should have more path commands.
       expect(
         compositeResult.commands.length,
@@ -103,26 +108,26 @@ void main() {
       );
     });
 
-    test('generatePath with kerning=true produces non-empty output', () {
+    test('generateGlyphPaths with kerning=true produces non-empty output', () {
       final File fontFile = File(arialPath);
       if (!fontFile.existsSync()) return;
       final FontParser arialFont = FontParser.parse(fontFile.readAsBytesSync());
       final TextPathResult result =
-          arialFont.generatePath('AV', fontSize: 24.0);
+          arialFont.generateGlyphPaths('AV', fontSize: 24.0);
       expect(result.commands, isNotEmpty);
     });
 
-    test('generatePath with kerning=true completes without throwing', () {
+    test('generateGlyphPaths with kerning=true completes without throwing', () {
       final File fontFile = File(arialPath);
       if (!fontFile.existsSync()) return;
       final FontParser arialFont = FontParser.parse(fontFile.readAsBytesSync());
       // Verify that kerning flag does not cause exceptions regardless of pair coverage.
       expect(
-        () => arialFont.generatePath('Hello World', fontSize: 24.0),
+        () => arialFont.generateGlyphPaths('Hello World', fontSize: 24.0),
         returnsNormally,
       );
       expect(
-        () => arialFont.generatePath(
+        () => arialFont.generateGlyphPaths(
           'Hello World',
           fontSize: 24.0,
           kerning: false,

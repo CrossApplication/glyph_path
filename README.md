@@ -68,7 +68,7 @@ void main() {
   final font = FontParser.parse(fontBytes);
 
   // Generate path commands for a string at a given font size
-  final TextPathResult result = font.generatePath('Hello Dart', fontSize: 48.0);
+  final TextPathResult result = font.generateGlyphPaths('Hello Dart', fontSize: 48.0);
 
   // Iterate the sealed PathCommand hierarchy
   for (final cmd in result.commands) {
@@ -136,14 +136,14 @@ void main() {
   // normalizeToCubic defaults to true; pass false to keep native QuadTo curves.
   // fontSize is double? — pass null to get raw font-unit coordinates (scale = 1.0),
   // useful for layout engines and glyph-morphing workflows.
-  final List<GlyphPathResult> glyphs = font.generateGlyphPaths(
+  final TextPathResult result = font.generateGlyphPaths(
     'Hi!',
     fontSize: 48.0,   // or null for raw font-unit coordinates
     kerning: true,
     ligatures: true,
   );
 
-  for (final GlyphPathResult glyph in glyphs) {
+  for (final GlyphPathResult glyph in result.glyphs) {
     print('glyph: "${glyph.sourceText}"');
     print('  positionX : ${glyph.positionX}');  // absolute X offset in the text line
     print('  advance   : ${glyph.advanceWidth}');
@@ -229,7 +229,7 @@ For open contours, `winding` and `signedArea` are computed by the shoelace formu
 ```dart
 import 'package:glyph_path/glyph_path.dart';
 
-final result = font.generatePath('Hello PDF', fontSize: 48.0);
+final result = font.generateGlyphPaths('Hello PDF', fontSize: 48.0);
 
 // Embed directly in a PDF content stream
 final String pdfOps = result.toPdfContentStream();
@@ -270,7 +270,7 @@ class GlyphPainter extends CustomPainter {
 Future<TextPathResult> loadGlyphPath() async {
   final ByteData data = await rootBundle.load('assets/fonts/MyFont.ttf');
   final font = FontParser.parse(data.buffer.asUint8List());
-  return font.generatePath('Hello Flutter', fontSize: 64.0);
+  return font.generateGlyphPaths('Hello Flutter', fontSize: 64.0);
 }
 ```
 
@@ -286,7 +286,7 @@ passed directly to `dart:convert`'s `jsonEncode`.
 import 'dart:convert';
 import 'package:glyph_path/glyph_path.dart';
 
-final result = font.generatePath('Path Data', fontSize: 48.0);
+final result = font.generateGlyphPaths('Path Data', fontSize: 48.0);
 
 final List<Map<String, dynamic>> commands = result.toJson();
 final String json = const JsonEncoder.withIndent('  ').convert(commands);
@@ -302,9 +302,9 @@ print(json);
 
 | Class / Extension | Description |
 |---|---|
-| `FontParser` | Parses a raw `Uint8List` font file (`.ttf`/`.otf`) and exposes `generatePath()` and `measureText()`. |
+| `FontParser` | Parses a raw `Uint8List` font file (`.ttf`/`.otf`) and exposes `generateGlyphPaths()` and `measureText()`. |
 | `TextLayout` | Multi-line layout engine; wraps a `FontParser` and exposes `layout()` with word-wrap and alignment. |
-| `TextPathResult` | Output of `FontParser.generatePath()` — holds the flat `List<PathCommand>` and font metrics (`unitsPerEm`, `ascender`, `descender`). |
+| `TextPathResult` | Output of `FontParser.generateGlyphPaths()` — holds a `List<GlyphPathResult>` in `glyphs`, a derived `commands` getter, and font metrics (`unitsPerEm`, `ascender`, `descender`). |
 | `GlyphPathResult` | Output element of `FontParser.generateGlyphPaths()` — holds per-glyph `commands`, `advanceWidth`, `bounds`, and `sourceText`. |
 | `GlyphBounds` | Tight axis-aligned bounding box (`minX`, `minY`, `maxX`, `maxY`) of all coordinate and control points in a glyph's path commands. |
 | `FontMetrics` | Typographic metric values (`unitsPerEm`, `ascender`, `descender`) in design units; obtained via `FontParser.metrics` without generating paths. |
@@ -317,6 +317,47 @@ print(json);
 | `PdfContentStreamExporter` | Extension on `TextPathResult`; `toPdfContentStream()` returns a PDF path operator string. |
 | `JsonExporter` | Extension on `TextPathResult`; `toJson()` returns a JSON-encodable `List<Map<String, dynamic>>`. |
 | `PathCommand` | Sealed base class; concrete subtypes are `MoveTo`, `LineTo`, `QuadTo`, `CubicTo`, and `ClosePath`. |
+
+## Coordinate system
+
+All path commands produced by `generateGlyphPaths()` and `TextLayout.layout()` use the
+**font coordinate system**: Y increases upward, with the text baseline at `Y = 0`.
+Glyph outlines typically span from the descender line (negative Y) to the ascender line
+(positive Y).
+
+This differs from screen/canvas coordinate systems (Flutter, HTML canvas, PDF) where
+Y increases downward. To render correctly, apply a `scale(1, -1)` flip at render time:
+
+```dart
+// Flutter Canvas example
+canvas.translate(offsetX, offsetY + ascenderHeight); // move origin to top-left of text block
+canvas.scale(1, -1);                                 // flip Y axis
+canvas.drawPath(result.toUiPath(), paint);
+```
+
+### Recommended morphing flow
+
+Interpolate glyph shapes in font coordinates (before any scale or flip), then apply
+`scale(1, -1)` once at render time. This avoids re-inverting normals between keyframes:
+
+1. Obtain per-glyph `commands` via `generateGlyphPaths(..., fontSize: null)` (raw design units)
+2. Interpolate command coordinates between keyframe fonts
+3. At render time, scale by `fontSize / unitsPerEm` and flip Y
+
+### Migration note — `generatePath()` removed
+
+`generatePath()` was removed in the morphing-ready API revision. Replace all call sites with
+`generateGlyphPaths()`, which returns a `TextPathResult` containing both the per-glyph
+`glyphs` list and a derived `commands` getter equivalent to the old flat list:
+
+```dart
+// Before (no longer compiles)
+// final TextPathResult r = font.generatePath('Hi', fontSize: 24.0);
+
+// After
+final TextPathResult r = font.generateGlyphPaths('Hi', fontSize: 24.0);
+final List<PathCommand> flat = r.commands; // same semantics as the old generatePath result
+```
 
 ## Requirements
 
@@ -333,7 +374,7 @@ The [`example/`](example/) directory contains runnable examples (01–05 via `da
 
 | File | Description |
 |---|---|
-| [`01_basic_usage.dart`](example/01_basic_usage.dart) | Core API: `generatePath()` + `PathCommand` iteration + `measureText()` |
+| [`01_basic_usage.dart`](example/01_basic_usage.dart) | Core API: `generateGlyphPaths()` + `PathCommand` iteration + `measureText()` |
 | [`02_svg_export.dart`](example/02_svg_export.dart) | SVG output via `toSvgPathData()` — Latin and CJK text in one script |
 | [`03_pdf_content_stream.dart`](example/03_pdf_content_stream.dart) | Built-in PDF operator export via `toPdfContentStream()` |
 | [`04_multiline_layout.dart`](example/04_multiline_layout.dart) | Multi-line layout with left / center / right alignment using `TextLayout` |

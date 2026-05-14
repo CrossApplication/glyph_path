@@ -3,17 +3,32 @@ import 'package:test/test.dart';
 import 'package:glyph_path/src/path_commands.dart';
 import 'package:glyph_path/src/exporters/json_exporter.dart';
 
-TextPathResult _result(List<PathCommand> commands) => TextPathResult(
-      commands: commands,
-      unitsPerEm: 1000,
-      ascender: 800,
-      descender: -200,
-    );
+TextPathResult _makeResult(List<PathCommand> commands) {
+  final Contour c = Contour(
+    commands: List<PathCommand>.unmodifiable(commands),
+    winding: WindingDirection.clockwise,
+    signedArea: 0.0,
+  );
+  final GlyphPathResult g = GlyphPathResult(
+    contours: <Contour>[c],
+    positionX: 0.0,
+    advanceWidth: 0.0,
+    bounds: const GlyphBounds.zero(),
+    sourceText: '',
+  );
+  return TextPathResult(
+    glyphs: <GlyphPathResult>[g],
+    unitsPerEm: 1000,
+    ascender: 800,
+    descender: -200,
+  );
+}
 
 void main() {
   group('toJson', () {
     test('MoveTo is converted to correct map', () {
-      final TextPathResult result = _result(<PathCommand>[MoveTo(10.0, 20.0)]);
+      final TextPathResult result =
+          _makeResult(<PathCommand>[MoveTo(10.0, 20.0)]);
       expect(
         result.toJson(),
         equals(<Map<String, Object>>[
@@ -23,7 +38,8 @@ void main() {
     });
 
     test('LineTo is converted to correct map', () {
-      final TextPathResult result = _result(<PathCommand>[LineTo(30.0, 40.0)]);
+      final TextPathResult result =
+          _makeResult(<PathCommand>[LineTo(30.0, 40.0)]);
       expect(
         result.toJson(),
         equals(<Map<String, Object>>[
@@ -34,7 +50,7 @@ void main() {
 
     test('QuadTo is converted to correct map', () {
       final TextPathResult result =
-          _result(<PathCommand>[QuadTo(5.0, 10.0, 20.0, 30.0)]);
+          _makeResult(<PathCommand>[QuadTo(5.0, 10.0, 20.0, 30.0)]);
       expect(
         result.toJson(),
         equals(<Map<String, Object>>[
@@ -51,7 +67,7 @@ void main() {
 
     test('CubicTo is converted to correct map', () {
       final TextPathResult result =
-          _result(<PathCommand>[CubicTo(1.0, 2.0, 3.0, 4.0, 5.0, 6.0)]);
+          _makeResult(<PathCommand>[CubicTo(1.0, 2.0, 3.0, 4.0, 5.0, 6.0)]);
       expect(
         result.toJson(),
         equals(<Map<String, Object>>[
@@ -69,7 +85,7 @@ void main() {
     });
 
     test('ClosePath is converted to correct map', () {
-      final TextPathResult result = _result(<PathCommand>[ClosePath()]);
+      final TextPathResult result = _makeResult(<PathCommand>[ClosePath()]);
       expect(
         result.toJson(),
         equals(<Map<String, String>>[
@@ -79,12 +95,12 @@ void main() {
     });
 
     test('empty commands returns empty list', () {
-      final TextPathResult result = _result(<PathCommand>[]);
+      final TextPathResult result = _makeResult(<PathCommand>[]);
       expect(result.toJson(), isEmpty);
     });
 
     test('order is preserved', () {
-      final TextPathResult result = _result(
+      final TextPathResult result = _makeResult(
         <PathCommand>[MoveTo(0.0, 0.0), LineTo(10.0, 0.0), ClosePath()],
       );
       final List<Map<String, dynamic>> json = result.toJson();

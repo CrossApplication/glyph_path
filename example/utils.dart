@@ -40,7 +40,7 @@ String _buildSvg(TextPathResult result) {
           :final double controlX,
           :final double controlY,
           :final double x,
-          :final double y,
+          :final double y
         ):
         track(controlX, controlY);
         track(x, y);
@@ -50,7 +50,7 @@ String _buildSvg(TextPathResult result) {
           :final double control2X,
           :final double control2Y,
           :final double x,
-          :final double y,
+          :final double y
         ):
         track(control1X, control1Y);
         track(control2X, control2Y);
@@ -78,6 +78,46 @@ String _buildSvg(TextPathResult result) {
 
 String _fmtNum(double v) =>
     v == v.truncateToDouble() ? v.toInt().toString() : v.toStringAsFixed(2);
+
+String _fmtCoord(double v) {
+  String s = v.toStringAsFixed(4);
+  if (s.contains('.')) {
+    s = s.replaceAll(RegExp(r'0+$'), '');
+    s = s.replaceAll(RegExp(r'\.$'), '');
+  }
+  return s;
+}
+
+String _commandsToSvgPathData(List<PathCommand> commands) {
+  if (commands.isEmpty) return '';
+  return commands
+      .map(
+        (PathCommand cmd) => switch (cmd) {
+          MoveTo(:final double x, :final double y) =>
+            'M ${_fmtCoord(x)} ${_fmtCoord(y)}',
+          LineTo(:final double x, :final double y) =>
+            'L ${_fmtCoord(x)} ${_fmtCoord(y)}',
+          QuadTo(
+            :final double controlX,
+            :final double controlY,
+            :final double x,
+            :final double y
+          ) =>
+            'Q ${_fmtCoord(controlX)} ${_fmtCoord(controlY)} ${_fmtCoord(x)} ${_fmtCoord(y)}',
+          CubicTo(
+            :final double control1X,
+            :final double control1Y,
+            :final double control2X,
+            :final double control2Y,
+            :final double x,
+            :final double y
+          ) =>
+            'C ${_fmtCoord(control1X)} ${_fmtCoord(control1Y)} ${_fmtCoord(control2X)} ${_fmtCoord(control2Y)} ${_fmtCoord(x)} ${_fmtCoord(y)}',
+          ClosePath() => 'Z',
+        },
+      )
+      .join(' ');
+}
 
 /// Writes [result] as an SVG file to [outputPath].
 ///
@@ -120,7 +160,7 @@ String _buildSvgFromLayout(TextLayoutResult result) {
             :final double controlX,
             :final double controlY,
             :final double x,
-            :final double y,
+            :final double y
           ):
           track(controlX, b - controlY);
           track(x, b - y);
@@ -147,21 +187,14 @@ String _buildSvgFromLayout(TextLayoutResult result) {
 
   final StringBuffer buf = StringBuffer()
     ..writeln('<?xml version="1.0" encoding="UTF-8"?>')
-    ..write(
-      '<svg xmlns="http://www.w3.org/2000/svg"'
-      ' width="$w" height="$h" viewBox="0 0 $w $h"'
-      ' fill="none" stroke="black" stroke-width="1">\n',
-    );
+    ..write('<svg xmlns="http://www.w3.org/2000/svg"'
+        ' width="$w" height="$h" viewBox="0 0 $w $h"'
+        ' fill="none" stroke="black" stroke-width="1">\n');
 
   for (final TextLineResult line in result.lines) {
     if (line.commands.isEmpty) continue;
     final String baselineSvgY = _fmtNum(line.baselineY - minSvgY + _margin);
-    final String pathData = TextPathResult(
-      commands: line.commands,
-      unitsPerEm: result.unitsPerEm,
-      ascender: result.ascender,
-      descender: result.descender,
-    ).toSvgPathData();
+    final String pathData = _commandsToSvgPathData(line.commands);
     buf.writeln('  <g transform="translate($tx, $baselineSvgY) scale(1, -1)">');
     buf.writeln('    <path d="$pathData"/>');
     buf.writeln('  </g>');

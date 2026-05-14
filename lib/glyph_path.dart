@@ -1,7 +1,7 @@
 /// Pure Dart package for parsing TrueType/OpenType fonts and generating text path commands.
 ///
 /// The main entry point is [FontParser.parse], which accepts raw font bytes and returns
-/// a [FontParser] that can generate [TextPathResult] values via [FontParser.generatePath].
+/// a [FontParser] that can generate [TextPathResult] values via [FontParser.generateGlyphPaths].
 library glyph_path;
 
 export 'src/path_commands.dart';

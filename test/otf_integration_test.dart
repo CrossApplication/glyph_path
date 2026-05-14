@@ -26,15 +26,18 @@ void main() {
       expect(() => FontParser.parse(cidBytes), returnsNormally);
     });
 
-    test('generatePath returns non-empty commands for hiragana', () {
+    test('generateGlyphPaths returns non-empty commands for hiragana', () {
       final FontParser cidFont = FontParser.parse(cidBytes);
-      final TextPathResult result = cidFont.generatePath('あ', fontSize: 24.0);
+      final TextPathResult result =
+          cidFont.generateGlyphPaths('あ', fontSize: 24.0);
       expect(result.commands, isNotEmpty);
     });
 
-    test('generatePath produces MoveTo as first command for CJK glyph', () {
+    test('generateGlyphPaths produces MoveTo as first command for CJK glyph',
+        () {
       final FontParser cidFont = FontParser.parse(cidBytes);
-      final TextPathResult result = cidFont.generatePath('あ', fontSize: 24.0);
+      final TextPathResult result =
+          cidFont.generateGlyphPaths('あ', fontSize: 24.0);
       expect(result.commands.first, isA<MoveTo>());
     });
   });
@@ -45,24 +48,28 @@ void main() {
     });
 
     // STIXSizThreeSymBol is a bracket/delimiter symbol font; use chars it actually contains.
-    test('generatePath returns non-empty commands for brackets', () {
-      final TextPathResult result = font.generatePath('({[', fontSize: 24.0);
+    test('generateGlyphPaths returns non-empty commands for brackets', () {
+      final TextPathResult result =
+          font.generateGlyphPaths('({[', fontSize: 24.0);
       expect(result.commands, isNotEmpty);
     });
 
-    test('generatePath unitsPerEm is valid (> 0)', () {
-      final TextPathResult result = font.generatePath('(', fontSize: 24.0);
+    test('generateGlyphPaths unitsPerEm is valid (> 0)', () {
+      final TextPathResult result =
+          font.generateGlyphPaths('(', fontSize: 24.0);
       expect(result.unitsPerEm, greaterThan(0));
     });
 
-    test('generatePath produces MoveTo as first command', () {
-      final TextPathResult result = font.generatePath('(', fontSize: 12.0);
+    test('generateGlyphPaths produces MoveTo as first command', () {
+      final TextPathResult result =
+          font.generateGlyphPaths('(', fontSize: 12.0);
       expect(result.commands, isNotEmpty);
       expect(result.commands.first, isA<MoveTo>());
     });
 
     test('toSvgPathData returns non-empty string with M and C tokens', () {
-      final TextPathResult result = font.generatePath('({', fontSize: 24.0);
+      final TextPathResult result =
+          font.generateGlyphPaths('({', fontSize: 24.0);
       final String svg = result.toSvgPathData();
       expect(svg, isNotEmpty);
       expect(svg, contains('M'));

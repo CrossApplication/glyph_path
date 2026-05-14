@@ -14,8 +14,9 @@ void main() {
 
   final FontParser font = FontParser.parse(fontFile.readAsBytesSync());
 
-  // --- generatePath: iterate PathCommand subtypes ---
-  final TextPathResult result = font.generatePath(_text, fontSize: _fontSize);
+  // --- generateGlyphPaths: iterate PathCommand subtypes ---
+  final TextPathResult result =
+      font.generateGlyphPaths(_text, fontSize: _fontSize);
 
   final Map<String, int> counts = <String, int>{};
   for (final PathCommand cmd in result.commands) {
@@ -29,7 +30,7 @@ void main() {
     counts[type] = (counts[type] ?? 0) + 1;
   }
 
-  stdout.writeln('generatePath("$_text", fontSize: $_fontSize)');
+  stdout.writeln('generateGlyphPaths("$_text", fontSize: $_fontSize)');
   stdout.writeln('  total commands : ${result.commands.length}');
   for (final MapEntry<String, int> e in counts.entries) {
     stdout.writeln('  ${e.key.padRight(10)}: ${e.value}');

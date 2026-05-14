@@ -14,10 +14,8 @@ const String _sampleText = 'The quick brown fox jumps over the lazy dog. '
 void main() {
   final File fontFile = File(_fontPath);
   if (!fontFile.existsSync()) {
-    stderr.writeln(
-      'Error: font not found at $_fontPath\n'
-      'This example requires the Noto Sans font file at $_fontPath.',
-    );
+    stderr.writeln('Error: font not found at $_fontPath\n'
+        'This example requires the Noto Sans font file at $_fontPath.');
     exit(1);
   }
 
@@ -43,14 +41,8 @@ void main() {
     alignment: TextAlign.right,
   );
 
-  final TextLayoutResult combined = _mergeLayouts(
-    <TextLayoutResult>[
-      left,
-      center,
-      right,
-    ],
-    gap: _sectionGap,
-  );
+  final TextLayoutResult combined =
+      _mergeLayouts(<TextLayoutResult>[left, center, right], gap: _sectionGap);
   writeSvgFromLayout(_outputPath, combined);
   stdout.writeln('Written: $_outputPath');
 }
@@ -67,7 +59,8 @@ TextLayoutResult _mergeLayouts(
     for (final TextLineResult line in r.lines) {
       merged.add(
         TextLineResult(
-          commands: line.commands,
+          glyphs: line.glyphs,
+          alignmentOffset: line.alignmentOffset,
           baselineY: line.baselineY + yOffset,
           lineWidth: line.lineWidth,
         ),

@@ -37,6 +37,220 @@ class Contour {
   /// absolute area than inner counters (holes). This is useful for morphing workflows
   /// that need to match corresponding contours across glyphs.
   final double signedArea;
+
+  /// Returns a new [Contour] that traces the same closed outline in the opposite
+  /// direction.
+  ///
+  /// The algorithm:
+  /// 1. Strip the leading [MoveTo] and trailing [ClosePath].
+  /// 2. Reverse the remaining segment list.
+  /// 3. For each [CubicTo], swap control points (c1↔c2).
+  /// 4. Prepend a [MoveTo] at the former last on-curve endpoint.
+  /// 5. Append a [ClosePath].
+  ///
+  /// [winding] is flipped and [signedArea] is negated.
+  Contour reversed() {
+    // Collect interior segments (strip MoveTo at front and ClosePath at back).
+    final List<PathCommand> interior =
+        commands.skip(1).where((PathCommand cmd) => cmd is! ClosePath).toList();
+
+    // The new starting point is the endpoint of the last interior segment
+    // (or the original MoveTo point if there are no interior segments).
+    final MoveTo originalMoveTo = commands.first as MoveTo;
+    final double newStartX;
+    final double newStartY;
+    if (interior.isEmpty) {
+      newStartX = originalMoveTo.x;
+      newStartY = originalMoveTo.y;
+    } else {
+      final PathCommand last = interior.last;
+      if (last is LineTo) {
+        newStartX = last.x;
+        newStartY = last.y;
+      } else if (last is QuadTo) {
+        newStartX = last.x;
+        newStartY = last.y;
+      } else if (last is CubicTo) {
+        newStartX = last.x;
+        newStartY = last.y;
+      } else {
+        newStartX = originalMoveTo.x;
+        newStartY = originalMoveTo.y;
+      }
+    }
+
+    // Build reversed segment list.
+    // Each segment travels from the endpoint of the previous segment (or the new
+    // MoveTo) back to the start of the original segment.
+    // Endpoints in order (original): p0=MoveTo, p1, p2, ... pN (last interior end)
+    // Reversed order: pN→p(N-1)→...→p0
+    final List<PathCommand> reversed = <PathCommand>[];
+    // Walk interior backwards; the "previous endpoint" in reversed order is the
+    // endpoint of the command that precedes the current command in the original list.
+    final List<({double x, double y})> endpoints = <({double x, double y})>[
+      (x: originalMoveTo.x, y: originalMoveTo.y),
+    ];
+    for (final PathCommand cmd in interior) {
+      if (cmd is LineTo) {
+        endpoints.add((x: cmd.x, y: cmd.y));
+      } else if (cmd is QuadTo) {
+        endpoints.add((x: cmd.x, y: cmd.y));
+      } else if (cmd is CubicTo) {
+        endpoints.add((x: cmd.x, y: cmd.y));
+      }
+    }
+    // endpoints[0] = p0 (original MoveTo), endpoints[i] = endpoint of interior[i-1]
+    // Reversed: for i from interior.length-1 down to 0:
+    //   new segment endpoint = endpoints[i]   (original start of this segment)
+    for (int i = interior.length - 1; i >= 0; i--) {
+      final PathCommand cmd = interior[i];
+      final double toX = endpoints[i].x;
+      final double toY = endpoints[i].y;
+      if (cmd is LineTo) {
+        reversed.add(LineTo(toX, toY));
+      } else if (cmd is QuadTo) {
+        reversed.add(QuadTo(cmd.controlX, cmd.controlY, toX, toY));
+      } else if (cmd is CubicTo) {
+        // Swap c1 and c2 to preserve tangent directions.
+        reversed.add(
+          CubicTo(
+            cmd.control2X,
+            cmd.control2Y,
+            cmd.control1X,
+            cmd.control1Y,
+            toX,
+            toY,
+          ),
+        );
+      }
+    }
+
+    final List<PathCommand> newCommands = <PathCommand>[
+      MoveTo(newStartX, newStartY),
+      ...reversed,
+      ClosePath(),
+    ];
+
+    final WindingDirection newWinding = winding == WindingDirection.clockwise
+        ? WindingDirection.counterClockwise
+        : WindingDirection.clockwise;
+
+    return Contour(
+      commands: List<PathCommand>.unmodifiable(newCommands),
+      winding: newWinding,
+      signedArea: -signedArea,
+    );
+  }
+
+  /// Returns a new [Contour] whose starting on-curve vertex is shifted by
+  /// [shift] positions (cyclic, modulo the number of on-curve vertices).
+  ///
+  /// On-curve vertices are the [MoveTo] origin (index 0) plus the endpoint of
+  /// each [LineTo], [QuadTo], and [CubicTo] in order. Control points are not
+  /// counted. [shift] is taken modulo the vertex count.
+  ///
+  /// [winding] and [signedArea] are preserved unchanged.
+  Contour rotated(int shift) {
+    // Collect interior segments (strip MoveTo and ClosePath).
+    final List<PathCommand> interior =
+        commands.skip(1).where((PathCommand cmd) => cmd is! ClosePath).toList();
+
+    if (interior.isEmpty) return this;
+
+    // Collect on-curve vertex indices within the interior list, plus the
+    // implicit index -1 for the MoveTo itself.
+    final List<int> vertexIndices = <int>[];
+    for (int i = 0; i < interior.length; i++) {
+      final PathCommand cmd = interior[i];
+      if (cmd is LineTo || cmd is QuadTo || cmd is CubicTo) {
+        vertexIndices.add(i);
+      }
+    }
+
+    final int vertexCount = 1 + vertexIndices.length; // +1 for MoveTo vertex
+    final int effectiveShift = shift % vertexCount;
+
+    if (effectiveShift == 0) return this;
+
+    // The new MoveTo is the on-curve endpoint of:
+    //   - effectiveShift == 0: MoveTo (handled above)
+    //   - effectiveShift >= 1: interior[vertexIndices[effectiveShift - 1]]
+    final int pivotInteriorIndex = vertexIndices[effectiveShift - 1];
+    final PathCommand pivotCmd = interior[pivotInteriorIndex];
+    final double newStartX;
+    final double newStartY;
+    if (pivotCmd is LineTo) {
+      newStartX = pivotCmd.x;
+      newStartY = pivotCmd.y;
+    } else if (pivotCmd is QuadTo) {
+      newStartX = pivotCmd.x;
+      newStartY = pivotCmd.y;
+    } else if (pivotCmd is CubicTo) {
+      newStartX = pivotCmd.x;
+      newStartY = pivotCmd.y;
+    } else {
+      return this;
+    }
+
+    // Rotate the segment list: segments after the pivot come first (wrapped),
+    // then the segments up to and including the pivot.
+    // The original MoveTo vertex also becomes the endpoint of a new segment
+    // that leads back to it.
+    //
+    // Original: [MoveTo(p0), s0, s1, ..., s(pivot), s(pivot+1), ..., sN, Close]
+    // Rotated:  [MoveTo(p_pivot),
+    //            s(pivot+1), ..., sN,
+    //            <new segment to p0 from sN>,   ← actually sN endpoint == last orig
+    //            s0, ..., s(pivot),
+    //            ClosePath]
+    //
+    // The wrap segment connects the end of `sN` to `p0` (original MoveTo).
+    // Since `sN` is the last interior segment, the wrap segment type mirrors
+    // the original closing: we simply insert the MoveTo as a LineTo and attach
+    // any remaining segments.
+    //
+    // Simpler: expand ClosePath to explicit LineTo(p0), then rotate the
+    // expanded interior ring, then re-wrap.
+
+    final MoveTo originalMoveTo = commands.first as MoveTo;
+
+    // Expanded interior: interior segments + explicit LineTo back to p0.
+    final List<PathCommand> expanded = <PathCommand>[
+      ...interior,
+      LineTo(originalMoveTo.x, originalMoveTo.y),
+    ];
+
+    // effectiveShift segments come from the start of the expanded list to the
+    // new starting point. The pivot is at vertexIndices[effectiveShift - 1],
+    // which is index pivotInteriorIndex in `interior`.
+    // In `expanded`, that same index applies.
+    final int splitAt = pivotInteriorIndex + 1; // rotate after this index
+    final List<PathCommand> rotatedInterior = <PathCommand>[
+      ...expanded.sublist(splitAt),
+      ...expanded.sublist(0, splitAt),
+    ];
+
+    // Remove the trailing element if it became a LineTo to the new start
+    // (i.e. the explicit close-to-newStart is redundant when we add ClosePath).
+    // Actually: the last element is the segment that arrives at the new start,
+    // which is now the MoveTo. Remove it.
+    final List<PathCommand> newInterior = rotatedInterior.sublist(
+      0,
+      rotatedInterior.length - 1,
+    );
+
+    final List<PathCommand> newCommands = <PathCommand>[
+      MoveTo(newStartX, newStartY),
+      ...newInterior,
+      ClosePath(),
+    ];
+
+    return Contour(
+      commands: List<PathCommand>.unmodifiable(newCommands),
+      winding: winding,
+      signedArea: signedArea,
+    );
+  }
 }
 
 /// Computes winding direction and signed area in a single shoelace pass.
@@ -245,6 +459,80 @@ class CubicTo extends PathCommand {
 /// Closes the current sub-path by drawing a line back to the most recent [MoveTo].
 class ClosePath extends PathCommand {}
 
+/// Geometric transform operations on a list of path commands.
+///
+/// Implemented via exhaustive `switch` on the sealed [PathCommand] hierarchy so
+/// the compiler enforces coverage when new subtypes are added. The original list
+/// is never mutated; each method returns a new list.
+extension PathCommandListTransform on List<PathCommand> {
+  /// Returns a new list with every coordinate shifted by ([dx], [dy]).
+  ///
+  /// [ClosePath] commands are returned unchanged. When [dy] is omitted it
+  /// defaults to `0.0`, so only the X axis is shifted.
+  List<PathCommand> translate(double dx, [double dy = 0.0]) {
+    return map(
+      (PathCommand cmd) => switch (cmd) {
+        MoveTo(:final double x, :final double y) => MoveTo(x + dx, y + dy),
+        LineTo(:final double x, :final double y) => LineTo(x + dx, y + dy),
+        QuadTo(
+          :final double controlX,
+          :final double controlY,
+          :final double x,
+          :final double y,
+        ) =>
+          QuadTo(controlX + dx, controlY + dy, x + dx, y + dy),
+        CubicTo(
+          :final double control1X,
+          :final double control1Y,
+          :final double control2X,
+          :final double control2Y,
+          :final double x,
+          :final double y,
+        ) =>
+          CubicTo(
+            control1X + dx,
+            control1Y + dy,
+            control2X + dx,
+            control2Y + dy,
+            x + dx,
+            y + dy,
+          ),
+        ClosePath() => ClosePath(),
+      },
+    ).toList();
+  }
+
+  /// Returns a new list with all Y coordinates negated (X unchanged).
+  ///
+  /// Useful for converting from font Y-up coordinates to screen Y-down
+  /// coordinates. [ClosePath] commands are returned unchanged.
+  List<PathCommand> flipY() {
+    return map(
+      (PathCommand cmd) => switch (cmd) {
+        MoveTo(:final double x, :final double y) => MoveTo(x, -y),
+        LineTo(:final double x, :final double y) => LineTo(x, -y),
+        QuadTo(
+          :final double controlX,
+          :final double controlY,
+          :final double x,
+          :final double y,
+        ) =>
+          QuadTo(controlX, -controlY, x, -y),
+        CubicTo(
+          :final double control1X,
+          :final double control1Y,
+          :final double control2X,
+          :final double control2Y,
+          :final double x,
+          :final double y,
+        ) =>
+          CubicTo(control1X, -control1Y, control2X, -control2Y, x, -y),
+        ClosePath() => ClosePath(),
+      },
+    ).toList();
+  }
+}
+
 /// Axis-aligned bounding box of a single glyph in scaled font units.
 ///
 /// All coordinate values are in the same units as [PathCommand] coordinates
@@ -326,18 +614,26 @@ class GlyphPathResult {
   final String sourceText;
 }
 
-/// Holds the complete set of path commands for a rendered text string.
+/// Holds the complete set of path data for a rendered text string.
+///
+/// Returned by [FontParser.generateGlyphPaths]. Contains per-glyph data in
+/// [glyphs] and font metrics in [unitsPerEm], [ascender], and [descender].
+/// The flat [commands] getter translates each glyph's local commands by its
+/// [GlyphPathResult.positionX] into a single text-line coordinate space.
 class TextPathResult {
-  /// Creates a [TextPathResult] with the given path data and font metrics.
+  /// Creates a [TextPathResult] with per-glyph data and font metrics.
   TextPathResult({
-    required this.commands,
+    required this.glyphs,
     required this.unitsPerEm,
     required this.ascender,
     required this.descender,
   });
 
-  /// Ordered list of drawing commands that reproduce the text outline.
-  final List<PathCommand> commands;
+  /// Per-glyph path data in visual left-to-right order.
+  ///
+  /// Each entry is in glyph-local coordinates. Use [GlyphPathResult.positionX]
+  /// to obtain the glyph's absolute offset in the text line.
+  final List<GlyphPathResult> glyphs;
 
   /// Design units per em square, used to scale coordinates to pixel sizes.
   final double unitsPerEm;
@@ -347,4 +643,18 @@ class TextPathResult {
 
   /// Typographic descender depth in design units (typically negative).
   final double descender;
+
+  /// All path commands for the full text string in a single coordinate space.
+  ///
+  /// Equivalent to concatenating each glyph's [GlyphPathResult.commands]
+  /// translated by its [GlyphPathResult.positionX]. Each call allocates a
+  /// new list.
+  List<PathCommand> get commands {
+    if (glyphs.isEmpty) return <PathCommand>[];
+    final List<PathCommand> result = <PathCommand>[];
+    for (final GlyphPathResult g in glyphs) {
+      result.addAll(g.commands.translate(g.positionX));
+    }
+    return result;
+  }
 }

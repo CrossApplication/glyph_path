@@ -349,9 +349,8 @@ void main() {
   });
 
   group('TextLineResult construction', () {
-    test('can be constructed with empty commands', () {
+    test('commands getter returns empty when glyphs is empty', () {
       const TextLineResult line = TextLineResult(
-        commands: <PathCommand>[],
         baselineY: 0.0,
         lineWidth: 0.0,
       );
@@ -360,13 +359,12 @@ void main() {
       expect(line.lineWidth, equals(0.0));
     });
 
-    test('can be constructed with non-empty commands', () {
-      final TextLineResult line = TextLineResult(
-        commands: <PathCommand>[MoveTo(0, 0)],
+    test('can be constructed with non-zero baselineY and lineWidth', () {
+      const TextLineResult line = TextLineResult(
         baselineY: 10.0,
         lineWidth: 5.0,
       );
-      expect(line.commands, hasLength(1));
+      expect(line.commands, isEmpty);
       expect(line.baselineY, equals(10.0));
       expect(line.lineWidth, equals(5.0));
     });

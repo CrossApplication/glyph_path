@@ -16,21 +16,13 @@ enum TextAlign {
 
 /// Result for a single rendered line of text.
 class TextLineResult {
-  /// Creates a [TextLineResult] with the given path data and metrics.
+  /// Creates a [TextLineResult] with the given metrics and per-glyph data.
   const TextLineResult({
-    required this.commands,
     required this.baselineY,
     required this.lineWidth,
     this.glyphs = const <GlyphPathResult>[],
     this.alignmentOffset = 0.0,
   });
-
-  /// Path commands in baseline-relative coordinates (y=0 at the baseline).
-  ///
-  /// Alignment is baked into the x-coordinates of these commands.
-  /// Each command's absolute x equals the corresponding glyph's
-  /// `positionX + alignmentOffset` added to its glyph-local x coordinate.
-  final List<PathCommand> commands;
 
   /// Vertical offset of this line's baseline from the top of the text block.
   final double baselineY;
@@ -53,6 +45,19 @@ class TextLineResult {
   ///
   /// Absolute x of a glyph: `glyph.positionX + alignmentOffset`.
   final double alignmentOffset;
+
+  /// Path commands in baseline-relative coordinates (y=0 at the baseline).
+  ///
+  /// Each glyph's local commands are translated by `positionX + alignmentOffset`.
+  /// Each call allocates a new list.
+  List<PathCommand> get commands {
+    if (glyphs.isEmpty) return <PathCommand>[];
+    final List<PathCommand> result = <PathCommand>[];
+    for (final GlyphPathResult g in glyphs) {
+      result.addAll(g.commands.translate(g.positionX + alignmentOffset));
+    }
+    return result;
+  }
 }
 
 /// Result of laying out a multi-line text string.
@@ -153,13 +158,15 @@ class TextLayout {
         lineGlyphs.add(<GlyphPathResult>[]);
         lineWidths.add(0.0);
       } else {
-        final List<GlyphPathResult> glyphs = _font.generateGlyphPaths(
-          lineText,
-          fontSize: fontSize,
-          kerning: kerning,
-          ligatures: ligatures,
-          normalizeToCubic: normalizeToCubic,
-        );
+        final List<GlyphPathResult> glyphs = _font
+            .generateGlyphPaths(
+              lineText,
+              fontSize: fontSize,
+              kerning: kerning,
+              ligatures: ligatures,
+              normalizeToCubic: normalizeToCubic,
+            )
+            .glyphs;
         lineGlyphs.add(glyphs);
         lineWidths.add(
           glyphs.isEmpty
@@ -189,52 +196,8 @@ class TextLayout {
         TextAlign.right => referenceWidth - lineWidth,
       };
 
-      // Reconstruct commands: each glyph's local commands offset by
-      // positionX + alignmentOffset.
-      final List<PathCommand> commands = <PathCommand>[];
-      for (final GlyphPathResult glyph in glyphs) {
-        final double dx = glyph.positionX + offset;
-        if (dx == 0.0) {
-          commands.addAll(glyph.commands);
-        } else {
-          for (final PathCommand cmd in glyph.commands) {
-            commands.add(
-              switch (cmd) {
-                MoveTo(:final double x, :final double y) => MoveTo(x + dx, y),
-                LineTo(:final double x, :final double y) => LineTo(x + dx, y),
-                QuadTo(
-                  :final double controlX,
-                  :final double controlY,
-                  :final double x,
-                  :final double y,
-                ) =>
-                  QuadTo(controlX + dx, controlY, x + dx, y),
-                CubicTo(
-                  :final double control1X,
-                  :final double control1Y,
-                  :final double control2X,
-                  :final double control2Y,
-                  :final double x,
-                  :final double y,
-                ) =>
-                  CubicTo(
-                    control1X + dx,
-                    control1Y,
-                    control2X + dx,
-                    control2Y,
-                    x + dx,
-                    y,
-                  ),
-                ClosePath() => ClosePath(),
-              },
-            );
-          }
-        }
-      }
-
       lines.add(
         TextLineResult(
-          commands: commands,
           baselineY: baselineY,
           lineWidth: lineWidth,
           glyphs: glyphs,
