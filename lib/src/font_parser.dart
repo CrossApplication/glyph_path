@@ -411,20 +411,31 @@ class FontParser {
   /// Use [GlyphPathResult.positionX] to obtain each glyph's absolute offset in
   /// the text line.
   ///
+  /// **fontSize behaviour:**
+  /// - When [fontSize] is a non-null `double`, all coordinate values
+  ///   (commands, [GlyphPathResult.positionX], [GlyphPathResult.advanceWidth],
+  ///   [GlyphPathResult.bounds]) are multiplied by `fontSize / unitsPerEm`.
+  /// - When [fontSize] is `null`, coordinates are returned in raw font design
+  ///   units (scale factor = 1.0). This is intended for layout engines and
+  ///   morphing workflows that need scale-independent shape data. To normalise
+  ///   to the em-square, divide each coordinate by [FontMetrics.unitsPerEm]
+  ///   (i.e. `coord / font.metrics.unitsPerEm`).
+  ///
   /// When [normalizeToCubic] is `true` (the default), all [QuadTo] commands are
   /// converted to geometrically equivalent [CubicTo] commands using the
   /// 2/3-interpolation formula, making TrueType and CFF output type-uniform.
   /// Pass `normalizeToCubic: false` to retain the original quadratic commands.
   List<GlyphPathResult> generateGlyphPaths(
     String text, {
-    required double fontSize,
+    double? fontSize,
     bool kerning = true,
     bool ligatures = true,
     bool normalizeToCubic = true,
   }) {
     if (text.isEmpty) return <GlyphPathResult>[];
 
-    final double scale = fontSize / _head.unitsPerEm.toDouble();
+    final double scale =
+        fontSize != null ? fontSize / _head.unitsPerEm.toDouble() : 1.0;
     final List<GlyphPathResult> results = <GlyphPathResult>[];
     double cursorX = 0.0;
 
@@ -489,10 +500,15 @@ class FontParser {
       current.add(cmd);
       if (cmd is ClosePath) {
         if (current.isNotEmpty && current.first is MoveTo) {
+          final (
+            :WindingDirection winding,
+            :double signedArea,
+          ) = computeWindingResult(current);
           contours.add(
             Contour(
               commands: List<PathCommand>.unmodifiable(current),
-              winding: computeWindingDirection(current),
+              winding: winding,
+              signedArea: signedArea,
             ),
           );
         }

@@ -19,16 +19,20 @@ void main() {
   // Group 2: Contour class (Task 1.1)
   // -------------------------------------------------------------------------
   group('Contour', () {
-    test('stores commands and winding fields', () {
+    test('stores commands, winding, and signedArea fields', () {
       final List<PathCommand> commands = <PathCommand>[
         MoveTo(0, 0),
         LineTo(10, 0),
         ClosePath(),
       ];
-      final Contour contour =
-          Contour(commands: commands, winding: WindingDirection.clockwise);
+      final Contour contour = Contour(
+        commands: commands,
+        winding: WindingDirection.clockwise,
+        signedArea: 0.0,
+      );
       expect(contour.commands, equals(commands));
       expect(contour.winding, equals(WindingDirection.clockwise));
+      expect(contour.signedArea, equals(0.0));
     });
 
     test('commands can start with MoveTo and end with ClosePath', () {
@@ -38,10 +42,99 @@ void main() {
         LineTo(10, 10),
         ClosePath(),
       ];
-      final Contour contour =
-          Contour(commands: commands, winding: WindingDirection.clockwise);
+      final Contour contour = Contour(
+        commands: commands,
+        winding: WindingDirection.clockwise,
+        signedArea: 50.0,
+      );
       expect(contour.commands.first, isA<MoveTo>());
       expect(contour.commands.last, isA<ClosePath>());
+    });
+  });
+
+  // -------------------------------------------------------------------------
+  // Group 4: signedArea field (Task 1.4)
+  // -------------------------------------------------------------------------
+  group('signedArea', () {
+    test('clockwise triangle has positive signedArea', () {
+      // (0,0) → (10,0) → (0,10) → close: CW triangle
+      // Shoelace sum = 100, signedArea = 50.0
+      final List<PathCommand> commands = <PathCommand>[
+        MoveTo(0, 0),
+        LineTo(10, 0),
+        LineTo(0, 10),
+        ClosePath(),
+      ];
+      final (:WindingDirection winding, :double signedArea) =
+          computeWindingResult(commands);
+      expect(winding, equals(WindingDirection.clockwise));
+      expect(signedArea, greaterThan(0.0));
+      expect(signedArea, closeTo(50.0, 0.001));
+    });
+
+    test('counter-clockwise triangle has negative signedArea', () {
+      // (0,0) → (0,10) → (10,0) → close: CCW triangle
+      // Shoelace sum = -100, signedArea = -50.0
+      final List<PathCommand> commands = <PathCommand>[
+        MoveTo(0, 0),
+        LineTo(0, 10),
+        LineTo(10, 0),
+        ClosePath(),
+      ];
+      final (:WindingDirection winding, :double signedArea) =
+          computeWindingResult(commands);
+      expect(winding, equals(WindingDirection.counterClockwise));
+      expect(signedArea, lessThan(0.0));
+      expect(signedArea, closeTo(-50.0, 0.001));
+    });
+
+    test('signedArea sign is consistent with WindingDirection.clockwise', () {
+      final List<PathCommand> cwCommands = <PathCommand>[
+        MoveTo(0, 0),
+        LineTo(10, 0),
+        LineTo(0, 10),
+        ClosePath(),
+      ];
+      final (:WindingDirection winding, :double signedArea) =
+          computeWindingResult(cwCommands);
+      expect(winding, equals(WindingDirection.clockwise));
+      expect(signedArea, greaterThanOrEqualTo(0.0));
+    });
+
+    test('signedArea sign is consistent with WindingDirection.counterClockwise',
+        () {
+      final List<PathCommand> ccwCommands = <PathCommand>[
+        MoveTo(0, 0),
+        LineTo(0, 10),
+        LineTo(10, 0),
+        ClosePath(),
+      ];
+      final (:WindingDirection winding, :double signedArea) =
+          computeWindingResult(ccwCommands);
+      expect(winding, equals(WindingDirection.counterClockwise));
+      expect(signedArea, lessThan(0.0));
+    });
+
+    test('outer contour has larger absolute signedArea than inner counter', () {
+      // Outer: large clockwise square 100×100 → area = 10000.0
+      final List<PathCommand> outer = <PathCommand>[
+        MoveTo(0, 0),
+        LineTo(100, 0),
+        LineTo(100, 100),
+        LineTo(0, 100),
+        ClosePath(),
+      ];
+      // Inner: small counter-clockwise square 10×10 → area = -50.0
+      final List<PathCommand> inner = <PathCommand>[
+        MoveTo(10, 10),
+        LineTo(10, 20),
+        LineTo(20, 20),
+        LineTo(20, 10),
+        ClosePath(),
+      ];
+      final double outerArea = computeWindingResult(outer).signedArea;
+      final double innerArea = computeWindingResult(inner).signedArea;
+      expect(outerArea.abs(), greaterThan(innerArea.abs()));
     });
   });
 

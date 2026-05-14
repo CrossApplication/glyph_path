@@ -9,29 +9,44 @@ enum WindingDirection {
   counterClockwise,
 }
 
-/// A closed sub-path of a glyph outline with its computed winding direction.
+/// A closed sub-path of a glyph outline with its computed winding direction and area.
 ///
 /// [commands] begins with exactly one [MoveTo] and ends with exactly one [ClosePath].
-/// [winding] is pre-computed at construction time using the shoelace formula.
+/// [winding] and [signedArea] are pre-computed at construction time using the shoelace formula.
 class Contour {
-  /// Creates a [Contour] with the given drawing commands and winding direction.
-  const Contour({required this.commands, required this.winding});
+  /// Creates a [Contour] with the given drawing commands, winding direction, and signed area.
+  const Contour({
+    required this.commands,
+    required this.winding,
+    required this.signedArea,
+  });
 
   /// Ordered drawing commands for this sub-path in glyph-local coordinates.
   final List<PathCommand> commands;
 
   /// Orientation of the closed outline, computed from on-curve endpoints.
   final WindingDirection winding;
+
+  /// Signed area of the contour computed via the shoelace formula, divided by 2.0.
+  ///
+  /// A positive value indicates clockwise orientation; a negative value indicates
+  /// counter-clockwise orientation. The absolute value represents the geometric area
+  /// of the contour in the coordinate units of [commands].
+  ///
+  /// Use `signedArea.abs()` to compare contour sizes: outer outlines have a larger
+  /// absolute area than inner counters (holes). This is useful for morphing workflows
+  /// that need to match corresponding contours across glyphs.
+  final double signedArea;
 }
 
-/// Computes the winding direction of a closed contour using the signed-area
-/// (shoelace) formula.
+/// Computes winding direction and signed area in a single shoelace pass.
 ///
 /// Only on-curve endpoints are used (MoveTo, and the endpoint of LineTo /
 /// QuadTo / CubicTo); Bézier control points are excluded. The implicit closing
-/// segment (last point → MoveTo point) is included. A positive signed area
-/// yields [WindingDirection.clockwise]; zero area is treated as clockwise.
-WindingDirection computeWindingDirection(List<PathCommand> commands) {
+/// segment (last point → MoveTo point) is included.
+({WindingDirection winding, double signedArea}) _computeWindingResult(
+  List<PathCommand> commands,
+) {
   double sum = 0.0;
   double? firstX, firstY;
   double? prevX, prevY;
@@ -76,9 +91,31 @@ WindingDirection computeWindingDirection(List<PathCommand> commands) {
     sum += prevX * firstY - firstX * prevY;
   }
 
-  return sum >= 0
-      ? WindingDirection.clockwise
-      : WindingDirection.counterClockwise;
+  final WindingDirection winding =
+      sum >= 0 ? WindingDirection.clockwise : WindingDirection.counterClockwise;
+  return (winding: winding, signedArea: sum / 2.0);
+}
+
+/// Computes the winding direction of a closed contour using the signed-area
+/// (shoelace) formula.
+///
+/// Only on-curve endpoints are used (MoveTo, and the endpoint of LineTo /
+/// QuadTo / CubicTo); Bézier control points are excluded. The implicit closing
+/// segment (last point → MoveTo point) is included. A positive signed area
+/// yields [WindingDirection.clockwise]; zero area is treated as clockwise.
+WindingDirection computeWindingDirection(List<PathCommand> commands) {
+  return _computeWindingResult(commands).winding;
+}
+
+/// Computes both the winding direction and signed area of a closed contour.
+///
+/// Uses the same single-pass shoelace traversal as [computeWindingDirection].
+/// The [signedArea] field equals the shoelace sum divided by 2.0: positive for
+/// clockwise contours, negative for counter-clockwise contours.
+({WindingDirection winding, double signedArea}) computeWindingResult(
+  List<PathCommand> commands,
+) {
+  return _computeWindingResult(commands);
 }
 
 /// Base class for all vector path drawing commands.

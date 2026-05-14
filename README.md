@@ -32,7 +32,7 @@ vector path commands — no Flutter, no native code, no external dependencies.
 - **PDF content stream export** — `toPdfContentStream()` emits PDF path operators
 - **JSON export** — `toJson()` serialises all path commands to JSON-encodable maps
 - **Per-glyph path generation** — `generateGlyphPaths()` returns one `GlyphPathResult` per glyph with glyph-local commands (origin at 0, 0 per glyph), `positionX` for text-line placement, `advanceWidth`, tight `bounds`, and `sourceText` (useful for morphing, hit-testing, and layout)
-- **Contour decomposition with winding direction** — `GlyphPathResult.contours` is a `List<Contour>` where each `Contour` groups a closed sub-path with its pre-computed `WindingDirection` (clockwise or counter-clockwise, computed via the shoelace formula)
+- **Contour decomposition with winding direction and signed area** — `GlyphPathResult.contours` is a `List<Contour>` where each `Contour` groups a closed sub-path with its pre-computed `WindingDirection` and `signedArea` (a `double` — shoelace sum / 2; use `signedArea.abs()` to distinguish outer from inner contours by size)
 - **Font metrics** — `FontParser.metrics` returns a `FontMetrics` instance with `unitsPerEm`, `ascender`, and `descender` in design units, available without generating paths
 - **CJK / full Unicode support** — any character present in the font's cmap is rendered
 
@@ -132,9 +132,11 @@ void main() {
   final font = FontParser.parse(fontBytes);
 
   // normalizeToCubic defaults to true; pass false to keep native QuadTo curves.
+  // fontSize is double? — pass null to get raw font-unit coordinates (scale = 1.0),
+  // useful for layout engines and glyph-morphing workflows.
   final List<GlyphPathResult> glyphs = font.generateGlyphPaths(
     'Hi!',
-    fontSize: 48.0,
+    fontSize: 48.0,   // or null for raw font-unit coordinates
     kerning: true,
     ligatures: true,
   );
@@ -148,13 +150,21 @@ void main() {
     print('  commands  : ${glyph.commands.length}');
 
     // Each Contour groups a closed sub-path with its pre-computed WindingDirection
+    // and signedArea (shoelace / 2); use signedArea.abs() to match outer/inner contours.
     for (final contour in glyph.contours) {
       print('  contour: ${contour.commands.length} cmds, '
-          'winding=${contour.winding}');  // WindingDirection.clockwise / .counterClockwise
+          'winding=${contour.winding}, '       // WindingDirection.clockwise / .counterClockwise
+          'signedArea=${contour.signedArea}');  // negative = clockwise, positive = CCW
     }
   }
 }
 ```
+
+> **Tip — `fontSize: null` for raw font units:** Omitting or passing `null` for `fontSize`
+> returns coordinates in the font's own design units (scale factor = 1.0). This is ideal
+> when you need to feed raw outlines into a custom layout engine, perform
+> resolution-independent measurements, or morph glyphs before applying a scale at render
+> time.
 
 ### Multi-line layout
 
@@ -270,8 +280,9 @@ print(json);
 | `GlyphPathResult` | Output element of `FontParser.generateGlyphPaths()` — holds per-glyph `commands`, `advanceWidth`, `bounds`, and `sourceText`. |
 | `GlyphBounds` | Tight axis-aligned bounding box (`minX`, `minY`, `maxX`, `maxY`) of all coordinate and control points in a glyph's path commands. |
 | `FontMetrics` | Typographic metric values (`unitsPerEm`, `ascender`, `descender`) in design units; obtained via `FontParser.metrics` without generating paths. |
-| `Contour` | A closed sub-path of a glyph outline, grouping its `List<PathCommand>` with a pre-computed `WindingDirection`. |
+| `Contour` | A closed sub-path of a glyph outline, grouping its `List<PathCommand>` with a pre-computed `WindingDirection` (`winding`) and `signedArea` (`double`). `signedArea.abs()` gives the area in font units² — use it to distinguish outer from inner contours by size. |
 | `WindingDirection` | Enum (`clockwise` / `counterClockwise`) indicating the orientation of a `Contour`'s outline, computed via the shoelace formula. |
+| `computeWindingResult` | Low-level function that returns both `WindingDirection` and `signedArea` in a single shoelace pass over a `List<PathCommand>`; used internally to populate each `Contour`. |
 | `TextLayoutResult` | Output of `TextLayout.layout()` — holds per-line `TextLineResult` objects and the overall `totalHeight`. |
 | `PdfContentStreamExporter` | Extension on `TextPathResult`; `toPdfContentStream()` returns a PDF path operator string. |
 | `JsonExporter` | Extension on `TextPathResult`; `toJson()` returns a JSON-encodable `List<Map<String, dynamic>>`. |

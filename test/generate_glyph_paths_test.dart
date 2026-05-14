@@ -829,6 +829,66 @@ void main() {
   });
 
   // -------------------------------------------------------------------------
+  // Group: fontSize: null (font-unit coordinates)
+  // -------------------------------------------------------------------------
+  group('generateGlyphPaths fontSize null', () {
+    test('fontSize: null returns font-unit coordinates (scale = 1.0)', () {
+      // unitsPerEm = 1000, advance = 600 → advanceWidth should equal 600.0
+      final FontParser font = FontParser.parse(_buildCurvedFont());
+      final List<GlyphPathResult> results =
+          font.generateGlyphPaths('A', fontSize: null);
+      expect(results.length, equals(1));
+      expect(results[0].advanceWidth, closeTo(600.0, 0.001));
+    });
+
+    test('fontSize: null and fontSize: unitsPerEm yield equal coordinates', () {
+      final FontParser font = FontParser.parse(_buildCurvedFont());
+      final List<GlyphPathResult> withNull =
+          font.generateGlyphPaths('A', fontSize: null, normalizeToCubic: false);
+      final List<GlyphPathResult> withUnitsPerEm = font.generateGlyphPaths(
+        'A',
+        fontSize: font.metrics.unitsPerEm,
+        normalizeToCubic: false,
+      );
+      expect(
+        withNull[0].advanceWidth,
+        closeTo(withUnitsPerEm[0].advanceWidth, 0.001),
+      );
+      expect(
+        withNull[0].bounds.maxX,
+        closeTo(withUnitsPerEm[0].bounds.maxX, 0.001),
+      );
+      expect(
+        withNull[0].bounds.maxY,
+        closeTo(withUnitsPerEm[0].bounds.maxY, 0.001),
+      );
+    });
+
+    test(
+        'fontSize: null coordinates scaled by fontSize/unitsPerEm match explicit fontSize',
+        () {
+      const double fontSize = 24.0;
+      final FontParser font = FontParser.parse(_buildCurvedFont());
+      final List<GlyphPathResult> fromNull =
+          font.generateGlyphPaths('A', fontSize: null, normalizeToCubic: false);
+      final List<GlyphPathResult> fromExplicit = font.generateGlyphPaths(
+        'A',
+        fontSize: fontSize,
+        normalizeToCubic: false,
+      );
+      final double scale = fontSize / font.metrics.unitsPerEm;
+      expect(
+        fromNull[0].advanceWidth * scale,
+        closeTo(fromExplicit[0].advanceWidth, 0.001),
+      );
+      expect(
+        fromNull[0].bounds.maxX * scale,
+        closeTo(fromExplicit[0].bounds.maxX, 0.001),
+      );
+    });
+  });
+
+  // -------------------------------------------------------------------------
   // Group 5: Ligature sourceText (task 6.1)
   // -------------------------------------------------------------------------
   group('generateGlyphPaths ligature', () {
