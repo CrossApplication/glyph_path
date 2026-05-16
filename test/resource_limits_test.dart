@@ -1,0 +1,30 @@
+import 'package:test/test.dart';
+import 'package:glyph_path/glyph_path.dart';
+
+void main() {
+  group('ResourceLimits', () {
+    test('maxTables is at least 64', () {
+      expect(ResourceLimits.maxTables, greaterThanOrEqualTo(64));
+    });
+
+    test('maxGlyphs is at most 65536', () {
+      expect(ResourceLimits.maxGlyphs, lessThanOrEqualTo(65536));
+    });
+
+    test('maxGlyphs is a positive integer', () {
+      expect(ResourceLimits.maxGlyphs, greaterThan(0));
+    });
+
+    test('maxCompositeDepth is at least 8', () {
+      expect(ResourceLimits.maxCompositeDepth, greaterThanOrEqualTo(8));
+    });
+
+    test('maxContoursPerGlyph is at least 256', () {
+      expect(ResourceLimits.maxContoursPerGlyph, greaterThanOrEqualTo(256));
+    });
+
+    test('maxPointsPerGlyph is at least 32768', () {
+      expect(ResourceLimits.maxPointsPerGlyph, greaterThanOrEqualTo(32768));
+    });
+  });
+}

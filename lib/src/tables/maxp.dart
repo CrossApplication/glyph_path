@@ -1,5 +1,7 @@
 /// Parser for the OpenType `maxp` (Maximum Profile) table.
 import '../binary_reader.dart';
+import '../font_header.dart';
+import '../resource_limits.dart';
 
 /// Parsed data from the OpenType `maxp` table.
 class MaxpTable {
@@ -14,9 +16,16 @@ class MaxpTable {
 // maxp version 1.0: version(4) + numGlyphs(2) + more fields = 32 bytes
 
 /// Reads the `maxp` table from [reader] at its current position.
+///
+/// Throws [FontParseException] if [numGlyphs] is 0 or exceeds [ResourceLimits.maxGlyphs].
 MaxpTable parseMaxp(BinaryReader reader) {
   final int base = reader.position;
   final int numGlyphs = reader.readUint16At(base + 4);
   reader.seek(base + 6);
+  if (numGlyphs == 0 || numGlyphs > ResourceLimits.maxGlyphs) {
+    throw FontParseException(
+      'numGlyphs $numGlyphs is out of range (1..${ResourceLimits.maxGlyphs}).',
+    );
+  }
   return MaxpTable(numGlyphs: numGlyphs);
 }

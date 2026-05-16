@@ -6,6 +6,7 @@ library glyph_path;
 
 export 'src/path_commands.dart';
 export 'src/font_parser.dart';
+export 'src/resource_limits.dart';
 export 'src/text_layout.dart';
 export 'src/exporters/pdf_content_stream_exporter.dart';
 export 'src/exporters/json_exporter.dart';

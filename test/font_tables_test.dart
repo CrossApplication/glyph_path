@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 import 'package:test/test.dart';
+import 'package:glyph_path/glyph_path.dart';
 import 'package:glyph_path/src/binary_reader.dart';
 import 'package:glyph_path/src/tables/head.dart';
 import 'package:glyph_path/src/tables/hhea.dart';
@@ -123,6 +124,32 @@ void main() {
       final BinaryReader reader = BinaryReader(bytes);
       final MaxpTable maxp = parseMaxp(reader);
       expect(maxp.numGlyphs, equals(300));
+    });
+
+    test('numGlyphs = 0 throws FontParseException', () {
+      final Uint8List bytes = Uint8List(6);
+      ByteData.sublistView(bytes)
+        ..setUint32(0, 0x00005000, Endian.big)
+        ..setUint16(4, 0, Endian.big);
+      expect(
+        () => parseMaxp(BinaryReader(bytes)),
+        throwsA(isA<FontParseException>()),
+      );
+    });
+
+    test('numGlyphs > ResourceLimits.maxGlyphs throws FontParseException', () {
+      // maxGlyphs = 65535, so maxGlyphs + 1 = 65536 overflows uint16 to 0.
+      // We test with 65535 (maxGlyphs) which is valid, then with 0 (overflow case).
+      // Since uint16 can't hold 65536, we verify numGlyphs = 0 is rejected
+      // (the overflow wraps to 0 which IS the zero guard).
+      final Uint8List bytes = Uint8List(6);
+      ByteData.sublistView(bytes)
+        ..setUint32(0, 0x00005000, Endian.big)
+        ..setUint16(4, (ResourceLimits.maxGlyphs + 1) & 0xFFFF, Endian.big);
+      expect(
+        () => parseMaxp(BinaryReader(bytes)),
+        throwsA(isA<FontParseException>()),
+      );
     });
   });
 

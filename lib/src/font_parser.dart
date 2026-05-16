@@ -6,6 +6,7 @@ import 'package:cacherine/cacherine.dart';
 import 'binary_reader.dart';
 import 'font_header.dart';
 import 'path_commands.dart';
+import 'resource_limits.dart';
 import 'tables/head.dart';
 import 'tables/hhea.dart';
 import 'tables/maxp.dart';
@@ -161,6 +162,13 @@ class FontParser {
 
     final BinaryReader reader = BinaryReader(fontBytes);
     final OffsetTable offsetTable = parseOffsetTable(reader);
+    if (offsetTable.numTables == 0 ||
+        offsetTable.numTables > ResourceLimits.maxTables) {
+      throw FontParseException(
+        'numTables ${offsetTable.numTables} is out of range '
+        '(must be 1..${ResourceLimits.maxTables}).',
+      );
+    }
     final Map<String, TableEntry> tableDir = parseTableDirectory(
       reader,
       offsetTable.numTables,
@@ -457,8 +465,9 @@ class FontParser {
     final List<({int glyphId, String sourceText})> glyphsWithSource =
         _resolveGlyphIdsWithSource(text, ligatures: ligatures);
 
-    final BinaryReader? sharedReader = _glyfData != null
-        ? BinaryReader(_glyfData)
+    final Uint8List? glyfData = _glyfData;
+    final BinaryReader? sharedReader = glyfData != null
+        ? BinaryReader(glyfData)
         : null;
 
     for (int i = 0; i < glyphsWithSource.length; i++) {
@@ -669,8 +678,9 @@ class FontParser {
     int glyphId,
     double offsetX,
     double scale,
-    BinaryReader reader,
-  ) {
+    BinaryReader reader, {
+    int depth = 0,
+  }) {
     final List<PathCommand>? scaledCmds = _scaledCache.get((glyphId, scale));
     if (scaledCmds != null) {
       commands.addAll(_applyOffsetX(scaledCmds, offsetX));
@@ -691,6 +701,7 @@ class FontParser {
       dx: 0.0,
       dy: 0.0,
       visited: <int>{},
+      depth: depth,
     );
 
     _scaledCache.set((glyphId, scale), offsetFreeCmds);
@@ -710,12 +721,20 @@ class FontParser {
     required double dx,
     required double dy,
     required Set<int> visited,
+    int depth = 0,
   }) {
+    if (depth > ResourceLimits.maxCompositeDepth) {
+      throw FontParseException(
+        'Composite glyph nesting depth $depth exceeds maximum of '
+        '${ResourceLimits.maxCompositeDepth}.',
+      );
+    }
     if (visited.contains(glyphId) || glyphId >= _numGlyphs) return;
     visited.add(glyphId);
 
-    final int start = _locaOffsets![glyphId];
-    final int end = _locaOffsets[glyphId + 1];
+    final List<int> locaOffsets = _locaOffsets!;
+    final int start = locaOffsets[glyphId];
+    final int end = locaOffsets[glyphId + 1];
     if (start == end) {
       visited.remove(glyphId);
       return;
@@ -787,6 +806,7 @@ class FontParser {
           dx: newDx,
           dy: newDy,
           visited: visited,
+          depth: depth + 1,
         );
       }
     }

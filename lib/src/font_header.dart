@@ -3,14 +3,19 @@ import 'binary_reader.dart';
 
 /// Thrown when font binary data is malformed or an unsupported format is encountered.
 class FontParseException implements Exception {
-  /// Creates a [FontParseException] with the given [message].
-  FontParseException(this.message);
+  /// Creates a [FontParseException] with the given [message] and optional byte [offset].
+  FontParseException(this.message, {this.offset});
 
   /// Human-readable description of the parse failure.
   final String message;
 
+  /// Byte offset within the font data where the problem was detected, or null if unknown.
+  final int? offset;
+
   @override
-  String toString() => 'FontParseException: $message';
+  String toString() => offset != null
+      ? 'FontParseException: $message (at byte $offset)'
+      : 'FontParseException: $message';
 }
 
 /// The offset table at the start of an OpenType/TrueType font file.
@@ -67,6 +72,7 @@ const Set<int> _validSfVersions = <int>{
   0x00010000,
   0x74727565, // 'true'
   0x4F54544F, // 'OTTO'
+  0x74797031, // 'typ1'
 };
 
 /// Reads and validates the sfnt offset table from [reader].
