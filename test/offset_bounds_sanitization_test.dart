@@ -246,7 +246,9 @@ void main() {
     );
 
     test('valid cmap subtable offset does not throw', () {
-      final Uint8List bytes = File('test/fixtures/Ahem.ttf').readAsBytesSync();
+      final Uint8List bytes = File(
+        'test/fixtures/NotoSans-Regular.ttf',
+      ).readAsBytesSync();
       expect(() => FontParser.parse(bytes), returnsNormally);
     });
   });
@@ -282,7 +284,9 @@ void main() {
     );
 
     test('valid loca offsets do not throw on render', () {
-      final Uint8List bytes = File('test/fixtures/Ahem.ttf').readAsBytesSync();
+      final Uint8List bytes = File(
+        'test/fixtures/NotoSans-Regular.ttf',
+      ).readAsBytesSync();
       final FontParser parser = FontParser.parse(bytes);
       expect(
         () => parser.generateGlyphPaths('A', fontSize: 24),

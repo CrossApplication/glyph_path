@@ -39,7 +39,9 @@ void main() {
     });
 
     test('valid font bytes continue parsing without throwing', () {
-      final Uint8List bytes = File('test/fixtures/Ahem.ttf').readAsBytesSync();
+      final Uint8List bytes = File(
+        'test/fixtures/NotoSans-Regular.ttf',
+      ).readAsBytesSync();
       expect(() => FontParser.parse(bytes), returnsNormally);
     });
   });
@@ -128,7 +130,9 @@ void main() {
     });
 
     test('valid font with 15 tables continues parsing normally', () {
-      final Uint8List bytes = File('test/fixtures/Ahem.ttf').readAsBytesSync();
+      final Uint8List bytes = File(
+        'test/fixtures/NotoSans-Regular.ttf',
+      ).readAsBytesSync();
       expect(() => FontParser.parse(bytes), returnsNormally);
     });
   });
@@ -177,7 +181,9 @@ void main() {
     );
 
     test('valid table entries within buffer continue parsing normally', () {
-      final Uint8List bytes = File('test/fixtures/Ahem.ttf').readAsBytesSync();
+      final Uint8List bytes = File(
+        'test/fixtures/NotoSans-Regular.ttf',
+      ).readAsBytesSync();
       expect(() => FontParser.parse(bytes), returnsNormally);
     });
   });

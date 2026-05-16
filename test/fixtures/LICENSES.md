@@ -1,13 +1,11 @@
 # Font Licenses for Test Fixtures
 
-## Ahem.ttf
+## NotoSans-Regular.ttf
 
-**File:** `Ahem.ttf`
-**Author:** Todd Fahrner
-**Purpose:** W3C/CSS test suite font designed to produce predictable bounding boxes.
-**License:** No explicit license. Widely treated as public-domain for testing purposes by the W3C and browser vendors. This file is used solely in automated tests and is not included in the published package (excluded via `.pubignore`).
-
-If stricter compliance is required in the future, this font can be replaced with an OFL-licensed alternative that covers the same ASCII range.
+**File:** `NotoSans-Regular.ttf`
+**License:** SIL Open Font License, Version 1.1 (OFL)
+**Copyright:** Copyright 2022 The Noto Project Authors (https://github.com/notofonts/latin-greek-cyrillic)
+**Purpose:** OFL-licensed TrueType font covering ASCII range, used as test fixture for font parsing and path generation tests.
 
 ## STIXSizThreeSymBol.otf
 

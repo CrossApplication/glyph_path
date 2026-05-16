@@ -10,7 +10,7 @@ void main() {
   late FontParser font;
 
   setUpAll(() {
-    final File file = File('test/fixtures/Ahem.ttf');
+    final File file = File('test/fixtures/NotoSans-Regular.ttf');
     fontBytes = file.readAsBytesSync();
     font = FontParser.parse(fontBytes);
   });
