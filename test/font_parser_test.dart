@@ -485,13 +485,13 @@ Uint8List _assembleFont({
 // Simple glyph bytes: triangle with 3 on-curve points at (0,0),(100,100),(200,100).
 // 23 bytes, padded to 24.
 Uint8List get _simpleGlyphBytes => Uint8List.fromList(<int>[
-      0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x03, 0xE8, 0x03, 0xE8,
-      0x00, 0x02, 0x00, 0x00,
-      0x37, 0x37, 0x37,
-      0x00, 0x64, 0x64,
-      0x00, 0x64, 0x00,
-      0x00, // padding
-    ]);
+  0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x03, 0xE8, 0x03, 0xE8,
+  0x00, 0x02, 0x00, 0x00,
+  0x37, 0x37, 0x37,
+  0x00, 0x64, 0x64,
+  0x00, 0x64, 0x00,
+  0x00, // padding
+]);
 
 // Builds shared head/hhea/maxp/cmap/hmtx tables for a font with [numGlyphs] glyphs
 // and cmap segments mapping code points to glyph IDs.
@@ -731,8 +731,11 @@ Uint8List _buildFontWithNestedComposite() {
   final Uint8List comp2Padded = composite2.length % 2 == 0
       ? composite2
       : Uint8List.fromList(<int>[...composite2, 0]);
-  final Uint8List glyfData =
-      Uint8List.fromList(<int>[...simple, ...comp2Padded, ...composite3]);
+  final Uint8List glyfData = Uint8List.fromList(<int>[
+    ...simple,
+    ...comp2Padded,
+    ...composite3,
+  ]);
 
   // loca: 5 entries for 4 glyphs
   const int glyph2Start = 24;
@@ -964,9 +967,10 @@ Uint8List _buildGsubBytes({
 Uint8List _buildFontWithLigature() {
   // Build 4 identical simple glyphs (all triangles), each 24 bytes (padded).
   final Uint8List glyphBlock = Uint8List.fromList(
-    List<List<int>>.generate(4, (_) => _simpleGlyphBytes.toList())
-        .expand((List<int> x) => x)
-        .toList(),
+    List<List<int>>.generate(
+      4,
+      (_) => _simpleGlyphBytes.toList(),
+    ).expand((List<int> x) => x).toList(),
   );
   assert(glyphBlock.length == 96); // 4 * 24
 
@@ -990,8 +994,11 @@ Uint8List _buildFontWithLigature() {
   );
   tables['glyf'] = glyphBlock;
   tables['loca'] = loca;
-  tables['GSUB'] =
-      _buildGsubBytes(firstGlyph: 1, components: <int>[2], ligGlyph: 3);
+  tables['GSUB'] = _buildGsubBytes(
+    firstGlyph: 1,
+    components: <int>[2],
+    ligGlyph: 3,
+  );
 
   return _assembleFont(tables: tables, sfVersion: 0x00010000);
 }
@@ -1132,8 +1139,10 @@ Uint8List _buildFontWithGpos(List<(int left, int right, int xAdv)> gposPairs) {
     numGlyphs: 3,
     charMappings: <(int, int)>[(0x41, 1), (0x56, 2)], // 'A'→1, 'V'→2
   );
-  final Uint8List glyfData =
-      Uint8List.fromList(<int>[..._simpleGlyphBytes, ..._simpleGlyphBytes]);
+  final Uint8List glyfData = Uint8List.fromList(<int>[
+    ..._simpleGlyphBytes,
+    ..._simpleGlyphBytes,
+  ]);
   tables['glyf'] = glyfData;
   final Uint8List loca = Uint8List(8);
   final ByteData lv = ByteData.sublistView(loca);
@@ -1155,8 +1164,10 @@ Uint8List _buildFontWithKernAndGpos({
     numGlyphs: 3,
     charMappings: <(int, int)>[(0x41, 1), (0x56, 2)],
   );
-  final Uint8List glyfData =
-      Uint8List.fromList(<int>[..._simpleGlyphBytes, ..._simpleGlyphBytes]);
+  final Uint8List glyfData = Uint8List.fromList(<int>[
+    ..._simpleGlyphBytes,
+    ..._simpleGlyphBytes,
+  ]);
   tables['glyf'] = glyfData;
   final Uint8List loca = Uint8List(8);
   final ByteData lv = ByteData.sublistView(loca);
@@ -1208,11 +1219,15 @@ void main() {
     });
 
     test(
-        'throws FontParseException when neither glyf nor CFF  table is present',
-        () {
-      final Uint8List bytes = _buildFontWithNoOutlines();
-      expect(() => FontParser.parse(bytes), throwsA(isA<FontParseException>()));
-    });
+      'throws FontParseException when neither glyf nor CFF  table is present',
+      () {
+        final Uint8List bytes = _buildFontWithNoOutlines();
+        expect(
+          () => FontParser.parse(bytes),
+          throwsA(isA<FontParseException>()),
+        );
+      },
+    );
   });
 
   group('FontParser.generateGlyphPaths', () {
@@ -1228,16 +1243,20 @@ void main() {
     });
 
     test("'A' returns non-empty commands starting with MoveTo", () {
-      final TextPathResult result =
-          font.generateGlyphPaths('A', fontSize: 12.0);
+      final TextPathResult result = font.generateGlyphPaths(
+        'A',
+        fontSize: 12.0,
+      );
       expect(result.commands, isNotEmpty);
       expect(result.commands.first, isA<MoveTo>());
     });
 
     test('coordinates are scaled by fontSize / unitsPerEm', () {
       // When fontSize == unitsPerEm (both 1000), scale = 1.0
-      final TextPathResult result =
-          font.generateGlyphPaths('A', fontSize: 1000.0);
+      final TextPathResult result = font.generateGlyphPaths(
+        'A',
+        fontSize: 1000.0,
+      );
       final MoveTo moveTo = result.commands.first as MoveTo;
       // First point of glyph 1 has x=0 (delta=0), y=0 (delta=0)
       expect(moveTo.x, closeTo(0.0, 0.001));
@@ -1246,8 +1265,10 @@ void main() {
 
     test('two characters are laid out left to right', () {
       // 'A' then 'A' - second char should have larger x
-      final TextPathResult result =
-          font.generateGlyphPaths('AA', fontSize: 24.0);
+      final TextPathResult result = font.generateGlyphPaths(
+        'AA',
+        fontSize: 24.0,
+      );
       final List<MoveTo> moveTos = result.commands.whereType<MoveTo>().toList();
       expect(moveTos.length, greaterThanOrEqualTo(2));
       expect(moveTos[1].x, greaterThan(moveTos[0].x));
@@ -1255,23 +1276,32 @@ void main() {
 
     test('space character produces no path commands but advances cursor', () {
       // Space maps to notdef (glyph 0) which is empty in our test font
-      final TextPathResult resultA =
-          font.generateGlyphPaths('A', fontSize: 24.0);
-      final TextPathResult resultSpace =
-          font.generateGlyphPaths(' ', fontSize: 24.0);
-      final TextPathResult resultSpaceA =
-          font.generateGlyphPaths(' A', fontSize: 24.0);
+      final TextPathResult resultA = font.generateGlyphPaths(
+        'A',
+        fontSize: 24.0,
+      );
+      final TextPathResult resultSpace = font.generateGlyphPaths(
+        ' ',
+        fontSize: 24.0,
+      );
+      final TextPathResult resultSpaceA = font.generateGlyphPaths(
+        ' A',
+        fontSize: 24.0,
+      );
       expect(resultSpace.commands, isEmpty);
       // First moveTo of " A" should have x > first moveTo of "A" (space advanced cursor)
       final MoveTo moveToA = resultA.commands.whereType<MoveTo>().first;
-      final MoveTo moveToSpaceA =
-          resultSpaceA.commands.whereType<MoveTo>().first;
+      final MoveTo moveToSpaceA = resultSpaceA.commands
+          .whereType<MoveTo>()
+          .first;
       expect(moveToSpaceA.x, greaterThan(moveToA.x));
     });
 
     test('TextPathResult carries correct font metrics', () {
-      final TextPathResult result =
-          font.generateGlyphPaths('A', fontSize: 24.0);
+      final TextPathResult result = font.generateGlyphPaths(
+        'A',
+        fontSize: 24.0,
+      );
       expect(result.unitsPerEm, equals(1000.0));
       expect(result.ascender, equals(800.0));
       expect(result.descender, equals(-200.0));
@@ -1281,8 +1311,10 @@ void main() {
   group('FontParser composite glyph rendering', () {
     test('composite glyph produces non-empty path commands', () {
       final FontParser font = FontParser.parse(_buildFontWithCompositeGlyph());
-      final TextPathResult result =
-          font.generateGlyphPaths('B', fontSize: 24.0);
+      final TextPathResult result = font.generateGlyphPaths(
+        'B',
+        fontSize: 24.0,
+      );
       expect(result.commands, isNotEmpty);
       expect(result.commands.first, isA<MoveTo>());
     });
@@ -1290,8 +1322,10 @@ void main() {
     test('second component is offset by dx * scale', () {
       final FontParser font = FontParser.parse(_buildFontWithCompositeGlyph());
       // scale = fontSize/unitsPerEm = 1000/1000 = 1.0; dx=100 → x offset = 100
-      final TextPathResult result =
-          font.generateGlyphPaths('B', fontSize: 1000.0);
+      final TextPathResult result = font.generateGlyphPaths(
+        'B',
+        fontSize: 1000.0,
+      );
       final List<MoveTo> moveTos = result.commands.whereType<MoveTo>().toList();
       expect(moveTos.length, greaterThanOrEqualTo(2));
       // component 0: first point (0,0), component 1: first point (100,0)
@@ -1300,8 +1334,10 @@ void main() {
 
     test('scale transform halves coordinates', () {
       final FontParser font = FontParser.parse(_buildFontWithScaleComposite());
-      final TextPathResult result =
-          font.generateGlyphPaths('B', fontSize: 1000.0);
+      final TextPathResult result = font.generateGlyphPaths(
+        'B',
+        fontSize: 1000.0,
+      );
       final List<LineTo> lineTos = result.commands.whereType<LineTo>().toList();
       // Without scale: glyph 1 second point is LineTo(100, 100)
       // With a=d=0.5: LineTo(50, 50)
@@ -1317,13 +1353,19 @@ void main() {
       );
     });
 
-    test('nested composite (composite of composite) produces path commands',
-        () {
-      final FontParser font = FontParser.parse(_buildFontWithNestedComposite());
-      final TextPathResult result =
-          font.generateGlyphPaths('C', fontSize: 24.0);
-      expect(result.commands, isNotEmpty);
-    });
+    test(
+      'nested composite (composite of composite) produces path commands',
+      () {
+        final FontParser font = FontParser.parse(
+          _buildFontWithNestedComposite(),
+        );
+        final TextPathResult result = font.generateGlyphPaths(
+          'C',
+          fontSize: 24.0,
+        );
+        expect(result.commands, isNotEmpty);
+      },
+    );
   });
 
   group('FontParser kerning', () {
@@ -1335,10 +1377,13 @@ void main() {
     test('kerning=true applies kern adjustment between glyph pair', () {
       // kern(1, 1) = -80, advance of glyph 1 = 600, unitsPerEm=1000 → scale=1.0
       // second 'A' starts at 600 + (-80) = 520
-      final FontParser font =
-          FontParser.parse(_buildFontWithKern(<(int, int, int)>[(1, 1, -80)]));
-      final TextPathResult result =
-          font.generateGlyphPaths('AA', fontSize: 1000.0);
+      final FontParser font = FontParser.parse(
+        _buildFontWithKern(<(int, int, int)>[(1, 1, -80)]),
+      );
+      final TextPathResult result = font.generateGlyphPaths(
+        'AA',
+        fontSize: 1000.0,
+      );
       final List<MoveTo> moveTos = result.commands.whereType<MoveTo>().toList();
       expect(moveTos.length, greaterThanOrEqualTo(2));
       expect(moveTos[1].x, closeTo(520.0, 0.001));
@@ -1346,18 +1391,23 @@ void main() {
 
     test('kerning=false skips kern adjustment', () {
       // Without kerning: second 'A' starts at advance width 600
-      final FontParser font =
-          FontParser.parse(_buildFontWithKern(<(int, int, int)>[(1, 1, -80)]));
-      final TextPathResult result =
-          font.generateGlyphPaths('AA', fontSize: 1000.0, kerning: false);
+      final FontParser font = FontParser.parse(
+        _buildFontWithKern(<(int, int, int)>[(1, 1, -80)]),
+      );
+      final TextPathResult result = font.generateGlyphPaths(
+        'AA',
+        fontSize: 1000.0,
+        kerning: false,
+      );
       final List<MoveTo> moveTos = result.commands.whereType<MoveTo>().toList();
       expect(moveTos.length, greaterThanOrEqualTo(2));
       expect(moveTos[1].x, closeTo(600.0, 0.001));
     });
 
     test('single character returns normally with kerning=true', () {
-      final FontParser font =
-          FontParser.parse(_buildFontWithKern(<(int, int, int)>[(1, 1, -80)]));
+      final FontParser font = FontParser.parse(
+        _buildFontWithKern(<(int, int, int)>[(1, 1, -80)]),
+      );
       expect(
         () => font.generateGlyphPaths('A', fontSize: 24.0),
         returnsNormally,
@@ -1366,10 +1416,13 @@ void main() {
 
     test('pair without kern entry is unaffected', () {
       // kern only covers pair (1,1); 'AA' with no kern should give 600
-      final FontParser font =
-          FontParser.parse(_buildFontWithKern(<(int, int, int)>[(2, 2, -80)]));
-      final TextPathResult result =
-          font.generateGlyphPaths('AA', fontSize: 1000.0);
+      final FontParser font = FontParser.parse(
+        _buildFontWithKern(<(int, int, int)>[(2, 2, -80)]),
+      );
+      final TextPathResult result = font.generateGlyphPaths(
+        'AA',
+        fontSize: 1000.0,
+      );
       final List<MoveTo> moveTos = result.commands.whereType<MoveTo>().toList();
       expect(moveTos.length, greaterThanOrEqualTo(2));
       expect(moveTos[1].x, closeTo(600.0, 0.001));
@@ -1381,29 +1434,40 @@ void main() {
       // With GSUB: 'fi' → glyph 3 (single glyph path)
       // Without GSUB: 'fi' → glyph 1 + glyph 2 (two glyph paths)
       final FontParser font = FontParser.parse(_buildFontWithLigature());
-      final TextPathResult resultLig =
-          font.generateGlyphPaths('fi', fontSize: 24.0);
-      final TextPathResult resultNoLig =
-          font.generateGlyphPaths('fi', fontSize: 24.0, ligatures: false);
+      final TextPathResult resultLig = font.generateGlyphPaths(
+        'fi',
+        fontSize: 24.0,
+      );
+      final TextPathResult resultNoLig = font.generateGlyphPaths(
+        'fi',
+        fontSize: 24.0,
+        ligatures: false,
+      );
       // With ligature: only 1 glyph rendered → fewer ClosePath commands
       final int closeWithLig = resultLig.commands.whereType<ClosePath>().length;
-      final int closeWithoutLig =
-          resultNoLig.commands.whereType<ClosePath>().length;
+      final int closeWithoutLig = resultNoLig.commands
+          .whereType<ClosePath>()
+          .length;
       expect(closeWithLig, lessThan(closeWithoutLig));
     });
 
     test('ligatures=false renders f and i as separate glyphs', () {
       final FontParser font = FontParser.parse(_buildFontWithLigature());
-      final TextPathResult result =
-          font.generateGlyphPaths('fi', fontSize: 24.0, ligatures: false);
+      final TextPathResult result = font.generateGlyphPaths(
+        'fi',
+        fontSize: 24.0,
+        ligatures: false,
+      );
       // Two glyphs → two ClosePath commands
       expect(result.commands.whereType<ClosePath>().length, equals(2));
     });
 
     test('ligatures=true renders fi as single ligature glyph', () {
       final FontParser font = FontParser.parse(_buildFontWithLigature());
-      final TextPathResult result =
-          font.generateGlyphPaths('fi', fontSize: 24.0);
+      final TextPathResult result = font.generateGlyphPaths(
+        'fi',
+        fontSize: 24.0,
+      );
       // One ligature glyph → one ClosePath
       expect(result.commands.whereType<ClosePath>().length, equals(1));
     });
@@ -1417,33 +1481,42 @@ void main() {
     });
 
     test(
-        'font without GSUB table: generateGlyphPaths result is same with ligatures=true and false',
-        () {
-      final FontParser font = FontParser.parse(_buildMinimalFont());
-      final TextPathResult withLig =
-          font.generateGlyphPaths('A', fontSize: 24.0);
-      final TextPathResult withoutLig =
-          font.generateGlyphPaths('A', fontSize: 24.0, ligatures: false);
-      expect(withLig.commands.length, equals(withoutLig.commands.length));
-    });
+      'font without GSUB table: generateGlyphPaths result is same with ligatures=true and false',
+      () {
+        final FontParser font = FontParser.parse(_buildMinimalFont());
+        final TextPathResult withLig = font.generateGlyphPaths(
+          'A',
+          fontSize: 24.0,
+        );
+        final TextPathResult withoutLig = font.generateGlyphPaths(
+          'A',
+          fontSize: 24.0,
+          ligatures: false,
+        );
+        expect(withLig.commands.length, equals(withoutLig.commands.length));
+      },
+    );
   });
 
   group('FontParser metric getters', () {
     test('unitsPerEm returns value from head table', () {
-      final FontParser font =
-          FontParser.parse(_buildMinimalFont(unitsPerEm: 2048));
+      final FontParser font = FontParser.parse(
+        _buildMinimalFont(unitsPerEm: 2048),
+      );
       expect(font.unitsPerEm, equals(2048.0));
     });
 
     test('ascender returns value from hhea table', () {
-      final FontParser font =
-          FontParser.parse(_buildMinimalFont(ascender: 800));
+      final FontParser font = FontParser.parse(
+        _buildMinimalFont(ascender: 800),
+      );
       expect(font.ascender, equals(800.0));
     });
 
     test('descender returns value from hhea table', () {
-      final FontParser font =
-          FontParser.parse(_buildMinimalFont(descender: -200));
+      final FontParser font = FontParser.parse(
+        _buildMinimalFont(descender: -200),
+      );
       expect(font.descender, equals(-200.0));
     });
 
@@ -1469,16 +1542,24 @@ void main() {
     });
 
     test(
-        'kerning=false returns wider value than kerning=true for a kern-pair string',
-        () {
-      final FontParser kernFont =
-          FontParser.parse(_buildFontWithKern(<(int, int, int)>[(1, 1, -80)]));
-      final double withKern =
-          kernFont.measureText('AA', fontSize: 1000.0, kerning: true);
-      final double withoutKern =
-          kernFont.measureText('AA', fontSize: 1000.0, kerning: false);
-      expect(withoutKern, greaterThan(withKern));
-    });
+      'kerning=false returns wider value than kerning=true for a kern-pair string',
+      () {
+        final FontParser kernFont = FontParser.parse(
+          _buildFontWithKern(<(int, int, int)>[(1, 1, -80)]),
+        );
+        final double withKern = kernFont.measureText(
+          'AA',
+          fontSize: 1000.0,
+          kerning: true,
+        );
+        final double withoutKern = kernFont.measureText(
+          'AA',
+          fontSize: 1000.0,
+          kerning: false,
+        );
+        expect(withoutKern, greaterThan(withKern));
+      },
+    );
   });
 
   group('PathCommand sealed hierarchy', () {
@@ -1512,127 +1593,153 @@ void main() {
 
   group('BinaryReader per-generateGlyphPaths reuse', () {
     test(
-        '1.1 generateGlyphPaths with N uncached TrueType glyphs allocates exactly one BinaryReader',
-        () {
-      // _buildFontWithCompositeGlyph has 'A'→glyph1 (simple) and 'B'→glyph2 (composite).
-      // Calling generateGlyphPaths('AB') triggers two top-level TrueType glyph renders.
-      // Before fix: 2 BinaryReader allocations (one per _appendTrueTypeGlyphCommands call).
-      // After fix: 1 BinaryReader allocation (shared in generateGlyphPaths).
-      final FontParser font = FontParser.parse(_buildFontWithCompositeGlyph());
-      BinaryReader
-          .resetDebugAllocationCount(); // isolate from parse-phase allocations
-      font.generateGlyphPaths('AB', fontSize: 24.0);
-      expect(BinaryReader.debugAllocationCount, equals(1));
-    });
+      '1.1 generateGlyphPaths with N uncached TrueType glyphs allocates exactly one BinaryReader',
+      () {
+        // _buildFontWithCompositeGlyph has 'A'→glyph1 (simple) and 'B'→glyph2 (composite).
+        // Calling generateGlyphPaths('AB') triggers two top-level TrueType glyph renders.
+        // Before fix: 2 BinaryReader allocations (one per _appendTrueTypeGlyphCommands call).
+        // After fix: 1 BinaryReader allocation (shared in generateGlyphPaths).
+        final FontParser font = FontParser.parse(
+          _buildFontWithCompositeGlyph(),
+        );
+        BinaryReader.resetDebugAllocationCount(); // isolate from parse-phase allocations
+        font.generateGlyphPaths('AB', fontSize: 24.0);
+        expect(BinaryReader.debugAllocationCount, equals(1));
+      },
+    );
 
     test(
-        '3.2 BinaryReader reuse across all glyphs in a generateGlyphPaths call (multiple simple glyphs)',
-        () {
-      // _buildFontWithGpos has 'A'→glyph1 and 'V'→glyph2, both simple TrueType glyphs.
-      // 'AVA' = 3 glyphs (2 uncached on first render of each distinct glyph) → should still be 1 reader.
-      final FontParser font =
-          FontParser.parse(_buildFontWithGpos(<(int, int, int)>[]));
-      BinaryReader.resetDebugAllocationCount();
-      font.generateGlyphPaths('AVA', fontSize: 24.0);
-      expect(BinaryReader.debugAllocationCount, equals(1));
-    });
+      '3.2 BinaryReader reuse across all glyphs in a generateGlyphPaths call (multiple simple glyphs)',
+      () {
+        // _buildFontWithGpos has 'A'→glyph1 and 'V'→glyph2, both simple TrueType glyphs.
+        // 'AVA' = 3 glyphs (2 uncached on first render of each distinct glyph) → should still be 1 reader.
+        final FontParser font = FontParser.parse(
+          _buildFontWithGpos(<(int, int, int)>[]),
+        );
+        BinaryReader.resetDebugAllocationCount();
+        font.generateGlyphPaths('AVA', fontSize: 24.0);
+        expect(BinaryReader.debugAllocationCount, equals(1));
+      },
+    );
   });
 
   group('Scaled path command cache', () {
     test(
-        '2.1 second generateGlyphPaths call at same fontSize does not re-invoke _applyScaleOffset for cached glyphs',
-        () {
-      final FontParser font = FontParser.parse(_buildMinimalFont());
-      font.generateGlyphPaths(
-        'A',
-        fontSize: 24.0,
-      ); // cold render: populates scaled cache
-      font.resetDebugScaleOffsetCallCount();
-      font.generateGlyphPaths(
-        'A',
-        fontSize: 24.0,
-      ); // warm render: should hit scaled cache
-      expect(font.debugScaleOffsetCallCount, equals(0));
-    });
+      '2.1 second generateGlyphPaths call at same fontSize does not re-invoke _applyScaleOffset for cached glyphs',
+      () {
+        final FontParser font = FontParser.parse(_buildMinimalFont());
+        font.generateGlyphPaths(
+          'A',
+          fontSize: 24.0,
+        ); // cold render: populates scaled cache
+        font.resetDebugScaleOffsetCallCount();
+        font.generateGlyphPaths(
+          'A',
+          fontSize: 24.0,
+        ); // warm render: should hit scaled cache
+        expect(font.debugScaleOffsetCallCount, equals(0));
+      },
+    );
 
     test(
-        '2.2 scaled cache output is numerically identical to direct render output',
-        () {
-      final FontParser font = FontParser.parse(_buildMinimalFont());
-      final TextPathResult first = font.generateGlyphPaths('A', fontSize: 24.0);
-      final TextPathResult second =
-          font.generateGlyphPaths('A', fontSize: 24.0);
-      expect(first.commands.length, equals(second.commands.length));
-      for (int i = 0; i < first.commands.length; i++) {
-        final PathCommand a = first.commands[i];
-        final PathCommand b = second.commands[i];
-        expect(a.runtimeType, equals(b.runtimeType));
-        if (a is MoveTo && b is MoveTo) {
-          expect(a.x, closeTo(b.x, 0.0001));
-          expect(a.y, closeTo(b.y, 0.0001));
-        } else if (a is LineTo && b is LineTo) {
-          expect(a.x, closeTo(b.x, 0.0001));
-          expect(a.y, closeTo(b.y, 0.0001));
+      '2.2 scaled cache output is numerically identical to direct render output',
+      () {
+        final FontParser font = FontParser.parse(_buildMinimalFont());
+        final TextPathResult first = font.generateGlyphPaths(
+          'A',
+          fontSize: 24.0,
+        );
+        final TextPathResult second = font.generateGlyphPaths(
+          'A',
+          fontSize: 24.0,
+        );
+        expect(first.commands.length, equals(second.commands.length));
+        for (int i = 0; i < first.commands.length; i++) {
+          final PathCommand a = first.commands[i];
+          final PathCommand b = second.commands[i];
+          expect(a.runtimeType, equals(b.runtimeType));
+          if (a is MoveTo && b is MoveTo) {
+            expect(a.x, closeTo(b.x, 0.0001));
+            expect(a.y, closeTo(b.y, 0.0001));
+          } else if (a is LineTo && b is LineTo) {
+            expect(a.x, closeTo(b.x, 0.0001));
+            expect(a.y, closeTo(b.y, 0.0001));
+          }
         }
-      }
-    });
+      },
+    );
 
-    test('2.3 different fontSize values produce separate scaled cache entries',
-        () {
-      final FontParser font = FontParser.parse(_buildMinimalFont());
-      font.generateGlyphPaths(
-        'A',
-        fontSize: 12.0,
-      ); // stores entry for scale=0.012
-      font.generateGlyphPaths(
-        'A',
-        fontSize: 24.0,
-      ); // stores entry for scale=0.024
-      // glyph 1 ('A') should have two independent scale entries
-      expect(font.debugScaledCacheScaleCount(1), equals(2));
-    });
+    test(
+      '2.3 different fontSize values produce separate scaled cache entries',
+      () {
+        final FontParser font = FontParser.parse(_buildMinimalFont());
+        font.generateGlyphPaths(
+          'A',
+          fontSize: 12.0,
+        ); // stores entry for scale=0.012
+        font.generateGlyphPaths(
+          'A',
+          fontSize: 24.0,
+        ); // stores entry for scale=0.024
+        // glyph 1 ('A') should have two independent scale entries
+        expect(font.debugScaledCacheScaleCount(1), equals(2));
+      },
+    );
   });
 
   group('FontParser GPOS kerning', () {
     test('GPOS kerning adjusts cursor between glyph pair (task 3.1/3.2)', () {
       // glyph 1 ('A') advance = 600, GPOS kern(1, 2) = -80, scale = 1.0
       // 'V' (glyph 2) should start at 600 - 80 = 520.
-      final FontParser font =
-          FontParser.parse(_buildFontWithGpos(<(int, int, int)>[(1, 2, -80)]));
-      final TextPathResult result =
-          font.generateGlyphPaths('AV', fontSize: 1000.0);
+      final FontParser font = FontParser.parse(
+        _buildFontWithGpos(<(int, int, int)>[(1, 2, -80)]),
+      );
+      final TextPathResult result = font.generateGlyphPaths(
+        'AV',
+        fontSize: 1000.0,
+      );
       final List<MoveTo> moveTos = result.commands.whereType<MoveTo>().toList();
       expect(moveTos.length, greaterThanOrEqualTo(2));
       expect(moveTos[1].x, closeTo(520.0, 0.001));
     });
 
     test('GPOS kerning=false skips GPOS adjustment', () {
-      final FontParser font =
-          FontParser.parse(_buildFontWithGpos(<(int, int, int)>[(1, 2, -80)]));
-      final TextPathResult result =
-          font.generateGlyphPaths('AV', fontSize: 1000.0, kerning: false);
+      final FontParser font = FontParser.parse(
+        _buildFontWithGpos(<(int, int, int)>[(1, 2, -80)]),
+      );
+      final TextPathResult result = font.generateGlyphPaths(
+        'AV',
+        fontSize: 1000.0,
+        kerning: false,
+      );
       final List<MoveTo> moveTos = result.commands.whereType<MoveTo>().toList();
       expect(moveTos.length, greaterThanOrEqualTo(2));
       // Without kerning: 'V' starts at glyph 1 advance = 600.
       expect(moveTos[1].x, closeTo(600.0, 0.001));
     });
 
-    test('GPOS value overrides kern table value for the same pair (task 3.3)',
-        () {
-      // kern table: (1, 2) = -40; GPOS: (1, 2) = -80 → GPOS wins.
-      // 'V' (glyph 2) should start at 600 - 80 = 520.
-      final FontParser font = FontParser.parse(
-        _buildFontWithKernAndGpos(
-          kernPairs: <(int, int, int)>[(1, 2, -40)],
-          gposPairs: <(int, int, int)>[(1, 2, -80)],
-        ),
-      );
-      final TextPathResult result =
-          font.generateGlyphPaths('AV', fontSize: 1000.0);
-      final List<MoveTo> moveTos = result.commands.whereType<MoveTo>().toList();
-      expect(moveTos.length, greaterThanOrEqualTo(2));
-      expect(moveTos[1].x, closeTo(520.0, 0.001));
-    });
+    test(
+      'GPOS value overrides kern table value for the same pair (task 3.3)',
+      () {
+        // kern table: (1, 2) = -40; GPOS: (1, 2) = -80 → GPOS wins.
+        // 'V' (glyph 2) should start at 600 - 80 = 520.
+        final FontParser font = FontParser.parse(
+          _buildFontWithKernAndGpos(
+            kernPairs: <(int, int, int)>[(1, 2, -40)],
+            gposPairs: <(int, int, int)>[(1, 2, -80)],
+          ),
+        );
+        final TextPathResult result = font.generateGlyphPaths(
+          'AV',
+          fontSize: 1000.0,
+        );
+        final List<MoveTo> moveTos = result.commands
+            .whereType<MoveTo>()
+            .toList();
+        expect(moveTos.length, greaterThanOrEqualTo(2));
+        expect(moveTos[1].x, closeTo(520.0, 0.001));
+      },
+    );
 
     test('font with only GPOS (no kern table) parses without throwing', () {
       expect(
@@ -1652,58 +1759,76 @@ void main() {
     });
 
     test(
-        'repeated character in one generateGlyphPaths call produces correct commands',
-        () {
-      final TextPathResult result =
-          font.generateGlyphPaths('AA', fontSize: 24.0);
-      expect(result.commands, isNotEmpty);
-      // Two 'A' glyphs → at least two MoveTo commands (one per glyph outline start)
-      final List<MoveTo> moveTos = result.commands.whereType<MoveTo>().toList();
-      expect(moveTos.length, greaterThanOrEqualTo(2));
-      // Second 'A' must be offset to the right of the first
-      expect(moveTos[1].x, greaterThan(moveTos[0].x));
-    });
+      'repeated character in one generateGlyphPaths call produces correct commands',
+      () {
+        final TextPathResult result = font.generateGlyphPaths(
+          'AA',
+          fontSize: 24.0,
+        );
+        expect(result.commands, isNotEmpty);
+        // Two 'A' glyphs → at least two MoveTo commands (one per glyph outline start)
+        final List<MoveTo> moveTos = result.commands
+            .whereType<MoveTo>()
+            .toList();
+        expect(moveTos.length, greaterThanOrEqualTo(2));
+        // Second 'A' must be offset to the right of the first
+        expect(moveTos[1].x, greaterThan(moveTos[0].x));
+      },
+    );
 
     test(
-        'two generateGlyphPaths calls produce identical commands for the same input',
-        () {
-      final TextPathResult first = font.generateGlyphPaths('A', fontSize: 24.0);
-      final TextPathResult second =
-          font.generateGlyphPaths('A', fontSize: 24.0);
+      'two generateGlyphPaths calls produce identical commands for the same input',
+      () {
+        final TextPathResult first = font.generateGlyphPaths(
+          'A',
+          fontSize: 24.0,
+        );
+        final TextPathResult second = font.generateGlyphPaths(
+          'A',
+          fontSize: 24.0,
+        );
 
-      expect(first.commands.length, equals(second.commands.length));
-      for (int i = 0; i < first.commands.length; i++) {
-        final PathCommand a = first.commands[i];
-        final PathCommand b = second.commands[i];
-        expect(a.runtimeType, equals(b.runtimeType));
-        if (a is MoveTo && b is MoveTo) {
-          expect(a.x, closeTo(b.x, 0.0001));
-          expect(a.y, closeTo(b.y, 0.0001));
-        } else if (a is LineTo && b is LineTo) {
-          expect(a.x, closeTo(b.x, 0.0001));
-          expect(a.y, closeTo(b.y, 0.0001));
+        expect(first.commands.length, equals(second.commands.length));
+        for (int i = 0; i < first.commands.length; i++) {
+          final PathCommand a = first.commands[i];
+          final PathCommand b = second.commands[i];
+          expect(a.runtimeType, equals(b.runtimeType));
+          if (a is MoveTo && b is MoveTo) {
+            expect(a.x, closeTo(b.x, 0.0001));
+            expect(a.y, closeTo(b.y, 0.0001));
+          } else if (a is LineTo && b is LineTo) {
+            expect(a.x, closeTo(b.x, 0.0001));
+            expect(a.y, closeTo(b.y, 0.0001));
+          }
         }
-      }
-    });
+      },
+    );
 
     test(
-        'generateGlyphPaths at double font size produces coordinates scaled by 2',
-        () {
-      final TextPathResult small = font.generateGlyphPaths('A', fontSize: 12.0);
-      final TextPathResult large = font.generateGlyphPaths('A', fontSize: 24.0);
+      'generateGlyphPaths at double font size produces coordinates scaled by 2',
+      () {
+        final TextPathResult small = font.generateGlyphPaths(
+          'A',
+          fontSize: 12.0,
+        );
+        final TextPathResult large = font.generateGlyphPaths(
+          'A',
+          fontSize: 24.0,
+        );
 
-      expect(small.commands.length, equals(large.commands.length));
-      for (int i = 0; i < small.commands.length; i++) {
-        final PathCommand s = small.commands[i];
-        final PathCommand l = large.commands[i];
-        if (s is MoveTo && l is MoveTo) {
-          expect(l.x, closeTo(s.x * 2.0, 0.001));
-          expect(l.y, closeTo(s.y * 2.0, 0.001));
-        } else if (s is LineTo && l is LineTo) {
-          expect(l.x, closeTo(s.x * 2.0, 0.001));
-          expect(l.y, closeTo(s.y * 2.0, 0.001));
+        expect(small.commands.length, equals(large.commands.length));
+        for (int i = 0; i < small.commands.length; i++) {
+          final PathCommand s = small.commands[i];
+          final PathCommand l = large.commands[i];
+          if (s is MoveTo && l is MoveTo) {
+            expect(l.x, closeTo(s.x * 2.0, 0.001));
+            expect(l.y, closeTo(s.y * 2.0, 0.001));
+          } else if (s is LineTo && l is LineTo) {
+            expect(l.x, closeTo(s.x * 2.0, 0.001));
+            expect(l.y, closeTo(s.y * 2.0, 0.001));
+          }
         }
-      }
-    });
+      },
+    );
   });
 }

@@ -247,15 +247,17 @@ void main() {
       expect(rotMove.y, closeTo(origMove.y, 1e-9));
     });
 
-    test('shift modulo vertexCount: rotated(4) equals rotated(0) on square',
-        () {
-      final Contour c = _cwSquare();
-      final Contour r4 = c.rotated(4);
-      final Contour r0 = c.rotated(0);
-      final MoveTo m4 = r4.commands.first as MoveTo;
-      final MoveTo m0 = r0.commands.first as MoveTo;
-      expect(m4.x, closeTo(m0.x, 1e-9));
-      expect(m4.y, closeTo(m0.y, 1e-9));
-    });
+    test(
+      'shift modulo vertexCount: rotated(4) equals rotated(0) on square',
+      () {
+        final Contour c = _cwSquare();
+        final Contour r4 = c.rotated(4);
+        final Contour r0 = c.rotated(0);
+        final MoveTo m4 = r4.commands.first as MoveTo;
+        final MoveTo m0 = r0.commands.first as MoveTo;
+        expect(m4.x, closeTo(m0.x, 1e-9));
+        expect(m4.y, closeTo(m0.y, 1e-9));
+      },
+    );
   });
 }

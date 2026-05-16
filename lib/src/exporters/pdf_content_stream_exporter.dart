@@ -36,11 +36,11 @@ extension PdfContentStreamExporter on TextPathResult {
           currentX = x;
           currentY = y;
         case QuadTo(
-            :final double controlX,
-            :final double controlY,
-            :final double x,
-            :final double y
-          ):
+          :final double controlX,
+          :final double controlY,
+          :final double x,
+          :final double y,
+        ):
           // Degree elevation: P0=current, P1=control, P2=end
           final double cp1x = currentX + 2 / 3 * (controlX - currentX);
           final double cp1y = currentY + 2 / 3 * (controlY - currentY);
@@ -52,13 +52,13 @@ extension PdfContentStreamExporter on TextPathResult {
           currentX = x;
           currentY = y;
         case CubicTo(
-            :final double control1X,
-            :final double control1Y,
-            :final double control2X,
-            :final double control2Y,
-            :final double x,
-            :final double y
-          ):
+          :final double control1X,
+          :final double control1Y,
+          :final double control2X,
+          :final double control2Y,
+          :final double x,
+          :final double y,
+        ):
           buffer.write(
             '${fmtCoord(control1X)} ${fmtCoord(control1Y)} ${fmtCoord(control2X)} ${fmtCoord(control2Y)} ${fmtCoord(x)} ${fmtCoord(y)} c',
           );

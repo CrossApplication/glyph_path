@@ -8,14 +8,17 @@ const double _fontSize = 36.0;
 const double _maxWidth = 400.0;
 const double _sectionGap = 40.0;
 
-const String _sampleText = 'The quick brown fox jumps over the lazy dog. '
+const String _sampleText =
+    'The quick brown fox jumps over the lazy dog. '
     'Pack my box with five dozen liquor jugs.';
 
 void main() {
   final File fontFile = File(_fontPath);
   if (!fontFile.existsSync()) {
-    stderr.writeln('Error: font not found at $_fontPath\n'
-        'This example requires the Noto Sans font file at $_fontPath.');
+    stderr.writeln(
+      'Error: font not found at $_fontPath\n'
+      'This example requires the Noto Sans font file at $_fontPath.',
+    );
     exit(1);
   }
 
@@ -41,8 +44,11 @@ void main() {
     alignment: TextAlign.right,
   );
 
-  final TextLayoutResult combined =
-      _mergeLayouts(<TextLayoutResult>[left, center, right], gap: _sectionGap);
+  final TextLayoutResult combined = _mergeLayouts(<TextLayoutResult>[
+    left,
+    center,
+    right,
+  ], gap: _sectionGap);
   writeSvgFromLayout(_outputPath, combined);
   stdout.writeln('Written: $_outputPath');
 }

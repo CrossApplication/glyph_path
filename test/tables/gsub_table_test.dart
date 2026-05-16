@@ -75,8 +75,9 @@ Uint8List _buildGsubTable(
       <int, List<int>>{}; // firstGlyph -> list of record sizes
   for (final int fg in firstGlyphs) {
     final List<(List<int>, int)> rules = ligatureSets[fg]!;
-    ligatureRecordSizes[fg] =
-        rules.map(((List<int>, int) r) => 4 + r.$1.length * 2).toList();
+    ligatureRecordSizes[fg] = rules
+        .map(((List<int>, int) r) => 4 + r.$1.length * 2)
+        .toList();
   }
 
   // For each LigatureSet: 2 (count) + 2*ruleCount (offset array) + sum(recordSizes)
@@ -84,8 +85,9 @@ Uint8List _buildGsubTable(
   for (final int fg in firstGlyphs) {
     final List<(List<int>, int)> rules = ligatureSets[fg]!;
     final List<int> recs = ligatureRecordSizes[fg]!;
-    ligSetSizes
-        .add(2 + 2 * rules.length + recs.reduce((int a, int b) => a + b));
+    ligSetSizes.add(
+      2 + 2 * rules.length + recs.reduce((int a, int b) => a + b),
+    );
   }
 
   // Coverage Format 1: 4 + 2*count
@@ -284,37 +286,42 @@ void main() {
 
     group('Format 2', () {
       test('returns correct index for glyph in range', () {
-        final Uint8List bytes =
-            _buildCoverageFormat2(<(int, int, int)>[(100, 110, 0)]);
+        final Uint8List bytes = _buildCoverageFormat2(<(int, int, int)>[
+          (100, 110, 0),
+        ]);
         final BinaryReader reader = BinaryReader(bytes);
         expect(lookupCoverage(reader, 0, 105), equals(5));
       });
 
       test('returns startCoverageIndex for startGlyph', () {
-        final Uint8List bytes =
-            _buildCoverageFormat2(<(int, int, int)>[(100, 110, 0)]);
+        final Uint8List bytes = _buildCoverageFormat2(<(int, int, int)>[
+          (100, 110, 0),
+        ]);
         final BinaryReader reader = BinaryReader(bytes);
         expect(lookupCoverage(reader, 0, 100), equals(0));
       });
 
       test('returns correct index with non-zero startCoverageIndex', () {
-        final Uint8List bytes =
-            _buildCoverageFormat2(<(int, int, int)>[(50, 60, 10)]);
+        final Uint8List bytes = _buildCoverageFormat2(<(int, int, int)>[
+          (50, 60, 10),
+        ]);
         final BinaryReader reader = BinaryReader(bytes);
         expect(lookupCoverage(reader, 0, 55), equals(15));
       });
 
       test('returns -1 for glyph not in any range', () {
-        final Uint8List bytes =
-            _buildCoverageFormat2(<(int, int, int)>[(100, 110, 0)]);
+        final Uint8List bytes = _buildCoverageFormat2(<(int, int, int)>[
+          (100, 110, 0),
+        ]);
         final BinaryReader reader = BinaryReader(bytes);
         expect(lookupCoverage(reader, 0, 99), equals(-1));
       });
 
       test('handles multiple ranges', () {
-        final Uint8List bytes = _buildCoverageFormat2(
-          <(int, int, int)>[(10, 15, 0), (100, 110, 6)],
-        );
+        final Uint8List bytes = _buildCoverageFormat2(<(int, int, int)>[
+          (10, 15, 0),
+          (100, 110, 6),
+        ]);
         final BinaryReader reader = BinaryReader(bytes);
         expect(lookupCoverage(reader, 0, 12), equals(2));
         expect(lookupCoverage(reader, 0, 103), equals(9));
@@ -406,10 +413,9 @@ void main() {
     });
 
     test(
-        'does not throw an exception when parsing a LigatureSet with multiple rules',
-        () {
-      expect(
-        () {
+      'does not throw an exception when parsing a LigatureSet with multiple rules',
+      () {
+        expect(() {
           final Uint8List bytes = _buildGsubTable(<int, List<(List<int>, int)>>{
             36: <(List<int>, int)>[
               (<int>[74], 500),
@@ -417,10 +423,9 @@ void main() {
             ],
           });
           parseGsub(BinaryReader(bytes), 0);
-        },
-        returnsNormally,
-      );
-    });
+        }, returnsNormally);
+      },
+    );
 
     test('Lookups other than Type 4 are skipped', () {
       final Uint8List bytes = _buildGsubTableWithNonType4Lookup();
@@ -431,25 +436,27 @@ void main() {
     });
 
     test(
-        'ligaLookupIndices retains original LookupList index even when lookup is skipped',
-        () {
-      // LookupList index [0] is Type 1 (not Type 4), so it gets skipped in
-      // lookups, but ligaLookupIndices must still reflect the raw index from
-      // the GSUB FeatureTable — it is NOT an index into GsubTable.lookups.
-      final Uint8List bytes = _buildGsubTableWithNonType4Lookup();
-      final BinaryReader reader = BinaryReader(bytes);
-      final GsubTable result = parseGsub(reader, 0)!;
-      expect(result.ligaLookupIndices, equals(<int>[0]));
-      expect(result.lookups, isEmpty);
-    });
+      'ligaLookupIndices retains original LookupList index even when lookup is skipped',
+      () {
+        // LookupList index [0] is Type 1 (not Type 4), so it gets skipped in
+        // lookups, but ligaLookupIndices must still reflect the raw index from
+        // the GSUB FeatureTable — it is NOT an index into GsubTable.lookups.
+        final Uint8List bytes = _buildGsubTableWithNonType4Lookup();
+        final BinaryReader reader = BinaryReader(bytes);
+        final GsubTable result = parseGsub(reader, 0)!;
+        expect(result.ligaLookupIndices, equals(<int>[0]));
+        expect(result.lookups, isEmpty);
+      },
+    );
 
     test(
-        'throws FontParseException when tableOffset + 10 exceeds buffer length',
-        () {
-      // 9 bytes — one byte short of the 10-byte GSUB header minimum.
-      final BinaryReader reader = BinaryReader(Uint8List(9));
-      expect(() => parseGsub(reader, 0), throwsA(isA<FontParseException>()));
-    });
+      'throws FontParseException when tableOffset + 10 exceeds buffer length',
+      () {
+        // 9 bytes — one byte short of the 10-byte GSUB header minimum.
+        final BinaryReader reader = BinaryReader(Uint8List(9));
+        expect(() => parseGsub(reader, 0), throwsA(isA<FontParseException>()));
+      },
+    );
 
     test('returns empty lookups when no liga feature present', () {
       // Build a GSUB table with no features (we can reuse _buildGsubTable but

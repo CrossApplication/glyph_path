@@ -27,8 +27,9 @@ TextPathResult _makeResult(List<PathCommand> commands) {
 void main() {
   group('toJson', () {
     test('MoveTo is converted to correct map', () {
-      final TextPathResult result =
-          _makeResult(<PathCommand>[MoveTo(10.0, 20.0)]);
+      final TextPathResult result = _makeResult(<PathCommand>[
+        MoveTo(10.0, 20.0),
+      ]);
       expect(
         result.toJson(),
         equals(<Map<String, Object>>[
@@ -38,8 +39,9 @@ void main() {
     });
 
     test('LineTo is converted to correct map', () {
-      final TextPathResult result =
-          _makeResult(<PathCommand>[LineTo(30.0, 40.0)]);
+      final TextPathResult result = _makeResult(<PathCommand>[
+        LineTo(30.0, 40.0),
+      ]);
       expect(
         result.toJson(),
         equals(<Map<String, Object>>[
@@ -49,8 +51,9 @@ void main() {
     });
 
     test('QuadTo is converted to correct map', () {
-      final TextPathResult result =
-          _makeResult(<PathCommand>[QuadTo(5.0, 10.0, 20.0, 30.0)]);
+      final TextPathResult result = _makeResult(<PathCommand>[
+        QuadTo(5.0, 10.0, 20.0, 30.0),
+      ]);
       expect(
         result.toJson(),
         equals(<Map<String, Object>>[
@@ -66,8 +69,9 @@ void main() {
     });
 
     test('CubicTo is converted to correct map', () {
-      final TextPathResult result =
-          _makeResult(<PathCommand>[CubicTo(1.0, 2.0, 3.0, 4.0, 5.0, 6.0)]);
+      final TextPathResult result = _makeResult(<PathCommand>[
+        CubicTo(1.0, 2.0, 3.0, 4.0, 5.0, 6.0),
+      ]);
       expect(
         result.toJson(),
         equals(<Map<String, Object>>[
@@ -100,9 +104,11 @@ void main() {
     });
 
     test('order is preserved', () {
-      final TextPathResult result = _makeResult(
-        <PathCommand>[MoveTo(0.0, 0.0), LineTo(10.0, 0.0), ClosePath()],
-      );
+      final TextPathResult result = _makeResult(<PathCommand>[
+        MoveTo(0.0, 0.0),
+        LineTo(10.0, 0.0),
+        ClosePath(),
+      ]);
       final List<Map<String, dynamic>> json = result.toJson();
       expect(json[0]['type'], equals('MoveTo'));
       expect(json[1]['type'], equals('LineTo'));

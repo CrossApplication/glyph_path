@@ -7,8 +7,9 @@ void main() {
   // -------------------------------------------------------------------------
   group('PathCommandListTransform.translate', () {
     test('shifts MoveTo coordinates', () {
-      final List<PathCommand> result =
-          <MoveTo>[MoveTo(1.0, 2.0)].translate(10.0, 5.0);
+      final List<PathCommand> result = <MoveTo>[
+        MoveTo(1.0, 2.0),
+      ].translate(10.0, 5.0);
       expect(result, hasLength(1));
       final MoveTo m = result.first as MoveTo;
       expect(m.x, closeTo(11.0, 1e-9));
@@ -16,8 +17,10 @@ void main() {
     });
 
     test('shifts LineTo coordinates', () {
-      final List<PathCommand> result =
-          <PathCommand>[MoveTo(0.0, 0.0), LineTo(3.0, 4.0)].translate(1.0, 2.0);
+      final List<PathCommand> result = <PathCommand>[
+        MoveTo(0.0, 0.0),
+        LineTo(3.0, 4.0),
+      ].translate(1.0, 2.0);
       final MoveTo m = result[0] as MoveTo;
       final LineTo l = result[1] as LineTo;
       expect(m.x, closeTo(1.0, 1e-9));
@@ -27,8 +30,9 @@ void main() {
     });
 
     test('shifts QuadTo endpoint and control point', () {
-      final List<PathCommand> result =
-          <QuadTo>[QuadTo(1.0, 2.0, 3.0, 4.0)].translate(10.0, 5.0);
+      final List<PathCommand> result = <QuadTo>[
+        QuadTo(1.0, 2.0, 3.0, 4.0),
+      ].translate(10.0, 5.0);
       final QuadTo q = result.first as QuadTo;
       expect(q.controlX, closeTo(11.0, 1e-9));
       expect(q.controlY, closeTo(7.0, 1e-9));
@@ -37,8 +41,9 @@ void main() {
     });
 
     test('shifts all CubicTo coordinates including control points', () {
-      final List<PathCommand> result =
-          <CubicTo>[CubicTo(1.0, 2.0, 3.0, 4.0, 5.0, 6.0)].translate(10.0, 0.0);
+      final List<PathCommand> result = <CubicTo>[
+        CubicTo(1.0, 2.0, 3.0, 4.0, 5.0, 6.0),
+      ].translate(10.0, 0.0);
       final CubicTo c = result.first as CubicTo;
       expect(c.control1X, closeTo(11.0, 1e-9));
       expect(c.control1Y, closeTo(2.0, 1e-9));
@@ -49,16 +54,18 @@ void main() {
     });
 
     test('translate with single argument shifts X only', () {
-      final List<PathCommand> result =
-          <MoveTo>[MoveTo(1.0, 2.0)].translate(5.0);
+      final List<PathCommand> result = <MoveTo>[
+        MoveTo(1.0, 2.0),
+      ].translate(5.0);
       final MoveTo m = result.first as MoveTo;
       expect(m.x, closeTo(6.0, 1e-9));
       expect(m.y, closeTo(2.0, 1e-9));
     });
 
     test('ClosePath is passed through unchanged', () {
-      final List<PathCommand> result =
-          <ClosePath>[ClosePath()].translate(10.0, 5.0);
+      final List<PathCommand> result = <ClosePath>[
+        ClosePath(),
+      ].translate(10.0, 5.0);
       expect(result.first, isA<ClosePath>());
     });
 
@@ -92,8 +99,9 @@ void main() {
     });
 
     test('negates QuadTo control and endpoint Y', () {
-      final List<PathCommand> result =
-          <QuadTo>[QuadTo(1.0, 2.0, 3.0, 4.0)].flipY();
+      final List<PathCommand> result = <QuadTo>[
+        QuadTo(1.0, 2.0, 3.0, 4.0),
+      ].flipY();
       final QuadTo q = result.first as QuadTo;
       expect(q.controlX, closeTo(1.0, 1e-9));
       expect(q.controlY, closeTo(-2.0, 1e-9));
@@ -102,8 +110,9 @@ void main() {
     });
 
     test('negates all Y values in CubicTo', () {
-      final List<PathCommand> result =
-          <CubicTo>[CubicTo(1.0, 2.0, 3.0, 4.0, 5.0, 6.0)].flipY();
+      final List<PathCommand> result = <CubicTo>[
+        CubicTo(1.0, 2.0, 3.0, 4.0, 5.0, 6.0),
+      ].flipY();
       final CubicTo c = result.first as CubicTo;
       expect(c.control1X, closeTo(1.0, 1e-9));
       expect(c.control1Y, closeTo(-2.0, 1e-9));

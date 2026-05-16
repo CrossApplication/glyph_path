@@ -21,32 +21,42 @@ void main() {
     });
 
     test('generateGlyphPaths returns non-empty TextPathResult for "Hello"', () {
-      final TextPathResult result =
-          font.generateGlyphPaths('Hello', fontSize: 24.0);
+      final TextPathResult result = font.generateGlyphPaths(
+        'Hello',
+        fontSize: 24.0,
+      );
       expect(result.commands, isNotEmpty);
     });
 
     test('generateGlyphPaths unitsPerEm is valid (> 0)', () {
-      final TextPathResult result =
-          font.generateGlyphPaths('A', fontSize: 24.0);
+      final TextPathResult result = font.generateGlyphPaths(
+        'A',
+        fontSize: 24.0,
+      );
       expect(result.unitsPerEm, greaterThan(0));
     });
 
     test('toSvgPathData returns non-empty SVG path string', () {
-      final TextPathResult result =
-          font.generateGlyphPaths('Hello', fontSize: 24.0);
+      final TextPathResult result = font.generateGlyphPaths(
+        'Hello',
+        fontSize: 24.0,
+      );
       final String svg = result.toSvgPathData();
       expect(svg, isNotEmpty);
       expect(svg, contains('M'));
     });
 
-    test('generateGlyphPaths produces MoveTo as first command for ASCII text',
-        () {
-      final TextPathResult result =
-          font.generateGlyphPaths('A', fontSize: 12.0);
-      expect(result.commands, isNotEmpty);
-      expect(result.commands.first, isA<MoveTo>());
-    });
+    test(
+      'generateGlyphPaths produces MoveTo as first command for ASCII text',
+      () {
+        final TextPathResult result = font.generateGlyphPaths(
+          'A',
+          fontSize: 12.0,
+        );
+        expect(result.commands, isNotEmpty);
+        expect(result.commands.first, isA<MoveTo>());
+      },
+    );
   });
 
   // Composite glyph integration test using a system font that has accented characters.
@@ -62,8 +72,10 @@ void main() {
       final FontParser arialFont = FontParser.parse(fontFile.readAsBytesSync());
       // 'é', 'ü', 'ñ' are composite glyphs in Arial (base letter + diacritic).
       for (final String ch in <String>['é', 'ü', 'ñ']) {
-        final TextPathResult result =
-            arialFont.generateGlyphPaths(ch, fontSize: 24.0);
+        final TextPathResult result = arialFont.generateGlyphPaths(
+          ch,
+          fontSize: 24.0,
+        );
         expect(
           result.commands,
           isNotEmpty,
@@ -83,10 +95,14 @@ void main() {
         return;
       }
       final FontParser arialFont = FontParser.parse(fontFile.readAsBytesSync());
-      final TextPathResult baseResult =
-          arialFont.generateGlyphPaths('e', fontSize: 24.0);
-      final TextPathResult compositeResult =
-          arialFont.generateGlyphPaths('é', fontSize: 24.0);
+      final TextPathResult baseResult = arialFont.generateGlyphPaths(
+        'e',
+        fontSize: 24.0,
+      );
+      final TextPathResult compositeResult = arialFont.generateGlyphPaths(
+        'é',
+        fontSize: 24.0,
+      );
       // 'é' = 'e' + combining accent → should have more path commands.
       expect(
         compositeResult.commands.length,
@@ -112,8 +128,10 @@ void main() {
       final File fontFile = File(arialPath);
       if (!fontFile.existsSync()) return;
       final FontParser arialFont = FontParser.parse(fontFile.readAsBytesSync());
-      final TextPathResult result =
-          arialFont.generateGlyphPaths('AV', fontSize: 24.0);
+      final TextPathResult result = arialFont.generateGlyphPaths(
+        'AV',
+        fontSize: 24.0,
+      );
       expect(result.commands, isNotEmpty);
     });
 

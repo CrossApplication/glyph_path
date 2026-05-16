@@ -181,8 +181,12 @@ CffFont _parseCidFont({
   // Parse FDSelect to map glyph IDs → FD indices.
   List<int> fdSelect = List<int>.filled(glyphCount, 0);
   if (topDict.fdSelectOffset != 0) {
-    fdSelect =
-        _parseFdSelect(reader, tableOffset, topDict.fdSelectOffset, glyphCount);
+    fdSelect = _parseFdSelect(
+      reader,
+      tableOffset,
+      topDict.fdSelectOffset,
+      glyphCount,
+    );
   }
 
   // Parse FDArray to get per-FD Private DICT data.
@@ -240,11 +244,12 @@ CffFont _parseCidFont({
       stack.add(((data[i + 1] << 8) | data[i + 2]).toSigned(16));
       i += 3;
     } else if (b == 29) {
-      final int v = ((data[i + 1] << 24) |
-              (data[i + 2] << 16) |
-              (data[i + 3] << 8) |
-              data[i + 4])
-          .toSigned(32);
+      final int v =
+          ((data[i + 1] << 24) |
+                  (data[i + 2] << 16) |
+                  (data[i + 3] << 8) |
+                  data[i + 4])
+              .toSigned(32);
       stack.add(v);
       i += 5;
     } else if (b >= 32 && b <= 246) {
@@ -322,8 +327,10 @@ List<List<int>> _readIndexEntries(BinaryReader reader) {
   if (count == 0) return <List<int>>[];
 
   final int offSize = reader.readUint8();
-  final List<int> offsets =
-      List<int>.generate(count + 1, (_) => _readOffset(reader, offSize));
+  final List<int> offsets = List<int>.generate(
+    count + 1,
+    (_) => _readOffset(reader, offSize),
+  );
 
   final int dataStart = reader.position;
   final List<List<int>> entries = <List<int>>[];
@@ -403,11 +410,12 @@ _TopDict _parseTopDict(List<int> data) {
       i += 3;
     } else if (b == 29) {
       // 4-byte signed int
-      final int v = ((data[i + 1] << 24) |
-              (data[i + 2] << 16) |
-              (data[i + 3] << 8) |
-              data[i + 4])
-          .toSigned(32);
+      final int v =
+          ((data[i + 1] << 24) |
+                  (data[i + 2] << 16) |
+                  (data[i + 3] << 8) |
+                  data[i + 4])
+              .toSigned(32);
       stack.add(v);
       i += 5;
     } else if (b == 30) {
@@ -496,11 +504,12 @@ _PrivateDict _parsePrivateDict(BinaryReader reader, int start, int size) {
       stack.add(((data[i + 1] << 8) | data[i + 2]).toSigned(16));
       i += 3;
     } else if (b == 29) {
-      final int v = ((data[i + 1] << 24) |
-              (data[i + 2] << 16) |
-              (data[i + 3] << 8) |
-              data[i + 4])
-          .toSigned(32);
+      final int v =
+          ((data[i + 1] << 24) |
+                  (data[i + 2] << 16) |
+                  (data[i + 3] << 8) |
+                  data[i + 4])
+              .toSigned(32);
       stack.add(v);
       i += 5;
     } else if (b >= 32 && b <= 246) {

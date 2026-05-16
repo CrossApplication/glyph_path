@@ -20,22 +20,30 @@ Map<int, int> parseCmapFormat4(BinaryReader reader) {
   reader.readUint16(); // rangeShift
 
   // endCode[segCount]
-  final List<int> endCodes =
-      List<int>.generate(segCount, (_) => reader.readUint16());
+  final List<int> endCodes = List<int>.generate(
+    segCount,
+    (_) => reader.readUint16(),
+  );
   reader.readUint16(); // reservedPad
 
   // startCode[segCount]
-  final List<int> startCodes =
-      List<int>.generate(segCount, (_) => reader.readUint16());
+  final List<int> startCodes = List<int>.generate(
+    segCount,
+    (_) => reader.readUint16(),
+  );
 
   // idDelta[segCount]
-  final List<int> idDeltas =
-      List<int>.generate(segCount, (_) => reader.readInt16());
+  final List<int> idDeltas = List<int>.generate(
+    segCount,
+    (_) => reader.readInt16(),
+  );
 
   // idRangeOffset[segCount] — record position of each entry for indirect lookup
   final int idRangeOffsetPos = reader.position;
-  final List<int> idRangeOffsets =
-      List<int>.generate(segCount, (_) => reader.readUint16());
+  final List<int> idRangeOffsets = List<int>.generate(
+    segCount,
+    (_) => reader.readUint16(),
+  );
 
   // glyphIdArray starts here
   final int glyphIdArrayBase = reader.position;

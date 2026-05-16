@@ -13,8 +13,10 @@ void main() {
   }
 
   final FontParser font = FontParser.parse(fontFile.readAsBytesSync());
-  final TextPathResult result =
-      font.generateGlyphPaths('Path Data', fontSize: 48.0);
+  final TextPathResult result = font.generateGlyphPaths(
+    'Path Data',
+    fontSize: 48.0,
+  );
 
   final List<Map<String, dynamic>> commands = result.toJson();
   _printStats(commands);

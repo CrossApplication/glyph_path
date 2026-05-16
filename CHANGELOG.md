@@ -5,10 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.0.0] - 2026-05-12
+## [1.0.0]
 
-### Added
-
+- **Bounded LRU caches** — all three internal caches (`_glyphCache`, `_scaledCache`,
+  `_shapeCache`) are now backed by `SimpleLRUCache` from the `cacherine` package,
+  preventing unbounded memory growth in long-running or memory-constrained environments.
+- **`maxCacheSize` parameter** — `FontParser.parse` accepts an optional `maxCacheSize`
+  named parameter (default `256`) that sets the entry capacity for each cache. When
+  the limit is reached, the least-recently-used entry is evicted automatically.
 - **TrueType glyph parsing** — `glyf` and `loca` table support for `.ttf` files
 - **CFF/OpenType glyph parsing** — compact font format outline support for `.otf` files
 - **Kerning** — `kern` table (format 0) and GPOS pair-adjustment support

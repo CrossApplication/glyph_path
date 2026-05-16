@@ -132,8 +132,9 @@ class TextLayout {
     final double scale = fontSize / _font.unitsPerEm;
     final double lineHeight =
         (_font.ascender - _font.descender + _font.lineGap) * scale;
-    final double? effectiveMaxWidth =
-        (maxWidth != null && maxWidth > 0) ? maxWidth : null;
+    final double? effectiveMaxWidth = (maxWidth != null && maxWidth > 0)
+        ? maxWidth
+        : null;
 
     final List<String> paragraphs = text.split('\n');
     final List<_WrappedLine> wrappedLines = <_WrappedLine>[];
@@ -184,7 +185,8 @@ class TextLayout {
     }
 
     // Compute reference width for alignment.
-    final double referenceWidth = effectiveMaxWidth ??
+    final double referenceWidth =
+        effectiveMaxWidth ??
         lineWidths.fold<double>(
           0.0,
           (double max, double w) => w > max ? w : max,
@@ -258,9 +260,10 @@ class TextLayout {
         currentWidth = wordWidth;
       } else {
         if (currentWidth + spaceWidth + wordWidth > maxWidth) {
-          lines.add(
-            (text: currentLine.toString(), precomputedWidth: currentWidth),
-          );
+          lines.add((
+            text: currentLine.toString(),
+            precomputedWidth: currentWidth,
+          ));
           currentLine.clear();
           currentLine.write(word);
           currentWidth = wordWidth;

@@ -13,8 +13,10 @@ void main() {
     exit(1);
   }
   final FontParser font = FontParser.parse(latinFont.readAsBytesSync());
-  final TextPathResult latinResult =
-      font.generateGlyphPaths('Hello, World!', fontSize: 48.0);
+  final TextPathResult latinResult = font.generateGlyphPaths(
+    'Hello, World!',
+    fontSize: 48.0,
+  );
   writeSvg('example/02_svg_latin.svg', latinResult);
   stdout.writeln('Written: example/02_svg_latin.svg');
 
@@ -25,8 +27,10 @@ void main() {
     exit(1);
   }
   final FontParser cjkParser = FontParser.parse(cjkFont.readAsBytesSync());
-  final TextPathResult cjkResult =
-      cjkParser.generateGlyphPaths('日本語テキスト', fontSize: 48.0);
+  final TextPathResult cjkResult = cjkParser.generateGlyphPaths(
+    '日本語テキスト',
+    fontSize: 48.0,
+  );
   writeSvg('example/02_svg_cjk.svg', cjkResult);
   stdout.writeln('Written: example/02_svg_cjk.svg');
 }

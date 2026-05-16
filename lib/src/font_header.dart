@@ -76,8 +76,9 @@ OffsetTable parseOffsetTable(BinaryReader reader) {
   final int sfVersion = reader.readUint32();
   if (!_validSfVersions.contains(sfVersion)) {
     throw FontParseException(
-        'Unsupported sfVersion: 0x${sfVersion.toRadixString(16).padLeft(8, '0')}. '
-        'Expected 0x00010000 (TrueType), 0x74727565 ("true"), or 0x4F54544F ("OTTO").');
+      'Unsupported sfVersion: 0x${sfVersion.toRadixString(16).padLeft(8, '0')}. '
+      'Expected 0x00010000 (TrueType), 0x74727565 ("true"), or 0x4F54544F ("OTTO").',
+    );
   }
   final int numTables = reader.readUint16();
   final int searchRange = reader.readUint16();

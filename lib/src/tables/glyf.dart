@@ -183,8 +183,10 @@ CompositeGlyph _parseCompositeGlyph(BinaryReader reader) {
 }
 
 SimpleGlyph _parseSimpleGlyph(BinaryReader reader, int numberOfContours) {
-  final List<int> endPtsOfContours =
-      List<int>.generate(numberOfContours, (_) => reader.readUint16());
+  final List<int> endPtsOfContours = List<int>.generate(
+    numberOfContours,
+    (_) => reader.readUint16(),
+  );
   final int numPoints = numberOfContours > 0 ? endPtsOfContours.last + 1 : 0;
 
   final int instructionLength = reader.readUint16();
@@ -208,12 +210,20 @@ SimpleGlyph _parseSimpleGlyph(BinaryReader reader, int numberOfContours) {
   }
 
   // Read x-coordinates (delta encoded)
-  final List<int> xCoords =
-      _readCoordinates(reader, flags, shortBit: 0x02, sameBit: 0x10);
+  final List<int> xCoords = _readCoordinates(
+    reader,
+    flags,
+    shortBit: 0x02,
+    sameBit: 0x10,
+  );
 
   // Read y-coordinates (delta encoded)
-  final List<int> yCoords =
-      _readCoordinates(reader, flags, shortBit: 0x04, sameBit: 0x20);
+  final List<int> yCoords = _readCoordinates(
+    reader,
+    flags,
+    shortBit: 0x04,
+    sameBit: 0x20,
+  );
 
   // Build contours
   final List<List<GlyphPoint>> contours = <List<GlyphPoint>>[];

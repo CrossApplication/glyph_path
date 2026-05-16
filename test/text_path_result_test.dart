@@ -33,8 +33,9 @@ Uint8List _buildFont({int unitsPerEm = 2048}) {
     0x00,
   ]);
 
-  final Uint8List padded =
-      glyph1.length % 2 == 0 ? glyph1 : Uint8List.fromList(<int>[...glyph1, 0]);
+  final Uint8List padded = glyph1.length % 2 == 0
+      ? glyph1
+      : Uint8List.fromList(<int>[...glyph1, 0]);
 
   final Uint8List loca = Uint8List(6);
   final ByteData lv = ByteData.sublistView(loca);
@@ -201,8 +202,10 @@ void main() {
     // --- glyphs field ---
 
     test('glyphs length matches rendered glyph count', () {
-      final TextPathResult result =
-          font.generateGlyphPaths('AA', fontSize: 24.0);
+      final TextPathResult result = font.generateGlyphPaths(
+        'AA',
+        fontSize: 24.0,
+      );
       expect(result.glyphs.length, equals(2));
     });
 
@@ -212,8 +215,10 @@ void main() {
     });
 
     test('glyphs contours are accessible', () {
-      final TextPathResult result =
-          font.generateGlyphPaths('A', fontSize: 24.0);
+      final TextPathResult result = font.generateGlyphPaths(
+        'A',
+        fontSize: 24.0,
+      );
       expect(result.glyphs.first.contours, isNotEmpty);
     });
 
@@ -225,70 +230,85 @@ void main() {
     });
 
     test(
-        'commands is consistent with manually translating glyph commands by positionX',
-        () {
-      final TextPathResult result =
-          font.generateGlyphPaths('AA', fontSize: 24.0);
-      final List<PathCommand> manual = <PathCommand>[];
-      for (final GlyphPathResult g in result.glyphs) {
-        manual.addAll(g.commands.translate(g.positionX));
-      }
-      expect(result.commands.length, equals(manual.length));
-      for (int i = 0; i < manual.length; i++) {
-        expect(result.commands[i].runtimeType, equals(manual[i].runtimeType));
-        if (result.commands[i] is MoveTo && manual[i] is MoveTo) {
-          expect(
-            (result.commands[i] as MoveTo).x,
-            closeTo((manual[i] as MoveTo).x, 1e-9),
-          );
+      'commands is consistent with manually translating glyph commands by positionX',
+      () {
+        final TextPathResult result = font.generateGlyphPaths(
+          'AA',
+          fontSize: 24.0,
+        );
+        final List<PathCommand> manual = <PathCommand>[];
+        for (final GlyphPathResult g in result.glyphs) {
+          manual.addAll(g.commands.translate(g.positionX));
         }
-      }
-    });
+        expect(result.commands.length, equals(manual.length));
+        for (int i = 0; i < manual.length; i++) {
+          expect(result.commands[i].runtimeType, equals(manual[i].runtimeType));
+          if (result.commands[i] is MoveTo && manual[i] is MoveTo) {
+            expect(
+              (result.commands[i] as MoveTo).x,
+              closeTo((manual[i] as MoveTo).x, 1e-9),
+            );
+          }
+        }
+      },
+    );
 
     // --- font metrics on result ---
 
     test('unitsPerEm is present on the result', () {
-      final TextPathResult result =
-          font.generateGlyphPaths('A', fontSize: 24.0);
+      final TextPathResult result = font.generateGlyphPaths(
+        'A',
+        fontSize: 24.0,
+      );
       expect(result.unitsPerEm, closeTo(font.unitsPerEm, 1e-9));
     });
 
     test('ascender is present on the result', () {
-      final TextPathResult result =
-          font.generateGlyphPaths('A', fontSize: 24.0);
+      final TextPathResult result = font.generateGlyphPaths(
+        'A',
+        fontSize: 24.0,
+      );
       expect(result.ascender, closeTo(font.ascender, 1e-9));
     });
 
     test('descender is present on the result', () {
-      final TextPathResult result =
-          font.generateGlyphPaths('A', fontSize: 24.0);
+      final TextPathResult result = font.generateGlyphPaths(
+        'A',
+        fontSize: 24.0,
+      );
       expect(result.descender, closeTo(font.descender, 1e-9));
     });
 
     // --- fontSize semantics ---
 
     test('fontSize: null yields design-unit positionX', () {
-      final TextPathResult result =
-          font.generateGlyphPaths('A', fontSize: null);
+      final TextPathResult result = font.generateGlyphPaths(
+        'A',
+        fontSize: null,
+      );
       expect(result.glyphs.first.positionX, closeTo(0.0, 1e-9));
     });
 
     test(
-        'fontSize: 1.0 on a 2048-unitsPerEm font yields em-normalized coordinates',
-        () {
-      // scale = 1.0 / 2048 ≈ 0.000488
-      // All coordinates should be tiny (within the em square 0..1)
-      final TextPathResult result = font.generateGlyphPaths('A', fontSize: 1.0);
-      for (final PathCommand cmd in result.commands) {
-        if (cmd is MoveTo) {
-          expect(
-            cmd.x.abs(),
-            lessThanOrEqualTo(1.5),
-            reason: 'x should be within em square for fontSize=1.0',
-          );
+      'fontSize: 1.0 on a 2048-unitsPerEm font yields em-normalized coordinates',
+      () {
+        // scale = 1.0 / 2048 ≈ 0.000488
+        // All coordinates should be tiny (within the em square 0..1)
+        final TextPathResult result = font.generateGlyphPaths(
+          'A',
+          fontSize: 1.0,
+        );
+        for (final PathCommand cmd in result.commands) {
+          if (cmd is MoveTo) {
+            expect(
+              cmd.x.abs(),
+              lessThanOrEqualTo(1.5),
+              reason: 'x should be within em square for fontSize=1.0',
+            );
+          }
         }
-      }
-    });
+      },
+    );
 
     // --- return type ---
 

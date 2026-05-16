@@ -7,14 +7,14 @@ GsubTable _makeGsub(Map<int, List<(List<int>, int)>> sets) {
   final Map<int, List<LigatureRule>> ligatureSets = sets.map(
     (int firstGlyph, List<(List<int>, int)> rules) =>
         MapEntry<int, List<LigatureRule>>(
-      firstGlyph,
-      rules
-          .map(
-            ((List<int>, int) r) =>
-                LigatureRule(components: r.$1, ligGlyph: r.$2),
-          )
-          .toList(),
-    ),
+          firstGlyph,
+          rules
+              .map(
+                ((List<int>, int) r) =>
+                    LigatureRule(components: r.$1, ligGlyph: r.$2),
+              )
+              .toList(),
+        ),
   );
   return GsubTable(
     ligaLookupIndices: <int>[0],
@@ -112,8 +112,10 @@ void main() {
     });
 
     test('returns original input if GsubTable has no lookups', () {
-      const GsubTable gsub =
-          GsubTable(ligaLookupIndices: <int>[], lookups: <GsubLookup>[]);
+      const GsubTable gsub = GsubTable(
+        ligaLookupIndices: <int>[],
+        lookups: <GsubLookup>[],
+      );
       expect(applyLigatures(<int>[36, 74], gsub), equals(<int>[36, 74]));
     });
 

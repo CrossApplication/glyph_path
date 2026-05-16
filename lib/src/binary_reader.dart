@@ -119,12 +119,7 @@ class BinaryReader {
 
   void _checkBounds(int size) {
     if (position + size > _data.length) {
-      throw RangeError.range(
-        position,
-        0,
-        _data.length - size,
-        'position',
-      );
+      throw RangeError.range(position, 0, _data.length - size, 'position');
     }
   }
 

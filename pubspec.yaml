@@ -21,7 +21,10 @@ platforms:
   windows:
 
 environment:
-  sdk: '>=3.0.0 <4.0.0'
+  sdk: '>=3.8.0 <4.0.0'
 
+dependencies:
+  cacherine: ^2.0.1
+  
 dev_dependencies:
   test: ^1.25.0

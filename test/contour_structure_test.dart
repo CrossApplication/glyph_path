@@ -101,19 +101,21 @@ void main() {
       expect(signedArea, greaterThanOrEqualTo(0.0));
     });
 
-    test('signedArea sign is consistent with WindingDirection.counterClockwise',
-        () {
-      final List<PathCommand> ccwCommands = <PathCommand>[
-        MoveTo(0, 0),
-        LineTo(0, 10),
-        LineTo(10, 0),
-        ClosePath(),
-      ];
-      final (:WindingDirection winding, :double signedArea) =
-          computeWindingResult(ccwCommands);
-      expect(winding, equals(WindingDirection.counterClockwise));
-      expect(signedArea, lessThan(0.0));
-    });
+    test(
+      'signedArea sign is consistent with WindingDirection.counterClockwise',
+      () {
+        final List<PathCommand> ccwCommands = <PathCommand>[
+          MoveTo(0, 0),
+          LineTo(0, 10),
+          LineTo(10, 0),
+          ClosePath(),
+        ];
+        final (:WindingDirection winding, :double signedArea) =
+            computeWindingResult(ccwCommands);
+        expect(winding, equals(WindingDirection.counterClockwise));
+        expect(signedArea, lessThan(0.0));
+      },
+    );
 
     test('outer contour has larger absolute signedArea than inner counter', () {
       // Outer: large clockwise square 100×100 → area = 10000.0

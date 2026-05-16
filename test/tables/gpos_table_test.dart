@@ -295,16 +295,18 @@ Uint8List _buildFormat2Subtable({
 void main() {
   group('parseGpos PairPosFormat1', () {
     test('returns a Map for a valid PairPosFormat1 GPOS table', () {
-      final Uint8List subtable =
-          _buildFormat1Subtable(<(int, int, int)>[(1, 2, -80)]);
+      final Uint8List subtable = _buildFormat1Subtable(<(int, int, int)>[
+        (1, 2, -80),
+      ]);
       final Uint8List gposBytes = _buildGposTable(subtable: subtable);
       final Map<int, int> result = parseGpos(BinaryReader(gposBytes), 0);
       expect(result, isA<Map<int, int>>());
     });
 
     test('extracts XAdvance for a specific glyph pair', () {
-      final Uint8List subtable =
-          _buildFormat1Subtable(<(int, int, int)>[(1, 2, -80)]);
+      final Uint8List subtable = _buildFormat1Subtable(<(int, int, int)>[
+        (1, 2, -80),
+      ]);
       final Uint8List gposBytes = _buildGposTable(subtable: subtable);
       final Map<int, int> result = parseGpos(BinaryReader(gposBytes), 0);
       expect(result[(1 << 16) | 2], equals(-80));
@@ -325,8 +327,9 @@ void main() {
     });
 
     test('respects tableOffset parameter', () {
-      final Uint8List subtable =
-          _buildFormat1Subtable(<(int, int, int)>[(1, 2, -80)]);
+      final Uint8List subtable = _buildFormat1Subtable(<(int, int, int)>[
+        (1, 2, -80),
+      ]);
       final Uint8List gposBytes = _buildGposTable(subtable: subtable);
       // Prepend 10 garbage bytes before the GPOS table.
       final Uint8List padded = Uint8List(10 + gposBytes.length);
@@ -337,10 +340,9 @@ void main() {
 
     test('ignores XPlacement and YPlacement fields in ValueRecord', () {
       // ValueFormat1 = 0x0007: XPlacement(0) + YPlacement(0) + XAdvance(-80)
-      final Uint8List subtable = _buildFormat1Subtable(
-        <(int, int, int)>[(1, 2, -80)],
-        valueFormat1: 0x0007,
-      );
+      final Uint8List subtable = _buildFormat1Subtable(<(int, int, int)>[
+        (1, 2, -80),
+      ], valueFormat1: 0x0007);
       final Uint8List gposBytes = _buildGposTable(subtable: subtable);
       final Map<int, int> result = parseGpos(BinaryReader(gposBytes), 0);
       expect(result[(1 << 16) | 2], equals(-80));
@@ -403,11 +405,14 @@ void main() {
 
   group('parseGpos edge cases', () {
     test('returns empty map when kern feature is absent', () {
-      final Uint8List subtable =
-          _buildFormat1Subtable(<(int, int, int)>[(1, 2, -80)]);
+      final Uint8List subtable = _buildFormat1Subtable(<(int, int, int)>[
+        (1, 2, -80),
+      ]);
       // Use 'liga' tag instead of 'kern'
-      final Uint8List gposBytes =
-          _buildGposTable(subtable: subtable, featureTag: 'liga');
+      final Uint8List gposBytes = _buildGposTable(
+        subtable: subtable,
+        featureTag: 'liga',
+      );
       final Map<int, int> result = parseGpos(BinaryReader(gposBytes), 0);
       expect(result, isEmpty);
     });

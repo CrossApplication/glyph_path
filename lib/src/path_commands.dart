@@ -51,8 +51,10 @@ class Contour {
   /// [winding] is flipped and [signedArea] is negated.
   Contour reversed() {
     // Collect interior segments (strip MoveTo at front and ClosePath at back).
-    final List<PathCommand> interior =
-        commands.skip(1).where((PathCommand cmd) => cmd is! ClosePath).toList();
+    final List<PathCommand> interior = commands
+        .skip(1)
+        .where((PathCommand cmd) => cmd is! ClosePath)
+        .toList();
 
     // The new starting point is the endpoint of the last interior segment
     // (or the original MoveTo point if there are no interior segments).
@@ -152,8 +154,10 @@ class Contour {
   /// [winding] and [signedArea] are preserved unchanged.
   Contour rotated(int shift) {
     // Collect interior segments (strip MoveTo and ClosePath).
-    final List<PathCommand> interior =
-        commands.skip(1).where((PathCommand cmd) => cmd is! ClosePath).toList();
+    final List<PathCommand> interior = commands
+        .skip(1)
+        .where((PathCommand cmd) => cmd is! ClosePath)
+        .toList();
 
     if (interior.isEmpty) return this;
 
@@ -305,8 +309,9 @@ class Contour {
     sum += prevX * firstY - firstX * prevY;
   }
 
-  final WindingDirection winding =
-      sum >= 0 ? WindingDirection.clockwise : WindingDirection.counterClockwise;
+  final WindingDirection winding = sum >= 0
+      ? WindingDirection.clockwise
+      : WindingDirection.counterClockwise;
   return (winding: winding, signedArea: sum / 2.0);
 }
 
@@ -543,11 +548,7 @@ class GlyphBounds {
   const GlyphBounds(this.minX, this.minY, this.maxX, this.maxY);
 
   /// Creates a zero [GlyphBounds] with all fields set to `0.0`.
-  const GlyphBounds.zero()
-      : minX = 0.0,
-        minY = 0.0,
-        maxX = 0.0,
-        maxY = 0.0;
+  const GlyphBounds.zero() : minX = 0.0, minY = 0.0, maxX = 0.0, maxY = 0.0;
 
   /// Minimum x-coordinate across all command points (including control points).
   final double minX;
@@ -581,8 +582,8 @@ class GlyphPathResult {
     required this.bounds,
     required this.sourceText,
   }) : commands = <PathCommand>[
-          for (final Contour c in contours) ...c.commands,
-        ];
+         for (final Contour c in contours) ...c.commands,
+       ];
 
   /// Closed sub-paths of this glyph in glyph-local coordinates.
   ///

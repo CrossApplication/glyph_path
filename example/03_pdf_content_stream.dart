@@ -11,8 +11,10 @@ void main() {
   }
 
   final FontParser font = FontParser.parse(fontFile.readAsBytesSync());
-  final TextPathResult result =
-      font.generateGlyphPaths('Hello PDF', fontSize: 48.0);
+  final TextPathResult result = font.generateGlyphPaths(
+    'Hello PDF',
+    fontSize: 48.0,
+  );
 
   // toPdfContentStream() emits PDF path construction operators (PDF 1.7 §8.5.2).
   // Quadratic Bézier curves are automatically elevated to cubic.

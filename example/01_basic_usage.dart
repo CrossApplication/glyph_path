@@ -15,8 +15,10 @@ void main() {
   final FontParser font = FontParser.parse(fontFile.readAsBytesSync());
 
   // --- generateGlyphPaths: iterate PathCommand subtypes ---
-  final TextPathResult result =
-      font.generateGlyphPaths(_text, fontSize: _fontSize);
+  final TextPathResult result = font.generateGlyphPaths(
+    _text,
+    fontSize: _fontSize,
+  );
 
   final Map<String, int> counts = <String, int>{};
   for (final PathCommand cmd in result.commands) {

@@ -220,70 +220,82 @@ void main() {
     });
 
     test(
-        'different font sizes get separate cache entries (no cross-contamination)',
-        () {
-      final FontParser font = FontParser.parse(_buildFont());
-      final GlyphPathResult r12 =
-          font.generateGlyphPaths('A', fontSize: 12.0).glyphs[0];
-      final GlyphPathResult r24 =
-          font.generateGlyphPaths('A', fontSize: 24.0).glyphs[0];
-      // bounds at fontSize=24 should be 2× those at fontSize=12
-      expect(
-        r24.bounds.maxX,
-        closeTo(r12.bounds.maxX * 2.0, 0.001),
-        reason: 'maxX at 24pt should be double that at 12pt',
-      );
-    });
+      'different font sizes get separate cache entries (no cross-contamination)',
+      () {
+        final FontParser font = FontParser.parse(_buildFont());
+        final GlyphPathResult r12 = font
+            .generateGlyphPaths('A', fontSize: 12.0)
+            .glyphs[0];
+        final GlyphPathResult r24 = font
+            .generateGlyphPaths('A', fontSize: 24.0)
+            .glyphs[0];
+        // bounds at fontSize=24 should be 2× those at fontSize=12
+        expect(
+          r24.bounds.maxX,
+          closeTo(r12.bounds.maxX * 2.0, 0.001),
+          reason: 'maxX at 24pt should be double that at 12pt',
+        );
+      },
+    );
   });
 
   // Task 1.2: normalizeToCubic=true と false で独立したキャッシュエントリ
-  group('_shapeCache: normalizeToCubic true/false are cached independently',
-      () {
-    test('true then false: false result still contains QuadTo', () {
-      final FontParser font = FontParser.parse(_buildFont());
-      font.generateGlyphPaths('A', fontSize: 24.0, normalizeToCubic: true);
-      final TextPathResult result =
-          font.generateGlyphPaths('A', fontSize: 24.0, normalizeToCubic: false);
-      final Iterable<QuadTo> quads = result.glyphs[0].contours
-          .expand((Contour c) => c.commands)
-          .whereType<QuadTo>();
-      expect(
-        quads,
-        isNotEmpty,
-        reason: 'false entry must not be contaminated by true entry',
-      );
-    });
+  group(
+    '_shapeCache: normalizeToCubic true/false are cached independently',
+    () {
+      test('true then false: false result still contains QuadTo', () {
+        final FontParser font = FontParser.parse(_buildFont());
+        font.generateGlyphPaths('A', fontSize: 24.0, normalizeToCubic: true);
+        final TextPathResult result = font.generateGlyphPaths(
+          'A',
+          fontSize: 24.0,
+          normalizeToCubic: false,
+        );
+        final Iterable<QuadTo> quads = result.glyphs[0].contours
+            .expand((Contour c) => c.commands)
+            .whereType<QuadTo>();
+        expect(
+          quads,
+          isNotEmpty,
+          reason: 'false entry must not be contaminated by true entry',
+        );
+      });
 
-    test('false then true: true result contains no QuadTo', () {
-      final FontParser font = FontParser.parse(_buildFont());
-      font.generateGlyphPaths('A', fontSize: 24.0, normalizeToCubic: false);
-      final TextPathResult result =
-          font.generateGlyphPaths('A', fontSize: 24.0, normalizeToCubic: true);
-      final Iterable<QuadTo> quads = result.glyphs[0].contours
-          .expand((Contour c) => c.commands)
-          .whereType<QuadTo>();
-      expect(
-        quads,
-        isEmpty,
-        reason: 'true entry must not be contaminated by false entry',
-      );
-    });
-  });
+      test('false then true: true result contains no QuadTo', () {
+        final FontParser font = FontParser.parse(_buildFont());
+        font.generateGlyphPaths('A', fontSize: 24.0, normalizeToCubic: false);
+        final TextPathResult result = font.generateGlyphPaths(
+          'A',
+          fontSize: 24.0,
+          normalizeToCubic: true,
+        );
+        final Iterable<QuadTo> quads = result.glyphs[0].contours
+            .expand((Contour c) => c.commands)
+            .whereType<QuadTo>();
+        expect(
+          quads,
+          isEmpty,
+          reason: 'true entry must not be contaminated by false entry',
+        );
+      });
+    },
+  );
 
   // Task 1.3: 同一文字列を2回描画した際の出力一致
   group('_shapeCache: output is numerically identical on cache hit', () {
     test('contours equal between first and second call', () {
       final FontParser font = FontParser.parse(_buildFont());
-      final List<Contour> first =
-          font.generateGlyphPaths('A', fontSize: 24.0).glyphs[0].contours;
-      final List<Contour> second =
-          font.generateGlyphPaths('A', fontSize: 24.0).glyphs[0].contours;
+      final List<Contour> first = font
+          .generateGlyphPaths('A', fontSize: 24.0)
+          .glyphs[0]
+          .contours;
+      final List<Contour> second = font
+          .generateGlyphPaths('A', fontSize: 24.0)
+          .glyphs[0]
+          .contours;
       expect(first.length, equals(second.length));
       for (int ci = 0; ci < first.length; ci++) {
-        expect(
-          first[ci].commands.length,
-          equals(second[ci].commands.length),
-        );
+        expect(first[ci].commands.length, equals(second[ci].commands.length));
         for (int j = 0; j < first[ci].commands.length; j++) {
           expect(
             first[ci].commands[j].runtimeType,
@@ -295,10 +307,14 @@ void main() {
 
     test('bounds equal between first and second call', () {
       final FontParser font = FontParser.parse(_buildFont());
-      final GlyphBounds b1 =
-          font.generateGlyphPaths('A', fontSize: 24.0).glyphs[0].bounds;
-      final GlyphBounds b2 =
-          font.generateGlyphPaths('A', fontSize: 24.0).glyphs[0].bounds;
+      final GlyphBounds b1 = font
+          .generateGlyphPaths('A', fontSize: 24.0)
+          .glyphs[0]
+          .bounds;
+      final GlyphBounds b2 = font
+          .generateGlyphPaths('A', fontSize: 24.0)
+          .glyphs[0]
+          .bounds;
       expect(b2.minX, closeTo(b1.minX, 0.001));
       expect(b2.minY, closeTo(b1.minY, 0.001));
       expect(b2.maxX, closeTo(b1.maxX, 0.001));

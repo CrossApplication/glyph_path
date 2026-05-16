@@ -37,21 +37,21 @@ String _buildSvg(TextPathResult result) {
       case LineTo(:final double x, :final double y):
         track(x, y);
       case QuadTo(
-          :final double controlX,
-          :final double controlY,
-          :final double x,
-          :final double y
-        ):
+        :final double controlX,
+        :final double controlY,
+        :final double x,
+        :final double y,
+      ):
         track(controlX, controlY);
         track(x, y);
       case CubicTo(
-          :final double control1X,
-          :final double control1Y,
-          :final double control2X,
-          :final double control2Y,
-          :final double x,
-          :final double y
-        ):
+        :final double control1X,
+        :final double control1Y,
+        :final double control2X,
+        :final double control2Y,
+        :final double x,
+        :final double y,
+      ):
         track(control1X, control1Y);
         track(control2X, control2Y);
         track(x, y);
@@ -101,7 +101,7 @@ String _commandsToSvgPathData(List<PathCommand> commands) {
             :final double controlX,
             :final double controlY,
             :final double x,
-            :final double y
+            :final double y,
           ) =>
             'Q ${_fmtCoord(controlX)} ${_fmtCoord(controlY)} ${_fmtCoord(x)} ${_fmtCoord(y)}',
           CubicTo(
@@ -110,7 +110,7 @@ String _commandsToSvgPathData(List<PathCommand> commands) {
             :final double control2X,
             :final double control2Y,
             :final double x,
-            :final double y
+            :final double y,
           ) =>
             'C ${_fmtCoord(control1X)} ${_fmtCoord(control1Y)} ${_fmtCoord(control2X)} ${_fmtCoord(control2Y)} ${_fmtCoord(x)} ${_fmtCoord(y)}',
           ClosePath() => 'Z',
@@ -157,21 +157,21 @@ String _buildSvgFromLayout(TextLayoutResult result) {
         case LineTo(:final double x, :final double y):
           track(x, b - y);
         case QuadTo(
-            :final double controlX,
-            :final double controlY,
-            :final double x,
-            :final double y
-          ):
+          :final double controlX,
+          :final double controlY,
+          :final double x,
+          :final double y,
+        ):
           track(controlX, b - controlY);
           track(x, b - y);
         case CubicTo(
-            :final double control1X,
-            :final double control1Y,
-            :final double control2X,
-            :final double control2Y,
-            :final double x,
-            :final double y,
-          ):
+          :final double control1X,
+          :final double control1Y,
+          :final double control2X,
+          :final double control2Y,
+          :final double x,
+          :final double y,
+        ):
           track(control1X, b - control1Y);
           track(control2X, b - control2Y);
           track(x, b - y);
@@ -187,9 +187,11 @@ String _buildSvgFromLayout(TextLayoutResult result) {
 
   final StringBuffer buf = StringBuffer()
     ..writeln('<?xml version="1.0" encoding="UTF-8"?>')
-    ..write('<svg xmlns="http://www.w3.org/2000/svg"'
-        ' width="$w" height="$h" viewBox="0 0 $w $h"'
-        ' fill="none" stroke="black" stroke-width="1">\n');
+    ..write(
+      '<svg xmlns="http://www.w3.org/2000/svg"'
+      ' width="$w" height="$h" viewBox="0 0 $w $h"'
+      ' fill="none" stroke="black" stroke-width="1">\n',
+    );
 
   for (final TextLineResult line in result.lines) {
     if (line.commands.isEmpty) continue;

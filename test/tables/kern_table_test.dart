@@ -63,8 +63,10 @@ Uint8List _buildKernTableWithFormat(int format) {
 void main() {
   group('parseKern', () {
     test('parses format 0 pairs correctly', () {
-      final Uint8List bytes =
-          _buildKernTable(<(int, int, int)>[(1, 2, -80), (3, 4, 50)]);
+      final Uint8List bytes = _buildKernTable(<(int, int, int)>[
+        (1, 2, -80),
+        (3, 4, 50),
+      ]);
       final Map<int, int> result = parseKern(BinaryReader(bytes), 0);
       expect(result[(1 << 16) | 2], equals(-80));
       expect(result[(3 << 16) | 4], equals(50));
@@ -78,8 +80,9 @@ void main() {
     });
 
     test('unknown subtable format is skipped without throwing', () {
-      final Uint8List bytes =
-          _buildKernTableWithFormat(2); // format 2 is unknown
+      final Uint8List bytes = _buildKernTableWithFormat(
+        2,
+      ); // format 2 is unknown
       expect(() => parseKern(BinaryReader(bytes), 0), returnsNormally);
       final Map<int, int> result = parseKern(BinaryReader(bytes), 0);
       expect(result, isEmpty);
@@ -87,8 +90,9 @@ void main() {
 
     test('respects tableOffset parameter', () {
       // Prepend 10 garbage bytes before the kern table
-      final Uint8List kernBytes =
-          _buildKernTable(<(int, int, int)>[(5, 6, -40)]);
+      final Uint8List kernBytes = _buildKernTable(<(int, int, int)>[
+        (5, 6, -40),
+      ]);
       final Uint8List bytes = Uint8List(10 + kernBytes.length);
       bytes.setRange(10, 10 + kernBytes.length, kernBytes);
       final Map<int, int> result = parseKern(BinaryReader(bytes), 10);
