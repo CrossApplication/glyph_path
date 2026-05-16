@@ -174,6 +174,15 @@ class FontParser {
       offsetTable.numTables,
     );
 
+    for (final TableEntry entry in tableDir.values) {
+      _validateTableRange(
+        entry.tag,
+        entry.offset,
+        entry.length,
+        fontBytes.length,
+      );
+    }
+
     TableEntry requireTable(String tag) {
       final TableEntry? entry = tableDir[tag];
       if (entry == null) {
@@ -285,6 +294,12 @@ class FontParser {
       indexToLocFormat: head.indexToLocFormat,
     );
 
+    _validateTableRange(
+      'glyf',
+      glyfEntry.offset,
+      glyfEntry.length,
+      fontBytes.length,
+    );
     final Uint8List glyfData = fontBytes.sublist(
       glyfEntry.offset,
       glyfEntry.offset + glyfEntry.length,
@@ -346,7 +361,14 @@ class FontParser {
       // Prefer platformID=3, encodingID=1 (Windows Unicode BMP) or platformID=0
       if (format4Offset == null &&
           ((platformId == 3 && encodingId == 1) || platformId == 0)) {
-        format4Offset = cmapEntry.offset + subtableOffset;
+        final int candidate = cmapEntry.offset + subtableOffset;
+        if (candidate >= reader.length) {
+          throw FontParseException(
+            'cmap subtable offset $candidate is out of bounds '
+            '(font buffer length: ${reader.length}).',
+          );
+        }
+        format4Offset = candidate;
       }
     }
 
@@ -740,6 +762,13 @@ class FontParser {
       return;
     }
 
+    if (start > reader.length || end > reader.length) {
+      throw FontParseException(
+        'Glyph $glyphId: loca offset range $start..$end exceeds glyf '
+        'data length ${reader.length}.',
+      );
+    }
+
     final List<PathCommand>? fontUnitCached = _glyphCache.get(glyphId);
     if (fontUnitCached != null) {
       commands.addAll(
@@ -1023,6 +1052,22 @@ class FontParser {
     return hasCoords
         ? GlyphBounds(minX, minY, maxX, maxY)
         : const GlyphBounds.zero();
+  }
+
+  // Validates that [offset]..[offset+length] lies within [bufferLength].
+  // Throws [FontParseException] if the range is out of bounds.
+  static void _validateTableRange(
+    String tag,
+    int offset,
+    int length,
+    int bufferLength,
+  ) {
+    if (offset > bufferLength || offset + length > bufferLength) {
+      throw FontParseException(
+        'Table "$tag": offset $offset + length $length exceeds font buffer '
+        'size $bufferLength.',
+      );
+    }
   }
 
   List<GlyphPoint> _expandImplicitOnCurve(List<GlyphPoint> contour) {

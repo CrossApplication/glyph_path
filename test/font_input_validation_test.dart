@@ -3,6 +3,25 @@ import 'dart:typed_data';
 import 'package:test/test.dart';
 import 'package:glyph_path/glyph_path.dart';
 
+// Builds a 28-byte font binary (12-byte header + one 16-byte table entry) so
+// that any offset or length value beyond the buffer can be tested in isolation.
+Uint8List _buildFontWithOneTableEntry({
+  required int tableOffset,
+  required int tableLength,
+}) {
+  final Uint8List bytes = Uint8List(28);
+  final ByteData v = ByteData.sublistView(bytes);
+  v.setUint32(0, 0x00010000, Endian.big); // sfVersion TTF
+  v.setUint16(4, 1, Endian.big); // numTables = 1
+  bytes[12] = 0x68; // 'h'
+  bytes[13] = 0x65; // 'e'
+  bytes[14] = 0x61; // 'a'
+  bytes[15] = 0x64; // 'd'
+  v.setUint32(20, tableOffset, Endian.big);
+  v.setUint32(24, tableLength, Endian.big);
+  return bytes;
+}
+
 void main() {
   group('FontParser.parse – minimum size validation', () {
     test('empty byte array throws FontParseException', () {
@@ -109,6 +128,55 @@ void main() {
     });
 
     test('valid font with 15 tables continues parsing normally', () {
+      final Uint8List bytes = File('test/fixtures/Ahem.ttf').readAsBytesSync();
+      expect(() => FontParser.parse(bytes), returnsNormally);
+    });
+  });
+
+  group('FontParser.parse – table entry bounds validation', () {
+    test(
+      'table entry offset alone exceeding buffer throws FontParseException',
+      () {
+        // offset=100 > buffer length 28 → should reject immediately
+        expect(
+          () => FontParser.parse(
+            _buildFontWithOneTableEntry(tableOffset: 100, tableLength: 0),
+          ),
+          throwsA(isA<FontParseException>()),
+        );
+      },
+    );
+
+    test(
+      'table entry offset + length exceeding buffer throws FontParseException',
+      () {
+        // offset=20, length=20 → 40 > 28
+        expect(
+          () => FontParser.parse(
+            _buildFontWithOneTableEntry(tableOffset: 20, tableLength: 20),
+          ),
+          throwsA(isA<FontParseException>()),
+        );
+      },
+    );
+
+    test(
+      'table entry offset >= 0x80000000 (large uint32) throws FontParseException',
+      () {
+        // 0x80000000 = 2^31, way beyond any real buffer
+        expect(
+          () => FontParser.parse(
+            _buildFontWithOneTableEntry(
+              tableOffset: 0x80000000,
+              tableLength: 0,
+            ),
+          ),
+          throwsA(isA<FontParseException>()),
+        );
+      },
+    );
+
+    test('valid table entries within buffer continue parsing normally', () {
       final Uint8List bytes = File('test/fixtures/Ahem.ttf').readAsBytesSync();
       expect(() => FontParser.parse(bytes), returnsNormally);
     });
