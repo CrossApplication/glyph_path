@@ -1,5 +1,6 @@
 /// Parser for the OpenType `cmap` format 4 character-to-glyph mapping subtable.
 import '../binary_reader.dart';
+import '../font_header.dart';
 
 /// Parses a cmap format 4 subtable from [reader] at its current position.
 ///
@@ -9,9 +10,18 @@ Map<int, int> parseCmapFormat4(BinaryReader reader) {
   final int base = reader.position;
   final int format = reader.readUint16();
   if (format != 4) {
-    throw ArgumentError('Expected cmap format 4, got $format');
+    throw FontParseException(
+      'Expected cmap format 4, got $format',
+      offset: base,
+    );
   }
   final int length = reader.readUint16();
+  if (base + length > reader.length) {
+    throw FontParseException(
+      'cmap format 4 length exceeds buffer',
+      offset: base,
+    );
+  }
   reader.readUint16(); // language
   final int segCountX2 = reader.readUint16();
   final int segCount = segCountX2 >> 1;

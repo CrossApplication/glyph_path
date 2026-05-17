@@ -20,6 +20,16 @@ class MaxpTable {
 /// Throws [FontParseException] if [numGlyphs] is 0 or exceeds [ResourceLimits.maxGlyphs].
 MaxpTable parseMaxp(BinaryReader reader) {
   final int base = reader.position;
+  if (base + 6 > reader.length) {
+    throw FontParseException('maxp table too short (< 6 bytes)', offset: base);
+  }
+  final int versionRaw = reader.readUint32At(base);
+  if (versionRaw == 0x00010000 && base + 32 > reader.length) {
+    throw FontParseException(
+      'maxp v1.0 table too short (< 32 bytes)',
+      offset: base,
+    );
+  }
   final int numGlyphs = reader.readUint16At(base + 4);
   reader.seek(base + 6);
   if (numGlyphs == 0 || numGlyphs > ResourceLimits.maxGlyphs) {

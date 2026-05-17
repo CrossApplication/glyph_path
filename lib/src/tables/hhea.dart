@@ -1,5 +1,6 @@
 /// Parser for the OpenType `hhea` (Horizontal Header) table.
 import '../binary_reader.dart';
+import '../font_header.dart';
 
 /// Parsed data from the OpenType `hhea` table.
 class HheaTable {
@@ -34,6 +35,9 @@ class HheaTable {
 /// Reads the `hhea` table from [reader] at its current position.
 HheaTable parseHhea(BinaryReader reader) {
   final int base = reader.position;
+  if (base + 36 > reader.length) {
+    throw FontParseException('hhea table too short', offset: base);
+  }
   final int ascender = reader.readInt16At(base + 4);
   final int descender = reader.readInt16At(base + 6);
   final int lineGap = reader.readInt16At(base + 8);

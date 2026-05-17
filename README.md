@@ -396,9 +396,11 @@ rather than consuming unbounded memory or CPU time.
 
 Every read operation checks boundaries. While the underlying reader ensures memory
 safety via checked indexes, the parser intercepts out-of-bounds structural metrics —
-such as corrupted table offsets or invalid `loca` pointers — and surfaces them as a
-controlled `FontParseException` rather than letting a raw `RangeError` propagate to
-your application.
+such as corrupted table offsets, invalid `loca` pointers, or truncated table data —
+and surfaces them as a controlled `FontParseException` rather than letting a raw
+`RangeError` propagate to your application. Each table parser (`head`, `hhea`, `maxp`,
+`cmap`, `kern`) validates the minimum required byte length before any read attempt,
+and all exception types are unified to `FontParseException`.
 
 ### Exception model
 

@@ -1,5 +1,6 @@
 /// Parser for the OpenType/TrueType `kern` table (format 0).
 import '../binary_reader.dart';
+import '../font_header.dart';
 
 /// Parses the `kern` table at [tableOffset] and returns a kerning pair map.
 ///
@@ -22,8 +23,27 @@ Map<int, int> parseKern(BinaryReader reader, int tableOffset) {
     final int coverage = reader.readUint16();
     final int format = coverage >> 8;
 
+    if (subtableStart + length > reader.length) {
+      throw FontParseException(
+        'kern subtable length exceeds buffer',
+        offset: subtableStart,
+      );
+    }
+
     if (format == 0) {
+      if (length < 14) {
+        throw FontParseException(
+          'kern format 0 subtable too short (length=$length, need 14)',
+          offset: subtableStart,
+        );
+      }
       final int nPairs = reader.readUint16();
+      if (subtableStart + 14 + nPairs * 6 > subtableStart + length) {
+        throw FontParseException(
+          'kern nPairs $nPairs exceeds subtable length $length',
+          offset: subtableStart,
+        );
+      }
       reader.readUint16(); // searchRange
       reader.readUint16(); // entrySelector
       reader.readUint16(); // rangeShift

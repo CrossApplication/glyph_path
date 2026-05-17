@@ -1,5 +1,6 @@
 /// Parser for the OpenType `head` (Font Header) table.
 import '../binary_reader.dart';
+import '../font_header.dart';
 
 /// Parsed data from the OpenType `head` table.
 class HeadTable {
@@ -42,6 +43,9 @@ class HeadTable {
 /// Reads the `head` table from [reader] at its current position.
 HeadTable parseHead(BinaryReader reader) {
   final int base = reader.position;
+  if (base + 54 > reader.length) {
+    throw FontParseException('head table too short', offset: base);
+  }
   final int unitsPerEm = reader.readUint16At(base + 18);
   final int xMin = reader.readInt16At(base + 36);
   final int yMin = reader.readInt16At(base + 38);
