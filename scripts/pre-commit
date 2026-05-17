@@ -9,7 +9,8 @@ fi
 
 echo "Running pre-commit hooks for Dart..."
 
-fvm dart fix --apply .
+# shellcheck disable=SC2086
+fvm dart fix --apply $STAGED_DART_FILES
 
 # shellcheck disable=SC2086
 fvm dart format $STAGED_DART_FILES
