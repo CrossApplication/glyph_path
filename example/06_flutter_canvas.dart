@@ -70,7 +70,7 @@ class _GlyphPathViewState extends State<GlyphPathView> {
     final ByteData data = await rootBundle.load(widget.fontAsset);
     final Uint8List bytes = data.buffer.asUint8List();
     final font = FontParser.parse(bytes);
-    return font.generatePath(widget.text, fontSize: widget.fontSize);
+    return font.generateGlyphPaths(widget.text, fontSize: widget.fontSize);
   }
 
   @override
