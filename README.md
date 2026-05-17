@@ -327,7 +327,7 @@ print(json);
 |---|---|
 | `FontParser` | Parses a raw `Uint8List` font file (`.ttf`/`.otf`) and exposes `generateGlyphPaths()` and `measureText()`. |
 | `TextLayout` | Multi-line layout engine; wraps a `FontParser` and exposes `layout()` with word-wrap and alignment. |
-| `TextPathResult` | Output of `FontParser.generateGlyphPaths()` — holds a `List<GlyphPathResult>` in `glyphs`, a derived `commands` getter, and font metrics (`unitsPerEm`, `ascender`, `descender`). |
+| `TextPathResult` | Output of `FontParser.generateGlyphPaths()` — holds a `List<GlyphPathResult>` in `glyphs`, a lazily-cached `commands` field (computed once on first access), and font metrics (`unitsPerEm`, `ascender`, `descender`). |
 | `GlyphPathResult` | Output element of `FontParser.generateGlyphPaths()` — holds per-glyph `commands`, `advanceWidth`, `bounds`, and `sourceText`. |
 | `GlyphBounds` | Tight axis-aligned bounding box (`minX`, `minY`, `maxX`, `maxY`) of all coordinate and control points in a glyph's path commands. |
 | `FontMetrics` | Typographic metric values (`unitsPerEm`, `ascender`, `descender`) in design units; obtained via `FontParser.metrics` without generating paths. |
@@ -371,7 +371,7 @@ Interpolate glyph shapes in font coordinates (before any scale or flip), then ap
 
 `generatePath()` was removed in the morphing-ready API revision. Replace all call sites with
 `generateGlyphPaths()`, which returns a `TextPathResult` containing both the per-glyph
-`glyphs` list and a derived `commands` getter equivalent to the old flat list:
+`glyphs` list and a lazily-cached `commands` field equivalent to the old flat list:
 
 ```dart
 // Before (no longer compiles)

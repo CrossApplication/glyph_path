@@ -525,12 +525,12 @@ class FontParser {
           reader: sharedReader,
         );
 
-        final List<PathCommand> finalCommands = normalizeToCubic
-            ? _quadToCubic(rawCommands)
-            : rawCommands;
-
-        contours = _splitIntoContours(finalCommands);
-        bounds = _computeBounds(finalCommands);
+        final _GlyphShape built = _buildGlyphShape(
+          rawCommands,
+          normalizeToCubic,
+        );
+        contours = built.contours;
+        bounds = built.bounds;
         _writeShapeCache(glyphId, scale, normalizeToCubic, (
           contours: contours,
           bounds: bounds,
@@ -573,8 +573,133 @@ class FontParser {
     _shapeCache.set((glyphId, scale, normalize), shape);
   }
 
-  static List<Contour> _splitIntoContours(List<PathCommand> commands) =>
-      splitIntoContours(commands);
+  // Converts rawCommands into a _GlyphShape in a single pass.
+  // Performs QuadTo→CubicTo conversion (when normalizeToCubic is true),
+  // contour splitting, shoelace-based winding computation, and BBox tracking
+  // simultaneously, eliminating the prior three sequential passes.
+  static _GlyphShape _buildGlyphShape(
+    List<PathCommand> rawCommands,
+    bool normalizeToCubic,
+  ) {
+    final List<Contour> contours = <Contour>[];
+    List<PathCommand> current = <PathCommand>[];
+
+    double minX = double.infinity, minY = double.infinity;
+    double maxX = double.negativeInfinity, maxY = double.negativeInfinity;
+    bool hasPoints = false;
+
+    void updateBounds(double x, double y) {
+      hasPoints = true;
+      if (x < minX) minX = x;
+      if (y < minY) minY = y;
+      if (x > maxX) maxX = x;
+      if (y > maxY) maxY = y;
+    }
+
+    // Inline shoelace tracking for winding + signedArea.
+    double? firstX, firstY, prevX, prevY;
+    double shoelaceSum = 0.0;
+    double curX = 0.0, curY = 0.0;
+
+    void addToShoelace(double x, double y) {
+      if (prevX != null) {
+        shoelaceSum += prevX! * y - x * prevY!;
+      }
+      prevX = x;
+      prevY = y;
+    }
+
+    void flushContour() {
+      if (current.isEmpty || current.first is! MoveTo) {
+        current = <PathCommand>[];
+        firstX = null;
+        firstY = null;
+        prevX = null;
+        prevY = null;
+        shoelaceSum = 0.0;
+        return;
+      }
+      if (prevX != null && firstX != null) {
+        shoelaceSum += prevX! * firstY! - firstX! * prevY!;
+      }
+      final double area = shoelaceSum / 2.0;
+      contours.add(
+        Contour(
+          commands: List<PathCommand>.unmodifiable(current),
+          winding: shoelaceSum >= 0
+              ? WindingDirection.clockwise
+              : WindingDirection.counterClockwise,
+          signedArea: area,
+        ),
+      );
+      current = <PathCommand>[];
+      firstX = null;
+      firstY = null;
+      prevX = null;
+      prevY = null;
+      shoelaceSum = 0.0;
+    }
+
+    for (final PathCommand cmd in rawCommands) {
+      if (cmd is MoveTo) {
+        if (current.isNotEmpty) {
+          flushContour();
+        }
+        current.add(cmd);
+        updateBounds(cmd.x, cmd.y);
+        firstX = cmd.x;
+        firstY = cmd.y;
+        prevX = cmd.x;
+        prevY = cmd.y;
+        curX = cmd.x;
+        curY = cmd.y;
+      } else if (cmd is LineTo) {
+        current.add(cmd);
+        updateBounds(cmd.x, cmd.y);
+        addToShoelace(cmd.x, cmd.y);
+        curX = cmd.x;
+        curY = cmd.y;
+      } else if (cmd is QuadTo) {
+        if (normalizeToCubic) {
+          final double c1x = curX + 2.0 * (cmd.controlX - curX) / 3.0;
+          final double c1y = curY + 2.0 * (cmd.controlY - curY) / 3.0;
+          final double c2x = cmd.x + 2.0 * (cmd.controlX - cmd.x) / 3.0;
+          final double c2y = cmd.y + 2.0 * (cmd.controlY - cmd.y) / 3.0;
+          current.add(CubicTo(c1x, c1y, c2x, c2y, cmd.x, cmd.y));
+          updateBounds(c1x, c1y);
+          updateBounds(c2x, c2y);
+        } else {
+          current.add(cmd);
+          updateBounds(cmd.controlX, cmd.controlY);
+        }
+        updateBounds(cmd.x, cmd.y);
+        addToShoelace(cmd.x, cmd.y);
+        curX = cmd.x;
+        curY = cmd.y;
+      } else if (cmd is CubicTo) {
+        current.add(cmd);
+        updateBounds(cmd.control1X, cmd.control1Y);
+        updateBounds(cmd.control2X, cmd.control2Y);
+        updateBounds(cmd.x, cmd.y);
+        addToShoelace(cmd.x, cmd.y);
+        curX = cmd.x;
+        curY = cmd.y;
+      } else if (cmd is ClosePath) {
+        current.add(cmd);
+        flushContour();
+      }
+    }
+    if (current.isNotEmpty) {
+      flushContour();
+    }
+
+    return (
+      contours: contours,
+      bounds: hasPoints
+          ? GlyphBounds(minX, minY, maxX, maxY)
+          : const GlyphBounds.zero(),
+    );
+  }
 
   List<int> _resolveGlyphIds(String text, {required bool ligatures}) {
     final List<int> runes = text.runes.toList();
@@ -980,78 +1105,6 @@ class FontParser {
     }
 
     commands.add(ClosePath());
-  }
-
-  // Converts all QuadTo commands to geometrically equivalent CubicTo commands
-  // using the standard 2/3-interpolation formula, tracking cursor position.
-  // Non-QuadTo commands are passed through unchanged.
-  static List<PathCommand> _quadToCubic(List<PathCommand> commands) {
-    final List<PathCommand> result = <PathCommand>[];
-    double px = 0.0, py = 0.0;
-    for (final PathCommand cmd in commands) {
-      if (cmd is MoveTo) {
-        px = cmd.x;
-        py = cmd.y;
-        result.add(cmd);
-      } else if (cmd is LineTo) {
-        px = cmd.x;
-        py = cmd.y;
-        result.add(cmd);
-      } else if (cmd is QuadTo) {
-        final double qx = cmd.controlX, qy = cmd.controlY;
-        final double ex = cmd.x, ey = cmd.y;
-        final double c1x = px + 2.0 * (qx - px) / 3.0;
-        final double c1y = py + 2.0 * (qy - py) / 3.0;
-        final double c2x = ex + 2.0 * (qx - ex) / 3.0;
-        final double c2y = ey + 2.0 * (qy - ey) / 3.0;
-        px = ex;
-        py = ey;
-        result.add(CubicTo(c1x, c1y, c2x, c2y, ex, ey));
-      } else if (cmd is CubicTo) {
-        px = cmd.x;
-        py = cmd.y;
-        result.add(cmd);
-      } else {
-        result.add(cmd); // ClosePath: no coordinate change needed
-      }
-    }
-    return result;
-  }
-
-  // Computes the axis-aligned bounding box of all coordinate and control
-  // points in [commands]. Returns GlyphBounds.zero for empty or outline-free glyphs.
-  static GlyphBounds _computeBounds(List<PathCommand> commands) {
-    double minX = double.infinity, minY = double.infinity;
-    double maxX = double.negativeInfinity, maxY = double.negativeInfinity;
-    bool hasCoords = false;
-
-    void update(double x, double y) {
-      hasCoords = true;
-      if (x < minX) minX = x;
-      if (x > maxX) maxX = x;
-      if (y < minY) minY = y;
-      if (y > maxY) maxY = y;
-    }
-
-    for (final PathCommand cmd in commands) {
-      if (cmd is MoveTo) {
-        update(cmd.x, cmd.y);
-      } else if (cmd is LineTo) {
-        update(cmd.x, cmd.y);
-      } else if (cmd is QuadTo) {
-        update(cmd.controlX, cmd.controlY);
-        update(cmd.x, cmd.y);
-      } else if (cmd is CubicTo) {
-        update(cmd.control1X, cmd.control1Y);
-        update(cmd.control2X, cmd.control2Y);
-        update(cmd.x, cmd.y);
-      }
-      // ClosePath: no coordinates
-    }
-
-    return hasCoords
-        ? GlyphBounds(minX, minY, maxX, maxY)
-        : const GlyphBounds.zero();
   }
 
   // Validates that [offset]..[offset+length] lies within [bufferLength].

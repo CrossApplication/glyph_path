@@ -350,7 +350,7 @@ void main() {
 
   group('TextLineResult construction', () {
     test('commands getter returns empty when glyphs is empty', () {
-      const TextLineResult line = TextLineResult(
+      final TextLineResult line = TextLineResult(
         baselineY: 0.0,
         lineWidth: 0.0,
       );
@@ -360,7 +360,7 @@ void main() {
     });
 
     test('can be constructed with non-zero baselineY and lineWidth', () {
-      const TextLineResult line = TextLineResult(
+      final TextLineResult line = TextLineResult(
         baselineY: 10.0,
         lineWidth: 5.0,
       );
@@ -372,7 +372,7 @@ void main() {
 
   group('TextLayoutResult construction', () {
     test('can be constructed with all required fields', () {
-      const TextLayoutResult result = TextLayoutResult(
+      final TextLayoutResult result = TextLayoutResult(
         lines: <TextLineResult>[],
         totalHeight: 0.0,
         unitsPerEm: 1000.0,
@@ -1014,6 +1014,29 @@ void main() {
         reason:
             'QuadTo should be preserved in commands with normalizeToCubic:false',
       );
+    });
+  });
+
+  group('TextLineResult commands caching', () {
+    late TextLayout layout;
+
+    setUp(() {
+      layout = TextLayout(FontParser.parse(_buildLayoutTestFont()));
+    });
+
+    test('commands returns same list instance on repeated access', () {
+      final TextLayoutResult result = layout.layout('A', fontSize: 16.0);
+      final TextLineResult line = result.lines.first;
+      expect(identical(line.commands, line.commands), isTrue);
+    });
+
+    test('commands is empty and cached for a line with no glyphs', () {
+      final TextLineResult emptyLine = TextLineResult(
+        baselineY: 0.0,
+        lineWidth: 0.0,
+      );
+      expect(emptyLine.commands, isEmpty);
+      expect(identical(emptyLine.commands, emptyLine.commands), isTrue);
     });
   });
 }

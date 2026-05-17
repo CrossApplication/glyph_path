@@ -316,5 +316,21 @@ void main() {
       final dynamic result = font.generateGlyphPaths('A', fontSize: 24.0);
       expect(result, isA<TextPathResult>());
     });
+
+    // --- commands caching ---
+
+    test('commands returns same list instance on repeated access', () {
+      final TextPathResult result = font.generateGlyphPaths(
+        'A',
+        fontSize: 24.0,
+      );
+      expect(identical(result.commands, result.commands), isTrue);
+    });
+
+    test('commands is empty and cached for empty input', () {
+      final TextPathResult result = font.generateGlyphPaths('', fontSize: 24.0);
+      expect(result.commands, isEmpty);
+      expect(identical(result.commands, result.commands), isTrue);
+    });
   });
 }

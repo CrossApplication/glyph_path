@@ -838,6 +838,43 @@ void main() {
           .glyphs;
       expect(results[0].bounds.maxY, closeTo(100.0, 0.001));
     });
+
+    test(
+      'normalizeToCubic: true bounds use CubicTo control points, not original QuadTo',
+      () {
+        // Glyph: MoveTo(0,0), QuadTo(50,100, 100,0) → converted CubicTo(33.3,66.7, 66.7,66.7, 100,0)
+        // With normalizeToCubic: true, maxY = 2/3 * 100 ≈ 66.67 (cubic control points).
+        // This differs from normalizeToCubic: false where maxY = 100 (QuadTo control).
+        final FontParser font = FontParser.parse(_buildCurvedFont());
+        final List<GlyphPathResult> results = font
+            .generateGlyphPaths('A', fontSize: 1000.0, normalizeToCubic: true)
+            .glyphs;
+        expect(results[0].bounds.maxY, closeTo(200.0 / 3.0, 0.001));
+      },
+    );
+
+    test(
+      'fused path: normalizeToCubic: false bounds equal normalizeToCubic: true bounds scaled by control point geometry',
+      () {
+        // Both modes should include control points in bounds. Verify both are non-zero.
+        final FontParser font = FontParser.parse(_buildCurvedFont());
+        final GlyphBounds quadBounds = font
+            .generateGlyphPaths('A', fontSize: 1000.0, normalizeToCubic: false)
+            .glyphs
+            .first
+            .bounds;
+        final GlyphBounds cubicBounds = font
+            .generateGlyphPaths('A', fontSize: 1000.0, normalizeToCubic: true)
+            .glyphs
+            .first
+            .bounds;
+        // Both modes produce non-zero bounds.
+        expect(quadBounds.maxY, greaterThan(0.0));
+        expect(cubicBounds.maxY, greaterThan(0.0));
+        // QuadTo control (y=100) > CubicTo control points (y≈66.67).
+        expect(quadBounds.maxY, greaterThan(cubicBounds.maxY));
+      },
+    );
   });
 
   // -------------------------------------------------------------------------

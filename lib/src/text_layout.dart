@@ -21,7 +21,7 @@ enum TextAlign {
 /// Result for a single rendered line of text.
 class TextLineResult {
   /// Creates a [TextLineResult] with the given metrics and per-glyph data.
-  const TextLineResult({
+  TextLineResult({
     required this.baselineY,
     required this.lineWidth,
     this.glyphs = const <GlyphPathResult>[],
@@ -53,21 +53,24 @@ class TextLineResult {
   /// Path commands in baseline-relative coordinates (y=0 at the baseline).
   ///
   /// Each glyph's local commands are translated by `positionX + alignmentOffset`.
-  /// Each call allocates a new list.
-  List<PathCommand> get commands {
-    if (glyphs.isEmpty) return <PathCommand>[];
+  /// Computed once on first access and cached; subsequent calls return the same
+  /// list instance.
+  late final List<PathCommand> commands = _buildCommands();
+
+  List<PathCommand> _buildCommands() {
+    if (glyphs.isEmpty) return const <PathCommand>[];
     final List<PathCommand> result = <PathCommand>[];
     for (final GlyphPathResult g in glyphs) {
       result.addAll(g.commands.translate(g.positionX + alignmentOffset));
     }
-    return result;
+    return List<PathCommand>.unmodifiable(result);
   }
 }
 
 /// Result of laying out a multi-line text string.
 class TextLayoutResult {
   /// Creates a [TextLayoutResult] with the given lines and font metrics.
-  const TextLayoutResult({
+  TextLayoutResult({
     required this.lines,
     required this.totalHeight,
     required this.unitsPerEm,

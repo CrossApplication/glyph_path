@@ -648,14 +648,16 @@ class TextPathResult {
   /// All path commands for the full text string in a single coordinate space.
   ///
   /// Equivalent to concatenating each glyph's [GlyphPathResult.commands]
-  /// translated by its [GlyphPathResult.positionX]. Each call allocates a
-  /// new list.
-  List<PathCommand> get commands {
-    if (glyphs.isEmpty) return <PathCommand>[];
+  /// translated by its [GlyphPathResult.positionX]. Computed once on first
+  /// access and cached; subsequent calls return the same list instance.
+  late final List<PathCommand> commands = _buildCommands();
+
+  List<PathCommand> _buildCommands() {
+    if (glyphs.isEmpty) return const <PathCommand>[];
     final List<PathCommand> result = <PathCommand>[];
     for (final GlyphPathResult g in glyphs) {
       result.addAll(g.commands.translate(g.positionX));
     }
-    return result;
+    return List<PathCommand>.unmodifiable(result);
   }
 }
