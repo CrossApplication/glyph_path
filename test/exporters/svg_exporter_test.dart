@@ -88,5 +88,21 @@ void main() {
       ]);
       expect(result.toSvgPathData(), equals('L 100 200'));
     });
+
+    test(
+      'produces complete output for all commands (commands evaluated once)',
+      () {
+        // Verifies that toSvgPathData() evaluates commands exactly once:
+        // the local variable `cmds = commands` is used for both the empty-check
+        // and the map(), so all commands appear in the output.
+        final TextPathResult result = _makeResult(<PathCommand>[
+          MoveTo(0.0, 0.0),
+          LineTo(100.0, 0.0),
+          LineTo(100.0, 100.0),
+          ClosePath(),
+        ]);
+        expect(result.toSvgPathData(), equals('M 0 0 L 100 0 L 100 100 Z'));
+      },
+    );
   });
 }

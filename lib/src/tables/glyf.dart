@@ -174,9 +174,7 @@ CompositeGlyph _parseCompositeGlyph(BinaryReader reader) {
   // Skip hinting instructions if present after the last component.
   if (flags & _weHaveInstructionsFlag != 0) {
     final int instrLength = reader.readUint16();
-    for (int i = 0; i < instrLength; i++) {
-      reader.readUint8();
-    }
+    reader.seek(reader.position + instrLength);
   }
 
   return CompositeGlyph(components: components);
@@ -190,10 +188,7 @@ SimpleGlyph _parseSimpleGlyph(BinaryReader reader, int numberOfContours) {
   final int numPoints = numberOfContours > 0 ? endPtsOfContours.last + 1 : 0;
 
   final int instructionLength = reader.readUint16();
-  // skip instructions
-  for (int i = 0; i < instructionLength; i++) {
-    reader.readUint8();
-  }
+  reader.seek(reader.position + instructionLength);
 
   // Read flags with repeat expansion
   final List<int> flags = <int>[];

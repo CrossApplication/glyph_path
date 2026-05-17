@@ -8,8 +8,9 @@ extension SvgExporter on TextPathResult {
   ///
   /// Returns an empty string if [commands] is empty.
   String toSvgPathData() {
-    if (commands.isEmpty) return '';
-    return commands.map(_commandToSvg).join(' ');
+    final List<PathCommand> cmds = commands;
+    if (cmds.isEmpty) return '';
+    return cmds.map(_commandToSvg).join(' ');
   }
 }
 

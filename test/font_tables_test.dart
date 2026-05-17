@@ -539,4 +539,58 @@ void main() {
       expect(glyph.components[1].glyphIndex, equals(7));
     });
   });
+
+  group('parseGlyph: instruction skip via seek()', () {
+    // These tests verify that non-zero instructionLength bytes are skipped
+    // correctly (via seek) and the flag/coordinate data that follows is
+    // parsed accurately.
+
+    test(
+      'simple glyph with instructionLength=3 parses flags and coords correctly',
+      () {
+        // Layout after glyph header:
+        //   endPts[0]=0 → 1 point
+        //   instructionLength=3, then 3 dummy bytes that must be skipped
+        //   flag: on-curve + x-short-positive + y-short-positive (0x37)
+        //   x delta=30, y delta=15
+        final Uint8List bytes = Uint8List.fromList(<int>[
+          0x00, 0x01, // numberOfContours = 1
+          0x00, 0x00, 0x00, 0x00, 0x00, 0x64, 0x00, 0x64, // bounds
+          0x00, 0x00, // endPts[0] = 0 (1 point)
+          0x00, 0x03, // instructionLength = 3
+          0xAA, 0xBB, 0xCC, // 3 dummy instruction bytes — must be skipped
+          0x37, // flag: on-curve(0x01) + x-short+positive(0x12) + y-short+positive(0x24)
+          0x1E, // x delta = 30
+          0x0F, // y delta = 15
+        ]);
+        final SimpleGlyph glyph =
+            parseGlyph(BinaryReader(bytes)) as SimpleGlyph;
+        expect(glyph.contours.first.length, equals(1));
+        expect(glyph.contours.first[0].x, equals(30));
+        expect(glyph.contours.first[0].y, equals(15));
+        expect(glyph.contours.first[0].onCurve, isTrue);
+      },
+    );
+
+    test('composite with WE_HAVE_INSTRUCTIONS skips instruction bytes', () {
+      // flags = 0x0102: WE_HAVE_INSTRUCTIONS(0x0100) | ARGS_ARE_XY_VALUES(0x02)
+      // More-components bit is not set, so loop ends after one component.
+      // Then instructionLength=2 and 2 dummy bytes must be skipped via seek().
+      final Uint8List bytes = Uint8List.fromList(<int>[
+        0xFF, 0xFF, // numberOfContours = -1 (composite)
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x64, 0x00, 0x64, // bounds
+        0x01, 0x02, // component flags = 0x0102
+        0x00, 0x01, // glyphIndex = 1
+        0x05, 0x0A, // dx=5, dy=10 (int8)
+        0x00, 0x02, // instructionLength = 2
+        0xAB, 0xCD, // 2 dummy instruction bytes — must be skipped
+      ]);
+      final CompositeGlyph glyph =
+          parseGlyph(BinaryReader(bytes)) as CompositeGlyph;
+      expect(glyph.components.length, equals(1));
+      expect(glyph.components[0].glyphIndex, equals(1));
+      expect(glyph.components[0].dx, equals(5.0));
+      expect(glyph.components[0].dy, equals(10.0));
+    });
+  });
 }

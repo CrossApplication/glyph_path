@@ -1,4 +1,6 @@
 /// Parser for the OpenType `CFF ` (Compact Font Format) table and Type 2 charstring interpreter.
+import 'dart:typed_data';
+
 import '../binary_reader.dart';
 import '../font_header.dart';
 import '../path_commands.dart';
@@ -337,12 +339,10 @@ List<List<int>> _readIndexEntries(BinaryReader reader) {
   for (int i = 0; i < count; i++) {
     final int start = offsets[i] - 1;
     final int end = offsets[i + 1] - 1;
-    final int len = end - start;
-    final List<int> entry = List<int>.filled(len, 0);
-    for (int j = 0; j < len; j++) {
-      entry[j] = reader.readUint8At(dataStart + start + j);
-    }
-    entries.add(entry);
+    final int absoluteStart = dataStart + start;
+    entries.add(
+      reader.bytes.sublist(absoluteStart, absoluteStart + (end - start)),
+    );
   }
   // Advance past the data
   reader.seek(dataStart + offsets[count] - 1);
@@ -489,8 +489,7 @@ class _PrivateDict {
 }
 
 _PrivateDict _parsePrivateDict(BinaryReader reader, int start, int size) {
-  reader.seek(start);
-  final List<int> data = List<int>.generate(size, (_) => reader.readUint8());
+  final Uint8List data = reader.bytes.sublist(start, start + size);
 
   int defaultWidthX = 0;
   int nominalWidthX = 0;
@@ -609,6 +608,7 @@ void _interpretCs(
 }) {
   final List<double> stack = <double>[];
   int i = 0;
+  int si = 0; // read index into stack; avoids O(N) removeAt(0)
 
   void doMoveTo(double dx, double dy) {
     if (state.inContour) out.add(ClosePath());
@@ -621,9 +621,9 @@ void _interpretCs(
   // Handle optional width argument that precedes the first moveto/hmoveto/vmoveto
   // If stack has an extra element, it is a width delta.
   void consumeWidth(int expectedArgs) {
-    if (!state.hasWidth && stack.length > expectedArgs) {
+    if (!state.hasWidth && stack.length - si > expectedArgs) {
       state.hasWidth = true;
-      stack.removeAt(0); // discard width
+      si++; // skip width
     }
   }
 
@@ -665,21 +665,24 @@ void _interpretCs(
       case 1: // hstem
       case 18: // hstemhm
         consumeWidth(0);
-        state.stemCount += stack.length ~/ 2;
+        state.stemCount += (stack.length - si) ~/ 2;
         stack.clear();
+        si = 0;
 
       case 3: // vstem
       case 23: // vstemhm
         consumeWidth(0);
-        state.stemCount += stack.length ~/ 2;
+        state.stemCount += (stack.length - si) ~/ 2;
         stack.clear();
+        si = 0;
 
       case 19: // hintmask
       case 20: // cntrmask
         consumeWidth(0);
         // Any remaining stack elements are implicit vstemhm declarations.
-        state.stemCount += stack.length ~/ 2;
+        state.stemCount += (stack.length - si) ~/ 2;
         stack.clear();
+        si = 0;
         // Skip ceil(stemCount / 8) mask bytes.
         i += (state.stemCount + 7) ~/ 8;
 
@@ -690,58 +693,67 @@ void _interpretCs(
           doMoveTo(stack[stack.length - 2], stack[stack.length - 1]);
         }
         stack.clear();
+        si = 0;
 
       case 22: // hmoveto
         consumeWidth(1);
         if (stack.isNotEmpty) doMoveTo(stack.last, 0);
         stack.clear();
+        si = 0;
 
       case 4: // vmoveto
         consumeWidth(1);
         if (stack.isNotEmpty) doMoveTo(0, stack.last);
         stack.clear();
+        si = 0;
 
       // --- Line operators ---
       case 5: // rlineto — pairs of (dx, dy)
-        while (stack.length >= 2) {
-          state.x += stack.removeAt(0);
-          state.y += stack.removeAt(0);
+        while (stack.length - si >= 2) {
+          state.x += stack[si++];
+          state.y += stack[si++];
           out.add(LineTo(offsetX + state.x * scale, state.y * scale));
         }
+        stack.clear();
+        si = 0;
 
       case 6: // hlineto — alternating h and v
         bool horizontal = true;
-        while (stack.isNotEmpty) {
+        while (si < stack.length) {
           if (horizontal) {
-            state.x += stack.removeAt(0);
+            state.x += stack[si++];
           } else {
-            state.y += stack.removeAt(0);
+            state.y += stack[si++];
           }
           out.add(LineTo(offsetX + state.x * scale, state.y * scale));
           horizontal = !horizontal;
         }
+        stack.clear();
+        si = 0;
 
       case 7: // vlineto — alternating v and h
         bool vertical = true;
-        while (stack.isNotEmpty) {
+        while (si < stack.length) {
           if (vertical) {
-            state.y += stack.removeAt(0);
+            state.y += stack[si++];
           } else {
-            state.x += stack.removeAt(0);
+            state.x += stack[si++];
           }
           out.add(LineTo(offsetX + state.x * scale, state.y * scale));
           vertical = !vertical;
         }
+        stack.clear();
+        si = 0;
 
       // --- Curve operators ---
       case 8: // rrcurveto — groups of 6
-        while (stack.length >= 6) {
-          final double dx1 = stack.removeAt(0);
-          final double dy1 = stack.removeAt(0);
-          final double dx2 = stack.removeAt(0);
-          final double dy2 = stack.removeAt(0);
-          final double dx3 = stack.removeAt(0);
-          final double dy3 = stack.removeAt(0);
+        while (stack.length - si >= 6) {
+          final double dx1 = stack[si++];
+          final double dy1 = stack[si++];
+          final double dx2 = stack[si++];
+          final double dy2 = stack[si++];
+          final double dx3 = stack[si++];
+          final double dy3 = stack[si++];
           final double c1x = state.x + dx1;
           final double c1y = state.y + dy1;
           final double c2x = c1x + dx2;
@@ -759,18 +771,20 @@ void _interpretCs(
             ),
           );
         }
+        stack.clear();
+        si = 0;
 
       case 27: // hhcurveto
         // dy1? dx1 dx2 dy2 dx3  (repeating)
-        final bool hasLeadingDy = stack.length % 4 != 0;
+        final bool hasLeadingDy = (stack.length - si) % 4 != 0;
         if (hasLeadingDy) {
           // First group: dy1 dx1 dx2 dy2 dx3
-          final double dy1 = stack.removeAt(0);
-          while (stack.length >= 4) {
-            final double dx1 = stack.removeAt(0);
-            final double dx2 = stack.removeAt(0);
-            final double dy2 = stack.removeAt(0);
-            final double dx3 = stack.removeAt(0);
+          final double dy1 = stack[si++];
+          while (stack.length - si >= 4) {
+            final double dx1 = stack[si++];
+            final double dx2 = stack[si++];
+            final double dy2 = stack[si++];
+            final double dx3 = stack[si++];
             final double c1x = state.x + dx1;
             final double c1y = state.y + dy1;
             final double c2x = c1x + dx2;
@@ -789,11 +803,11 @@ void _interpretCs(
             );
           }
         } else {
-          while (stack.length >= 4) {
-            final double dx1 = stack.removeAt(0);
-            final double dx2 = stack.removeAt(0);
-            final double dy2 = stack.removeAt(0);
-            final double dx3 = stack.removeAt(0);
+          while (stack.length - si >= 4) {
+            final double dx1 = stack[si++];
+            final double dx2 = stack[si++];
+            final double dy2 = stack[si++];
+            final double dx3 = stack[si++];
             final double c1x = state.x + dx1;
             final double c1y = state.y;
             final double c2x = c1x + dx2;
@@ -812,17 +826,19 @@ void _interpretCs(
             );
           }
         }
+        stack.clear();
+        si = 0;
 
       case 26: // vvcurveto
         // dx1? dy1 dx2 dy2 dy3  (repeating)
-        final bool hasLeadingDx = stack.length % 4 != 0;
+        final bool hasLeadingDx = (stack.length - si) % 4 != 0;
         if (hasLeadingDx) {
-          final double dx1 = stack.removeAt(0);
-          if (stack.length >= 4) {
-            final double dy1 = stack.removeAt(0);
-            final double dx2 = stack.removeAt(0);
-            final double dy2 = stack.removeAt(0);
-            final double dy3 = stack.removeAt(0);
+          final double dx1 = stack[si++];
+          if (stack.length - si >= 4) {
+            final double dy1 = stack[si++];
+            final double dx2 = stack[si++];
+            final double dy2 = stack[si++];
+            final double dy3 = stack[si++];
             final double c1x = state.x + dx1;
             final double c1y = state.y + dy1;
             final double c2x = c1x + dx2;
@@ -841,11 +857,11 @@ void _interpretCs(
             );
           }
         } else {
-          while (stack.length >= 4) {
-            final double dy1 = stack.removeAt(0);
-            final double dx2 = stack.removeAt(0);
-            final double dy2 = stack.removeAt(0);
-            final double dy3 = stack.removeAt(0);
+          while (stack.length - si >= 4) {
+            final double dy1 = stack[si++];
+            final double dx2 = stack[si++];
+            final double dy2 = stack[si++];
+            final double dy3 = stack[si++];
             final double c1x = state.x;
             final double c1y = state.y + dy1;
             final double c2x = c1x + dx2;
@@ -864,25 +880,27 @@ void _interpretCs(
             );
           }
         }
+        stack.clear();
+        si = 0;
 
       case 30: // vhcurveto
         bool vFirst = true;
-        while (stack.length >= 4) {
+        while (stack.length - si >= 4) {
           double dx1, dy1, dx2, dy2, dx3, dy3;
           if (vFirst) {
-            dy1 = stack.removeAt(0);
-            dx2 = stack.removeAt(0);
-            dy2 = stack.removeAt(0);
-            dx3 = stack.removeAt(0);
+            dy1 = stack[si++];
+            dx2 = stack[si++];
+            dy2 = stack[si++];
+            dx3 = stack[si++];
             dx1 = 0;
-            dy3 = stack.isEmpty ? 0 : stack.removeAt(0);
+            dy3 = si >= stack.length ? 0 : stack[si++];
           } else {
-            dx1 = stack.removeAt(0);
-            dx2 = stack.removeAt(0);
-            dy2 = stack.removeAt(0);
-            dy3 = stack.removeAt(0);
+            dx1 = stack[si++];
+            dx2 = stack[si++];
+            dy2 = stack[si++];
+            dy3 = stack[si++];
             dy1 = 0;
-            dx3 = stack.isEmpty ? 0 : stack.removeAt(0);
+            dx3 = si >= stack.length ? 0 : stack[si++];
           }
           final double c1x = state.x + dx1;
           final double c1y = state.y + dy1;
@@ -902,25 +920,27 @@ void _interpretCs(
           );
           vFirst = !vFirst;
         }
+        stack.clear();
+        si = 0;
 
       case 31: // hvcurveto
         bool hFirst = true;
-        while (stack.length >= 4) {
+        while (stack.length - si >= 4) {
           double dx1, dy1, dx2, dy2, dx3, dy3;
           if (hFirst) {
-            dx1 = stack.removeAt(0);
-            dx2 = stack.removeAt(0);
-            dy2 = stack.removeAt(0);
-            dy3 = stack.removeAt(0);
+            dx1 = stack[si++];
+            dx2 = stack[si++];
+            dy2 = stack[si++];
+            dy3 = stack[si++];
             dy1 = 0;
-            dx3 = stack.isEmpty ? 0 : stack.removeAt(0);
+            dx3 = si >= stack.length ? 0 : stack[si++];
           } else {
-            dy1 = stack.removeAt(0);
-            dx2 = stack.removeAt(0);
-            dy2 = stack.removeAt(0);
-            dx3 = stack.removeAt(0);
+            dy1 = stack[si++];
+            dx2 = stack[si++];
+            dy2 = stack[si++];
+            dx3 = stack[si++];
             dx1 = 0;
-            dy3 = stack.isEmpty ? 0 : stack.removeAt(0);
+            dy3 = si >= stack.length ? 0 : stack[si++];
           }
           final double c1x = state.x + dx1;
           final double c1y = state.y + dy1;
@@ -940,6 +960,8 @@ void _interpretCs(
           );
           hFirst = !hFirst;
         }
+        stack.clear();
+        si = 0;
 
       // --- Subroutine calls ---
       case 10: // callsubr
@@ -998,10 +1020,12 @@ void _interpretCs(
           i++; // consume the second byte of the two-byte opcode (most are flex/other — skip)
         }
         stack.clear();
+        si = 0;
 
       default:
         // Unknown opcode — clear stack and continue
         stack.clear();
+        si = 0;
     }
   }
 }

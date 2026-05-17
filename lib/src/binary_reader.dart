@@ -35,6 +35,9 @@ class BinaryReader {
   /// Total number of bytes in the buffer.
   int get length => _data.length;
 
+  /// The underlying byte buffer, for bulk reads via [Uint8List.sublist].
+  Uint8List get bytes => _data;
+
   /// Reads one unsigned byte and advances [position] by 1.
   int readUint8() {
     _checkBounds(1);

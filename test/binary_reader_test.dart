@@ -193,4 +193,42 @@ void main() {
       expect(reader.position, equals(0));
     });
   });
+
+  group('BinaryReader.bytes', () {
+    test('length matches input buffer size', () {
+      final Uint8List input = Uint8List.fromList(<int>[0x11, 0x22, 0x33, 0x44]);
+      final BinaryReader reader = BinaryReader(input);
+      expect(reader.bytes.length, equals(4));
+    });
+
+    test('content matches readUint8At for every index', () {
+      final Uint8List input = Uint8List.fromList(<int>[0x0A, 0x1B, 0x2C, 0x3D]);
+      final BinaryReader reader = BinaryReader(input);
+      for (int i = 0; i < input.length; i++) {
+        expect(reader.bytes[i], equals(reader.readUint8At(i)));
+      }
+    });
+
+    test('does not advance the cursor position', () {
+      final BinaryReader reader = BinaryReader(
+        Uint8List.fromList(<int>[0x01, 0x02, 0x03]),
+      );
+      reader.seek(1);
+      // Access bytes without using the result — we only care about cursor.
+      reader.bytes;
+      expect(reader.position, equals(1));
+    });
+
+    test('sublist returns the correct byte range', () {
+      final Uint8List input = Uint8List.fromList(<int>[
+        0x10,
+        0x20,
+        0x30,
+        0x40,
+        0x50,
+      ]);
+      final BinaryReader reader = BinaryReader(input);
+      expect(reader.bytes.sublist(1, 4), equals(<int>[0x20, 0x30, 0x40]));
+    });
+  });
 }

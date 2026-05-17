@@ -9,8 +9,10 @@ fi
 
 echo "Running pre-commit hooks for Dart..."
 
-# shellcheck disable=SC2086
-fvm dart fix --apply $STAGED_DART_FILES
+# dart fix only accepts one path at a time; iterate over staged files.
+for f in $STAGED_DART_FILES; do
+  fvm dart fix --apply "$f"
+done
 
 # shellcheck disable=SC2086
 fvm dart format $STAGED_DART_FILES
