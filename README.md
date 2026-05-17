@@ -4,7 +4,7 @@ A Pure Dart package that parses TrueType/OpenType fonts and converts text string
 vector path commands — no Flutter, no native code, no external dependencies.
 
 [![pub package](https://img.shields.io/pub/v/glyph_path.svg)](https://pub.dev/packages/glyph_path)
-[![Dart SDK](https://img.shields.io/badge/dart-%3E%3D3.0.0-blue.svg)](https://dart.dev)
+[![Dart SDK](https://img.shields.io/badge/dart-%3E%3D3.8.0-blue.svg)](https://dart.dev)
 [![CI](https://github.com/CrossApplication/glyph_path/actions/workflows/ci.yml/badge.svg)](https://github.com/CrossApplication/glyph_path/actions/workflows/ci.yml)
 
 ## Preview
@@ -70,7 +70,7 @@ void main() {
   // Generate path commands for a string at a given font size
   final TextPathResult result = font.generateGlyphPaths('Hello Dart', fontSize: 48.0);
 
-  // Iterate the sealed PathCommand hierarchy
+  // Iterate the flattened command sequence across all glyphs
   for (final cmd in result.commands) {
     switch (cmd) {
       case MoveTo(:final x, :final y):
@@ -89,6 +89,29 @@ void main() {
   }
 }
 ```
+
+### Error handling
+
+`FontParser.parse()` throws `FontParseException` when the font data is malformed,
+too short, or exceeds a resource limit. Always wrap the call in a try-catch when
+processing fonts from untrusted sources:
+
+```dart
+import 'package:glyph_path/glyph_path.dart';
+
+void loadFont(Uint8List fontBytes) {
+  try {
+    final font = FontParser.parse(fontBytes);
+    // use font …
+  } on FontParseException catch (e) {
+    // e.message describes what went wrong; e.offset may point to the problem byte
+    print('Failed to parse font: ${e.message}');
+  }
+}
+```
+
+`FontParseException` is also thrown by `generateGlyphPaths()` if a composite glyph
+exceeds the nesting-depth limit (`ResourceLimits.maxCompositeDepth`).
 
 ### Per-glyph path generation
 
@@ -359,14 +382,72 @@ final TextPathResult r = font.generateGlyphPaths('Hi', fontSize: 24.0);
 final List<PathCommand> flat = r.commands; // same semantics as the old generatePath result
 ```
 
+## Security
+
+### Built-in resource limits
+
+`ResourceLimits` defines hard upper bounds on all parsing operations — including the
+maximum number of font tables, glyphs, composite nesting depth, contours per glyph,
+and points per glyph. See the `ResourceLimits` class for the exact values. Any font
+that exceeds these limits causes `FontParser.parse()` to throw `FontParseException`
+rather than consuming unbounded memory or CPU time.
+
+### Bounds checking
+
+Every read operation checks boundaries. While the underlying reader ensures memory
+safety via checked indexes, the parser intercepts out-of-bounds structural metrics —
+such as corrupted table offsets or invalid `loca` pointers — and surfaces them as a
+controlled `FontParseException` rather than letting a raw `RangeError` propagate to
+your application.
+
+### Exception model
+
+`FontParser.parse()` and `generateGlyphPaths()` throw `FontParseException` for
+malformed input, truncated data, or exceeded resource limits. When processing fonts
+from untrusted sources, wrap the call in a try-catch:
+
+```dart
+try {
+  final font = FontParser.parse(untrustedBytes);
+} on FontParseException catch (e) {
+  // e.message describes what went wrong; e.offset may point to the problem byte
+  print('Font rejected: ${e.message}');
+}
+```
+
+### Reporting vulnerabilities
+
+Please report any security concerns — including potential denial-of-service vectors,
+parser bypasses, or other vulnerabilities — by opening a
+[GitHub Issue](https://github.com/CrossApplication/glyph_path/issues).
+
 ## Requirements
 
-- **Dart >= 3.0.0**
+- **Dart >= 3.8.0**
 - **Pure Dart — no Flutter dependency**
 
 ## License
 
-BSD 3-Clause — see [LICENSE](LICENSE).
+This package is released under the **BSD 3-Clause** license — see [LICENSE](LICENSE).
+
+### Dependencies
+
+| Package | License | Notes |
+|---------|---------|-------|
+| [`cacherine`](https://pub.dev/packages/cacherine) | MIT | Runtime dependency |
+
+`test` is a dev-only dependency and is not included in the published package.
+
+### Font licensing
+
+This package ships no fonts. You are responsible for ensuring that any font file
+you supply to `FontParser.parse()` is used in compliance with its license terms.
+
+- **OFL (e.g., Noto fonts)** and **Apache 2.0 (e.g., Roboto)** are permissive
+  licenses that explicitly allow outline embedding and export.
+- **Commercial font EULAs** may restrict outline export or conversion. Check your
+  font's EULA for *Embedding* and *Conversion* clauses before distributing
+  path data derived from it.
 
 ## Examples
 
@@ -411,6 +492,9 @@ dart analyze
 
 # 4. Run the test suite
 dart test
+
+# 5. Verify pub.dev publishing checklist and package score
+dart pub publish --dry-run
 ```
 
 > **Note**: If you've modified layout or rendering logic, please update the preview SVGs:
