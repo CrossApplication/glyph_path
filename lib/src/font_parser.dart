@@ -197,24 +197,35 @@ class FontParser {
     final TableEntry cmapEntry = requireTable('cmap');
     final TableEntry hmtxEntry = requireTable('hmtx');
 
-    reader.seek(headEntry.offset);
-    final HeadTable head = parseHead(reader);
+    final HeadTable head = parseHead(
+      reader.slice(headEntry.offset, headEntry.length),
+    );
 
-    reader.seek(hheaEntry.offset);
-    final HheaTable hhea = parseHhea(reader);
+    final HheaTable hhea = parseHhea(
+      reader.slice(hheaEntry.offset, hheaEntry.length),
+    );
 
-    reader.seek(maxpEntry.offset);
-    final MaxpTable maxp = parseMaxp(reader);
+    final MaxpTable maxp = parseMaxp(
+      reader.slice(maxpEntry.offset, maxpEntry.length),
+    );
     final int numGlyphs = maxp.numGlyphs;
 
-    final Map<int, int> charToGlyph = _parseCmapTable(reader, cmapEntry);
-
-    reader.seek(hmtxEntry.offset);
-    final HmtxTable hmtx = parseHmtx(
-      reader,
-      numberOfHMetrics: hhea.numberOfHMetrics,
-      numGlyphs: numGlyphs,
+    final Map<int, int> charToGlyph = _parseCmapTable(
+      reader.slice(cmapEntry.offset, cmapEntry.length),
     );
+
+    final HmtxTable hmtx;
+    try {
+      hmtx = parseHmtx(
+        reader.slice(hmtxEntry.offset, hmtxEntry.length),
+        numberOfHMetrics: hhea.numberOfHMetrics,
+        numGlyphs: numGlyphs,
+      );
+    } on RangeError {
+      throw FontParseException(
+        'Table "hmtx" declared length ${hmtxEntry.length} is too short to parse.',
+      );
+    }
 
     final TableEntry? kernEntry = tableDir['kern'];
     final Map<int, int> kernPairs = kernEntry != null
@@ -287,12 +298,18 @@ class FontParser {
     GsubTable? gsubTable,
     int maxCacheSize = 256,
   }) {
-    reader.seek(locaEntry.offset);
-    final List<int> locaOffsets = parseLoca(
-      reader,
-      numGlyphs: numGlyphs,
-      indexToLocFormat: head.indexToLocFormat,
-    );
+    final List<int> locaOffsets;
+    try {
+      locaOffsets = parseLoca(
+        reader.slice(locaEntry.offset, locaEntry.length),
+        numGlyphs: numGlyphs,
+        indexToLocFormat: head.indexToLocFormat,
+      );
+    } on RangeError {
+      throw FontParseException(
+        'Table "loca" declared length ${locaEntry.length} is too short to parse.',
+      );
+    }
 
     _validateTableRange(
       'glyf',
@@ -345,11 +362,9 @@ class FontParser {
     );
   }
 
-  static Map<int, int> _parseCmapTable(
-    BinaryReader reader,
-    TableEntry cmapEntry,
-  ) {
-    reader.seek(cmapEntry.offset);
+  // [reader] must already be sliced to the cmap table's declared length.
+  // All offsets used here are table-relative.
+  static Map<int, int> _parseCmapTable(BinaryReader reader) {
     reader.readUint16(); // version
     final int numSubtables = reader.readUint16();
 
@@ -361,14 +376,13 @@ class FontParser {
       // Prefer platformID=3, encodingID=1 (Windows Unicode BMP) or platformID=0
       if (format4Offset == null &&
           ((platformId == 3 && encodingId == 1) || platformId == 0)) {
-        final int candidate = cmapEntry.offset + subtableOffset;
-        if (candidate >= reader.length) {
+        if (subtableOffset >= reader.length) {
           throw FontParseException(
-            'cmap subtable offset $candidate is out of bounds '
-            '(font buffer length: ${reader.length}).',
+            'cmap subtable offset $subtableOffset exceeds cmap table length '
+            '${reader.length}.',
           );
         }
-        format4Offset = candidate;
+        format4Offset = subtableOffset;
       }
     }
 
@@ -378,7 +392,6 @@ class FontParser {
       );
     }
 
-    reader.seek(format4Offset);
     final int format = reader.readUint16At(format4Offset);
     if (format != 4) {
       throw FontParseException('Expected cmap format 4, found format $format.');

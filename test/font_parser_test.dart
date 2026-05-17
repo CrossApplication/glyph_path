@@ -1201,6 +1201,27 @@ Uint8List _buildFontWithKern(List<(int left, int right, int value)> kernPairs) {
   return _assembleFont(tables: tables, sfVersion: 0x00010000);
 }
 
+// Returns a copy of _buildMinimalFont() with the named table's declared directory
+// length overwritten to [newLength]. The actual table bytes are unchanged.
+Uint8List _buildFontWithModifiedTableLength(String tag, int newLength) {
+  final Uint8List original = _buildMinimalFont();
+  final Uint8List modified = Uint8List.fromList(original);
+  final ByteData view = ByteData.sublistView(modified);
+  final int numTables = view.getUint16(4, Endian.big);
+  int dirPos = 12;
+  for (int i = 0; i < numTables; i++) {
+    final String name = String.fromCharCodes(
+      modified.sublist(dirPos, dirPos + 4),
+    );
+    if (name == tag) {
+      view.setUint32(dirPos + 12, newLength, Endian.big);
+      return modified;
+    }
+    dirPos += 16;
+  }
+  throw ArgumentError('Table "$tag" not found in font');
+}
+
 void main() {
   group('FontParser.parse', () {
     test('parses valid font bytes without throwing', () {
@@ -1224,6 +1245,46 @@ void main() {
         final Uint8List bytes = _buildFontWithNoOutlines();
         expect(
           () => FontParser.parse(bytes),
+          throwsA(isA<FontParseException>()),
+        );
+      },
+    );
+
+    // Task 2.1 (Red): head table declared shorter than the 54 bytes parseHead needs.
+    // With the global reader the parse succeeds; with a scoped slice it must fail.
+    test(
+      'head table with declared length shorter than required throws FontParseException',
+      () {
+        final Uint8List font = _buildFontWithModifiedTableLength('head', 10);
+        expect(
+          () => FontParser.parse(font),
+          throwsA(isA<FontParseException>()),
+        );
+      },
+    );
+
+    // Task 3.1 (Red): cmap subtable offset == declared cmap length (12 = header only).
+    // Current full-buffer check passes; table-scoped check must reject it.
+    test(
+      'cmap subtable offset at declared cmap boundary throws FontParseException',
+      () {
+        // In _buildMinimalFont the cmap header is 12 bytes and subtableOffset = 12.
+        // Shrinking the declared length to 12 puts the subtable exactly at the boundary.
+        final Uint8List font = _buildFontWithModifiedTableLength('cmap', 12);
+        expect(
+          () => FontParser.parse(font),
+          throwsA(isA<FontParseException>()),
+        );
+      },
+    );
+
+    // Task 2.6: hmtx table declared too short throws FontParseException (not RangeError).
+    test(
+      'hmtx table with declared length shorter than required throws FontParseException',
+      () {
+        final Uint8List font = _buildFontWithModifiedTableLength('hmtx', 2);
+        expect(
+          () => FontParser.parse(font),
           throwsA(isA<FontParseException>()),
         );
       },

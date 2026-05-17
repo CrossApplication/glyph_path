@@ -148,6 +148,42 @@ void main() {
     });
   });
 
+  group('BinaryReader.slice', () {
+    test('returns reader whose length equals the requested length', () {
+      final BinaryReader reader = BinaryReader(
+        Uint8List.fromList(<int>[0, 1, 2, 3, 4, 5, 6, 7, 8, 9]),
+      );
+      final BinaryReader sliced = reader.slice(2, 5);
+      expect(sliced.length, equals(5));
+      expect(sliced.position, equals(0));
+    });
+
+    test('reads bytes from the correct offset in the original buffer', () {
+      final BinaryReader reader = BinaryReader(
+        Uint8List.fromList(<int>[0x00, 0x01, 0x02, 0x03, 0x04]),
+      );
+      final BinaryReader sliced = reader.slice(1, 3);
+      expect(sliced.readUint8(), equals(0x01));
+    });
+
+    test('throws RangeError when reading past the slice end', () {
+      final BinaryReader reader = BinaryReader(
+        Uint8List.fromList(<int>[0x00, 0x01, 0x02, 0x03]),
+      );
+      final BinaryReader sliced = reader.slice(0, 2);
+      sliced.readUint8();
+      sliced.readUint8();
+      expect(() => sliced.readUint8(), throwsA(isA<RangeError>()));
+    });
+
+    test('throws RangeError when offset + length exceeds original buffer', () {
+      final BinaryReader reader = BinaryReader(
+        Uint8List.fromList(<int>[0, 1, 2, 3, 4, 5, 6, 7, 8, 9]),
+      );
+      expect(() => reader.slice(8, 5), throwsA(isA<RangeError>()));
+    });
+  });
+
   group('BinaryReader random access', () {
     test('readUint16At does not move cursor', () {
       final Uint8List data = Uint8List.fromList(<int>[

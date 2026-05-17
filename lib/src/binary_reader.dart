@@ -120,6 +120,25 @@ class BinaryReader {
     return _view.getInt16(offset, Endian.big);
   }
 
+  /// Returns a new [BinaryReader] backed by a zero-copy view of the bytes
+  /// at `[offset, offset + length)` in this reader's buffer.
+  ///
+  /// The returned reader has `length == length` and `position == 0`.
+  /// Throws [RangeError] if `offset + length > this.length`.
+  BinaryReader slice(int offset, int length) {
+    if (offset + length > _data.length) {
+      throw RangeError.range(
+        offset + length,
+        0,
+        _data.length,
+        'offset + length',
+      );
+    }
+    return BinaryReader(
+      _data.buffer.asUint8List(_data.offsetInBytes + offset, length),
+    );
+  }
+
   void _checkBounds(int size) {
     if (position + size > _data.length) {
       throw RangeError.range(position, 0, _data.length - size, 'position');
