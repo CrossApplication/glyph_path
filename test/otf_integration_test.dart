@@ -15,14 +15,14 @@ void main() {
     font = FontParser.parse(otfBytes);
   });
 
-  group('Integration: CID-keyed CFF font (NotoSansJP)', () {
+  group('Integration: TrueType font with CJK glyphs (NotoSansJP)', () {
     late Uint8List cidBytes;
 
     setUpAll(() {
       cidBytes = File('example/fonts/NotoSansJP-Regular.ttf').readAsBytesSync();
     });
 
-    test('FontParser.parse succeeds on CID-keyed CFF without throwing', () {
+    test('FontParser.parse succeeds on TrueType CJK font without throwing', () {
       expect(() => FontParser.parse(cidBytes), returnsNormally);
     });
 
