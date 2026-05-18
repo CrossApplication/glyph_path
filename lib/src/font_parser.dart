@@ -298,18 +298,11 @@ class FontParser {
     GsubTable? gsubTable,
     int maxCacheSize = 256,
   }) {
-    final List<int> locaOffsets;
-    try {
-      locaOffsets = parseLoca(
-        reader.slice(locaEntry.offset, locaEntry.length),
-        numGlyphs: numGlyphs,
-        indexToLocFormat: head.indexToLocFormat,
-      );
-    } on RangeError {
-      throw FontParseException(
-        'Table "loca" declared length ${locaEntry.length} is too short to parse.',
-      );
-    }
+    final List<int> locaOffsets = parseLoca(
+      reader.slice(locaEntry.offset, locaEntry.length),
+      numGlyphs: numGlyphs,
+      indexToLocFormat: head.indexToLocFormat,
+    );
 
     _validateTableRange(
       'glyf',

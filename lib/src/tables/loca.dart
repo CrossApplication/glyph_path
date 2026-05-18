@@ -15,8 +15,22 @@ List<int> parseLoca(
 }) {
   final int count = numGlyphs + 1;
   if (indexToLocFormat == 0) {
+    final int requiredBytes = count * 2;
+    if (reader.length < requiredBytes) {
+      throw FontParseException(
+        'loca table too short for short format: need $requiredBytes bytes, '
+        'got ${reader.length}.',
+      );
+    }
     return List<int>.generate(count, (_) => reader.readUint16() * 2);
   } else if (indexToLocFormat == 1) {
+    final int requiredBytes = count * 4;
+    if (reader.length < requiredBytes) {
+      throw FontParseException(
+        'loca table too short for long format: need $requiredBytes bytes, '
+        'got ${reader.length}.',
+      );
+    }
     return List<int>.generate(count, (_) => reader.readUint32());
   } else {
     throw FontParseException(

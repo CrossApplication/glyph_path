@@ -36,4 +36,42 @@ void main() {
       );
     });
   });
+
+  group('parseLoca – buffer underflow', () {
+    test(
+      'short format (format 0): throws FontParseException when buffer is too small',
+      () {
+        // numGlyphs=2 → count=3, requiredBytes=6; provide only 4
+        final BinaryReader reader = BinaryReader(Uint8List(4));
+        expect(
+          () => parseLoca(reader, numGlyphs: 2, indexToLocFormat: 0),
+          throwsA(isA<FontParseException>()),
+        );
+      },
+    );
+
+    test(
+      'long format (format 1): throws FontParseException when buffer is too small',
+      () {
+        // numGlyphs=2 → count=3, requiredBytes=12; provide only 8
+        final BinaryReader reader = BinaryReader(Uint8List(8));
+        expect(
+          () => parseLoca(reader, numGlyphs: 2, indexToLocFormat: 1),
+          throwsA(isA<FontParseException>()),
+        );
+      },
+    );
+
+    test(
+      'short format: throws FontParseException when buffer is 1 byte short',
+      () {
+        // numGlyphs=2 → count=3, requiredBytes=6; provide 5 (=6-1)
+        final BinaryReader reader = BinaryReader(Uint8List(5));
+        expect(
+          () => parseLoca(reader, numGlyphs: 2, indexToLocFormat: 0),
+          throwsA(isA<FontParseException>()),
+        );
+      },
+    );
+  });
 }
