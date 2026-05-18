@@ -411,7 +411,11 @@ point into adjacent tables. Within a cmap format 4 subtable, `segCountX2` is
 validated to be even and `length` is checked against `16 + 8 × segCount` (the
 minimum needed to hold the four segment arrays) before any array reads occur —
 preventing a falsely small `length` or inflated `segCount` from causing reads into
-adjacent table data.
+adjacent table data. The `kern` table parser pre-validates that at least 4 bytes
+remain before reading the table header, and for each subtable it checks that 6 bytes
+remain before reading the subtable header fields; it also rejects any subtable whose
+`length` field is below 6 (the minimum header size), preventing backward seeks and
+ensuring `FontParseException` is raised rather than a raw `RangeError`.
 
 All exception types are unified to `FontParseException`.
 

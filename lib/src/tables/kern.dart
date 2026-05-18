@@ -13,14 +13,32 @@ Map<int, int> parseKern(BinaryReader reader, int tableOffset) {
   reader.seek(tableOffset);
   final Map<int, int> result = <int, int>{};
 
+  if (reader.length - reader.position < 4) {
+    throw FontParseException(
+      'kern table header truncated: need 4 bytes, have ${reader.length - reader.position}',
+      offset: reader.position,
+    );
+  }
   reader.readUint16(); // version
   final int nTables = reader.readUint16();
 
   for (int i = 0; i < nTables; i++) {
     final int subtableStart = reader.position;
+    if (reader.length - reader.position < 6) {
+      throw FontParseException(
+        'kern subtable header truncated: need 6 bytes, have ${reader.length - reader.position}',
+        offset: subtableStart,
+      );
+    }
     reader.readUint16(); // subtable version
     final int length = reader.readUint16();
     final int coverage = reader.readUint16();
+    if (length < 6) {
+      throw FontParseException(
+        'kern subtable length $length < 6 (minimum header size)',
+        offset: subtableStart,
+      );
+    }
     final int format = coverage >> 8;
 
     if (subtableStart + length > reader.length) {

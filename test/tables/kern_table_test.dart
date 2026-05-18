@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 import 'package:test/test.dart';
 import 'package:glyph_path/src/binary_reader.dart';
+import 'package:glyph_path/src/font_header.dart';
 import 'package:glyph_path/src/tables/kern.dart';
 
 /// Builds a kern table binary with a single format 0 subtable containing [pairs].
@@ -83,6 +84,54 @@ void main() {
       final Uint8List bytes = _buildKernTableWithFormat(
         2,
       ); // format 2 is unknown
+      expect(() => parseKern(BinaryReader(bytes), 0), returnsNormally);
+      final Map<int, int> result = parseKern(BinaryReader(bytes), 0);
+      expect(result, isEmpty);
+    });
+
+    test(
+      'throws FontParseException when table header is truncated (< 4 bytes)',
+      () {
+        final Uint8List bytes = Uint8List(3);
+        expect(
+          () => parseKern(BinaryReader(bytes), 0),
+          throwsA(isA<FontParseException>()),
+        );
+      },
+    );
+
+    test(
+      'throws FontParseException when < 6 bytes remain for subtable header',
+      () {
+        // 4-byte table header with nTables=1, then only 5 bytes: not enough for
+        // the 6-byte subtable header.
+        final Uint8List bytes = Uint8List(9);
+        final ByteData v = ByteData.sublistView(bytes);
+        v.setUint16(0, 0, Endian.big); // version
+        v.setUint16(2, 1, Endian.big); // nTables = 1
+        expect(
+          () => parseKern(BinaryReader(bytes), 0),
+          throwsA(isA<FontParseException>()),
+        );
+      },
+    );
+
+    test('throws FontParseException when subtable length < 6', () {
+      final Uint8List bytes = Uint8List(10); // 4 header + 6 subtable header
+      final ByteData v = ByteData.sublistView(bytes);
+      v.setUint16(0, 0, Endian.big); // version
+      v.setUint16(2, 1, Endian.big); // nTables = 1
+      v.setUint16(4, 0, Endian.big); // subtable version
+      v.setUint16(6, 5, Endian.big); // length = 5 (too short)
+      v.setUint16(8, 0x0200, Endian.big); // coverage: format = 2
+      expect(
+        () => parseKern(BinaryReader(bytes), 0),
+        throwsA(isA<FontParseException>()),
+      );
+    });
+
+    test('length == 6 unknown format subtable is skipped without throwing', () {
+      final Uint8List bytes = _buildKernTableWithFormat(2); // length = 6
       expect(() => parseKern(BinaryReader(bytes), 0), returnsNormally);
       final Map<int, int> result = parseKern(BinaryReader(bytes), 0);
       expect(result, isEmpty);
