@@ -11,6 +11,14 @@ import '../binary_reader.dart';
 ///
 /// Returns an empty map if the table has no kern feature or no PairPos lookups.
 Map<int, int> parseGpos(BinaryReader reader, int tableOffset) {
+  try {
+    return _parseGposInternal(reader, tableOffset);
+  } on Error catch (_) {
+    return <int, int>{};
+  }
+}
+
+Map<int, int> _parseGposInternal(BinaryReader reader, int tableOffset) {
   final Map<int, int> result = <int, int>{};
 
   reader.seek(tableOffset);
@@ -19,6 +27,13 @@ Map<int, int> parseGpos(BinaryReader reader, int tableOffset) {
   reader.readUint16(); // scriptListOffset (unused)
   final int featureListOffset = reader.readUint16();
   final int lookupListOffset = reader.readUint16();
+
+  if (featureListOffset == 0 ||
+      lookupListOffset == 0 ||
+      tableOffset + featureListOffset > reader.length ||
+      tableOffset + lookupListOffset > reader.length) {
+    return result;
+  }
 
   final int featureListBase = tableOffset + featureListOffset;
   final int lookupListBase = tableOffset + lookupListOffset;

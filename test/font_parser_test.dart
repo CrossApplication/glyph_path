@@ -1892,4 +1892,61 @@ void main() {
       },
     );
   });
+
+  group('FontParser GPOS malformed', () {
+    test(
+      '3.1 FontParser.parse returns normally when GPOS table contains malformed bytes',
+      () {
+        // Build a valid font and replace the GPOS table with garbage bytes.
+        // parseGpos must not propagate any exception to FontParser.parse.
+        final Map<String, Uint8List> tables = _buildCommonTables(
+          numGlyphs: 3,
+          charMappings: <(int, int)>[(0x41, 1), (0x56, 2)],
+        );
+        final Uint8List glyfData = Uint8List.fromList(<int>[
+          ..._simpleGlyphBytes,
+          ..._simpleGlyphBytes,
+        ]);
+        tables['glyf'] = glyfData;
+        final Uint8List loca = Uint8List(8);
+        final ByteData lv = ByteData.sublistView(loca);
+        lv.setUint16(0, 0, Endian.big);
+        lv.setUint16(2, 0, Endian.big);
+        lv.setUint16(4, _simpleGlyphBytes.length ~/ 2, Endian.big);
+        lv.setUint16(6, _simpleGlyphBytes.length, Endian.big);
+        tables['loca'] = loca;
+        // Malformed GPOS: a header claiming featureListOffset=10 and
+        // lookupListOffset=26, but the buffer ends at 40 so the PairPos
+        // subtable read is truncated and raises a RangeError internally.
+        final Uint8List malformedGpos = Uint8List(40);
+        final ByteData gv = ByteData.sublistView(malformedGpos);
+        gv.setUint16(0, 1, Endian.big); // majorVersion
+        gv.setUint16(6, 10, Endian.big); // featureListOffset = 10
+        gv.setUint16(8, 26, Endian.big); // lookupListOffset = 26
+        gv.setUint16(10, 1, Endian.big); // featureCount = 1
+        malformedGpos[12] = 0x6B;
+        malformedGpos[13] = 0x65;
+        malformedGpos[14] = 0x72;
+        malformedGpos[15] = 0x6E; // 'kern'
+        gv.setUint16(16, 8, Endian.big); // featureDataOffset
+        gv.setUint16(20, 1, Endian.big); // lookupIndexCount = 1
+        gv.setUint16(26, 1, Endian.big); // lookupCount = 1
+        gv.setUint16(28, 4, Endian.big); // lookupRelOffset[0] → lookup at 30
+        gv.setUint16(30, 2, Endian.big); // lookupType = 2 (PairPos)
+        gv.setUint16(34, 1, Endian.big); // subTableCount = 1
+        gv.setUint16(
+          36,
+          8,
+          Endian.big,
+        ); // subtableRelOffset[0] → subtable at 38
+        gv.setUint16(38, 1, Endian.big); // posFormat = 1 (then truncated)
+        tables['GPOS'] = malformedGpos;
+        final Uint8List fontBytes = _assembleFont(
+          tables: tables,
+          sfVersion: 0x00010000,
+        );
+        expect(() => FontParser.parse(fontBytes), returnsNormally);
+      },
+    );
+  });
 }

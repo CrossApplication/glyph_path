@@ -403,6 +403,133 @@ void main() {
     });
   });
 
+  group('parseGpos malformed data', () {
+    test('1.1 returns empty map when featureListOffset is zero', () {
+      // GPOS header with featureListOffset = 0: pre-validation must short-circuit.
+      final Uint8List bytes = Uint8List(30);
+      final ByteData v = ByteData.sublistView(bytes);
+      v.setUint16(0, 1, Endian.big); // majorVersion
+      v.setUint16(2, 0, Endian.big); // minorVersion
+      v.setUint16(4, 10, Endian.big); // scriptListOffset
+      v.setUint16(6, 0, Endian.big); // featureListOffset = 0 (invalid)
+      v.setUint16(8, 20, Endian.big); // lookupListOffset
+      expect(parseGpos(BinaryReader(bytes), 0), isEmpty);
+    });
+
+    test('1.2 returns empty map when lookupListOffset exceeds buffer length', () {
+      // featureListOffset=10 is within the 30-byte buffer; lookupListOffset=40 is not.
+      final Uint8List bytes = Uint8List(30);
+      final ByteData v = ByteData.sublistView(bytes);
+      v.setUint16(0, 1, Endian.big);
+      v.setUint16(2, 0, Endian.big);
+      v.setUint16(4, 10, Endian.big);
+      v.setUint16(6, 10, Endian.big); // featureListOffset = 10 (valid)
+      v.setUint16(
+        8,
+        40,
+        Endian.big,
+      ); // lookupListOffset = 40 > buffer length 30 (invalid)
+      expect(parseGpos(BinaryReader(bytes), 0), isEmpty);
+    });
+
+    test('2.1 returns empty map when FeatureList is truncated mid-read', () {
+      // GPOS header: featureListOffset=10, lookupListOffset=10.
+      // At offset 10: featureCount=100 but buffer ends at 12, so feature record reads fail.
+      final Uint8List bytes = Uint8List(12);
+      final ByteData v = ByteData.sublistView(bytes);
+      v.setUint16(0, 1, Endian.big);
+      v.setUint16(2, 0, Endian.big);
+      v.setUint16(4, 10, Endian.big);
+      v.setUint16(6, 10, Endian.big); // featureListOffset = 10
+      v.setUint16(8, 10, Endian.big); // lookupListOffset = 10
+      v.setUint16(10, 100, Endian.big); // featureCount=100, but no data follows
+      expect(parseGpos(BinaryReader(bytes), 0), isEmpty);
+    });
+
+    test('2.2 returns empty map when LookupList is truncated mid-read', () {
+      // FeatureList has a valid kern feature referencing lookup index 0.
+      // LookupList claims 5 lookups but the buffer ends after the first offset.
+      final Uint8List bytes = Uint8List(28);
+      final ByteData v = ByteData.sublistView(bytes);
+      v.setUint16(0, 1, Endian.big); // majorVersion
+      v.setUint16(2, 0, Endian.big); // minorVersion
+      v.setUint16(4, 10, Endian.big); // scriptListOffset (ignored)
+      v.setUint16(6, 10, Endian.big); // featureListOffset = 10
+      v.setUint16(8, 24, Endian.big); // lookupListOffset = 24
+      // FeatureList at offset 10:
+      v.setUint16(10, 1, Endian.big); // featureCount = 1
+      bytes[12] = 0x6B;
+      bytes[13] = 0x65;
+      bytes[14] = 0x72;
+      bytes[15] = 0x6E; // 'kern'
+      v.setUint16(
+        16,
+        8,
+        Endian.big,
+      ); // featureDataOffset = 8 → absolute 10+8=18
+      // Feature data at offset 18:
+      v.setUint16(18, 0, Endian.big); // featureParamsOffset
+      v.setUint16(20, 1, Endian.big); // lookupIndexCount = 1
+      v.setUint16(22, 0, Endian.big); // lookupListIndex[0] = 0
+      // LookupList at offset 24 (only 4 bytes remain):
+      v.setUint16(
+        24,
+        5,
+        Endian.big,
+      ); // lookupCount = 5 (claims 5, but not enough data)
+      v.setUint16(
+        26,
+        4,
+        Endian.big,
+      ); // lookupRelOffset[0] = 4 (offset 1 of 5 succeeds)
+      // Reading offsets 1–4 (positions 28–36) will exceed buffer length 28 → RangeError.
+      expect(parseGpos(BinaryReader(bytes), 0), isEmpty);
+    });
+
+    test('2.3 returns empty map when PairPos subtable is truncated mid-read', () {
+      // Valid FeatureList and LookupList but the PairPos subtable bytes are cut off
+      // immediately after posFormat is read.
+      final Uint8List bytes = Uint8List(40);
+      final ByteData v = ByteData.sublistView(bytes);
+      v.setUint16(0, 1, Endian.big); // majorVersion
+      v.setUint16(2, 0, Endian.big); // minorVersion
+      v.setUint16(4, 10, Endian.big); // scriptListOffset (ignored)
+      v.setUint16(6, 10, Endian.big); // featureListOffset = 10
+      v.setUint16(8, 26, Endian.big); // lookupListOffset = 26
+      // FeatureList at offset 10:
+      v.setUint16(10, 1, Endian.big); // featureCount = 1
+      bytes[12] = 0x6B;
+      bytes[13] = 0x65;
+      bytes[14] = 0x72;
+      bytes[15] = 0x6E; // 'kern'
+      v.setUint16(16, 8, Endian.big); // featureDataOffset = 8 → absolute 18
+      v.setUint16(18, 0, Endian.big); // featureParamsOffset
+      v.setUint16(20, 1, Endian.big); // lookupIndexCount = 1
+      v.setUint16(22, 0, Endian.big); // lookupListIndex[0] = 0
+      // Padding bytes 24-25 (scriptList area, zeros).
+      // LookupList at offset 26:
+      v.setUint16(26, 1, Endian.big); // lookupCount = 1
+      v.setUint16(
+        28,
+        4,
+        Endian.big,
+      ); // lookupRelOffset[0] = 4 → lookup at 26+4=30
+      // Lookup at offset 30:
+      v.setUint16(30, 2, Endian.big); // lookupType = 2 (PairPos)
+      v.setUint16(32, 0, Endian.big); // lookupFlag
+      v.setUint16(34, 1, Endian.big); // subTableCount = 1
+      v.setUint16(
+        36,
+        8,
+        Endian.big,
+      ); // subtableRelOffset[0] = 8 → subtable at 30+8=38
+      // PairPos subtable at offset 38 (only posFormat, then truncated):
+      v.setUint16(38, 1, Endian.big); // posFormat = 1
+      // Buffer ends at 40; reading coverageOffset at position 40 → RangeError.
+      expect(parseGpos(BinaryReader(bytes), 0), isEmpty);
+    });
+  });
+
   group('parseGpos edge cases', () {
     test('returns empty map when kern feature is absent', () {
       final Uint8List subtable = _buildFormat1Subtable(<(int, int, int)>[
