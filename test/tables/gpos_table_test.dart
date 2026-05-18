@@ -3,6 +3,15 @@ import 'package:test/test.dart';
 import 'package:glyph_path/src/binary_reader.dart';
 import 'package:glyph_path/src/tables/gpos.dart';
 
+/// A BinaryReader subclass whose readUint16 always throws FormatException.
+/// Used to verify that parseGpos catches Exception subtypes, not just Errors.
+class _FormatExceptionReader extends BinaryReader {
+  _FormatExceptionReader() : super(Uint8List(100));
+
+  @override
+  int readUint16() => throw const FormatException('simulated parse error');
+}
+
 // ---------------------------------------------------------------------------
 // Binary builders
 // ---------------------------------------------------------------------------
@@ -554,5 +563,16 @@ void main() {
       final Map<int, int> result = parseGpos(BinaryReader(gposBytes), 0);
       expect(result, isEmpty);
     });
+  });
+
+  group('parseGpos Exception-type resilience', () {
+    test(
+      'returns empty map when _parseGposInternal throws a FormatException',
+      () {
+        // FormatException is an Exception subtype (not Error), so `on Error`
+        // would not catch it. This test verifies the boundary catches all throwables.
+        expect(parseGpos(_FormatExceptionReader(), 0), isEmpty);
+      },
+    );
   });
 }

@@ -13,7 +13,7 @@ import '../binary_reader.dart';
 Map<int, int> parseGpos(BinaryReader reader, int tableOffset) {
   try {
     return _parseGposInternal(reader, tableOffset);
-  } on Error catch (_) {
+  } catch (_) {
     return <int, int>{};
   }
 }
