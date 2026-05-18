@@ -544,7 +544,7 @@ class FontParser {
       }
 
       final double glyphAdvance = _hmtx.advanceWidthForGlyph(glyphId) * scale;
-      final double advanceWidth = glyphAdvance + kernValue * scale;
+      final double advanceWidth = glyphAdvance;
 
       results.add(
         GlyphPathResult(

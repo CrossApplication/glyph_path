@@ -1812,6 +1812,69 @@ void main() {
     });
   });
 
+  // Task 1.2 & 1.3: advanceWidth kern-free invariants
+  group('advanceWidth kern-free invariants', () {
+    test('advanceWidth excludes kern value — equals glyph own advance only', () {
+      // glyph 1 ('A') advance=600, glyph 2 ('V') advance=700, GPOS kern(1,2)=-80
+      // 'V'.advanceWidth must be 700 (kern-free), not 700+(-80)=620
+      final FontParser font = FontParser.parse(
+        _buildFontWithGpos(<(int, int, int)>[(1, 2, -80)]),
+      );
+      final TextPathResult result = font.generateGlyphPaths(
+        'AV',
+        fontSize: 1000.0,
+      );
+      final List<GlyphPathResult> glyphs = result.glyphs;
+      expect(glyphs[1].advanceWidth, closeTo(700.0, 0.001));
+    });
+
+    test('positionX + advanceWidth equals measureText for kerning=true', () {
+      // measureText = 600 + (-80) + 700 = 1220
+      // Buggy path total = positionX(520) + advanceWidth(620) = 1140 ≠ 1220
+      // Fixed path total = positionX(520) + advanceWidth(700) = 1220 ✓
+      final FontParser font = FontParser.parse(
+        _buildFontWithGpos(<(int, int, int)>[(1, 2, -80)]),
+      );
+      final double measured = font.measureText(
+        'AV',
+        fontSize: 1000.0,
+        kerning: true,
+      );
+      final TextPathResult result = font.generateGlyphPaths(
+        'AV',
+        fontSize: 1000.0,
+        kerning: true,
+      );
+      final List<GlyphPathResult> glyphs = result.glyphs;
+      expect(
+        glyphs.last.positionX + glyphs.last.advanceWidth,
+        closeTo(measured, 0.001),
+      );
+    });
+
+    test('positionX + advanceWidth equals measureText for kerning=false', () {
+      // Without kern: total = 600 + 700 = 1300 (unaffected by bug, but documents invariant)
+      final FontParser font = FontParser.parse(
+        _buildFontWithGpos(<(int, int, int)>[(1, 2, -80)]),
+      );
+      final double measured = font.measureText(
+        'AV',
+        fontSize: 1000.0,
+        kerning: false,
+      );
+      final TextPathResult result = font.generateGlyphPaths(
+        'AV',
+        fontSize: 1000.0,
+        kerning: false,
+      );
+      final List<GlyphPathResult> glyphs = result.glyphs;
+      expect(
+        glyphs.last.positionX + glyphs.last.advanceWidth,
+        closeTo(measured, 0.001),
+      );
+    });
+  });
+
   group('glyph outline cache', () {
     late FontParser font;
 
