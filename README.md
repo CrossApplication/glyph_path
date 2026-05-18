@@ -398,9 +398,22 @@ Every read operation checks boundaries. While the underlying reader ensures memo
 safety via checked indexes, the parser intercepts out-of-bounds structural metrics —
 such as corrupted table offsets, invalid `loca` pointers, or truncated table data —
 and surfaces them as a controlled `FontParseException` rather than letting a raw
-`RangeError` propagate to your application. Each table parser (`head`, `hhea`, `maxp`,
-`cmap`, `kern`) validates the minimum required byte length before any read attempt,
-and all exception types are unified to `FontParseException`.
+`RangeError` propagate to your application.
+
+Each table parser (`head`, `hhea`, `maxp`, `cmap`, `loca`, `hmtx`, etc.) receives a
+`BinaryReader` scoped to the table's declared byte count via `BinaryReader.slice()`.
+This makes cross-table reads structurally impossible — a truncated or malformed table
+cannot bleed into adjacent table bytes. A table whose declared length is too short to
+parse raises `FontParseException` immediately at the table boundary, not deep inside
+glyph rendering. The `cmap` subtable offset is validated against the `cmap` table's
+own declared size rather than the full font buffer length, catching subtables that
+point into adjacent tables. Within a cmap format 4 subtable, `segCountX2` is
+validated to be even and `length` is checked against `16 + 8 × segCount` (the
+minimum needed to hold the four segment arrays) before any array reads occur —
+preventing a falsely small `length` or inflated `segCount` from causing reads into
+adjacent table data.
+
+All exception types are unified to `FontParseException`.
 
 ### Exception model
 

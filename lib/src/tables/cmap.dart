@@ -24,7 +24,20 @@ Map<int, int> parseCmapFormat4(BinaryReader reader) {
   }
   reader.readUint16(); // language
   final int segCountX2 = reader.readUint16();
+  if (segCountX2 & 1 != 0) {
+    throw FontParseException(
+      'cmap format 4 segCountX2 must be even, got $segCountX2',
+      offset: base,
+    );
+  }
   final int segCount = segCountX2 >> 1;
+  final int minLength = 16 + 8 * segCount;
+  if (length < minLength) {
+    throw FontParseException(
+      'cmap format 4 length $length is too small for segCount $segCount (need $minLength)',
+      offset: base,
+    );
+  }
   reader.readUint16(); // searchRange
   reader.readUint16(); // entrySelector
   reader.readUint16(); // rangeShift
