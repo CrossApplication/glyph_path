@@ -214,18 +214,11 @@ class FontParser {
       reader.slice(cmapEntry.offset, cmapEntry.length),
     );
 
-    final HmtxTable hmtx;
-    try {
-      hmtx = parseHmtx(
-        reader.slice(hmtxEntry.offset, hmtxEntry.length),
-        numberOfHMetrics: hhea.numberOfHMetrics,
-        numGlyphs: numGlyphs,
-      );
-    } on RangeError {
-      throw FontParseException(
-        'Table "hmtx" declared length ${hmtxEntry.length} is too short to parse.',
-      );
-    }
+    final HmtxTable hmtx = parseHmtx(
+      reader.slice(hmtxEntry.offset, hmtxEntry.length),
+      numberOfHMetrics: hhea.numberOfHMetrics,
+      numGlyphs: numGlyphs,
+    );
 
     final TableEntry? kernEntry = tableDir['kern'];
     final Map<int, int> kernPairs = kernEntry != null

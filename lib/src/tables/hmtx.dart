@@ -1,5 +1,6 @@
 /// Parser for the OpenType `hmtx` (Horizontal Metrics) table.
 import '../binary_reader.dart';
+import '../font_header.dart';
 
 /// Parsed data from the OpenType `hmtx` table.
 class HmtxTable {
@@ -29,6 +30,24 @@ HmtxTable parseHmtx(
   required int numberOfHMetrics,
   required int numGlyphs,
 }) {
+  final int base = reader.position;
+  if (numberOfHMetrics <= 0) {
+    throw FontParseException(
+      'hmtx requires numberOfHMetrics >= 1',
+      offset: base,
+    );
+  }
+  final int trailingLsbCount = numGlyphs > numberOfHMetrics
+      ? numGlyphs - numberOfHMetrics
+      : 0;
+  final int requiredBytes = numberOfHMetrics * 4 + trailingLsbCount * 2;
+  final int available = reader.length - base;
+  if (available < requiredBytes) {
+    throw FontParseException(
+      'hmtx table too short: requires $requiredBytes bytes, got $available',
+      offset: base,
+    );
+  }
   final List<int> advanceWidths = <int>[];
   final List<int> lsbs = <int>[];
 
