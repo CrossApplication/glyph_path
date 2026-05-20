@@ -68,7 +68,7 @@ void main() {
         (1, 2, -80),
         (3, 4, 50),
       ]);
-      final Map<int, int> result = parseKern(BinaryReader(bytes), 0);
+      final Map<int, int> result = parseKern(BinaryReader(bytes));
       expect(result[(1 << 16) | 2], equals(-80));
       expect(result[(3 << 16) | 4], equals(50));
       expect(result.length, equals(2));
@@ -76,7 +76,7 @@ void main() {
 
     test('empty format 0 subtable returns empty map', () {
       final Uint8List bytes = _buildKernTable(<(int, int, int)>[]);
-      final Map<int, int> result = parseKern(BinaryReader(bytes), 0);
+      final Map<int, int> result = parseKern(BinaryReader(bytes));
       expect(result, isEmpty);
     });
 
@@ -84,8 +84,8 @@ void main() {
       final Uint8List bytes = _buildKernTableWithFormat(
         2,
       ); // format 2 is unknown
-      expect(() => parseKern(BinaryReader(bytes), 0), returnsNormally);
-      final Map<int, int> result = parseKern(BinaryReader(bytes), 0);
+      expect(() => parseKern(BinaryReader(bytes)), returnsNormally);
+      final Map<int, int> result = parseKern(BinaryReader(bytes));
       expect(result, isEmpty);
     });
 
@@ -94,7 +94,7 @@ void main() {
       () {
         final Uint8List bytes = Uint8List(3);
         expect(
-          () => parseKern(BinaryReader(bytes), 0),
+          () => parseKern(BinaryReader(bytes)),
           throwsA(isA<FontParseException>()),
         );
       },
@@ -110,7 +110,7 @@ void main() {
         v.setUint16(0, 0, Endian.big); // version
         v.setUint16(2, 1, Endian.big); // nTables = 1
         expect(
-          () => parseKern(BinaryReader(bytes), 0),
+          () => parseKern(BinaryReader(bytes)),
           throwsA(isA<FontParseException>()),
         );
       },
@@ -125,26 +125,28 @@ void main() {
       v.setUint16(6, 5, Endian.big); // length = 5 (too short)
       v.setUint16(8, 0x0200, Endian.big); // coverage: format = 2
       expect(
-        () => parseKern(BinaryReader(bytes), 0),
+        () => parseKern(BinaryReader(bytes)),
         throwsA(isA<FontParseException>()),
       );
     });
 
     test('length == 6 unknown format subtable is skipped without throwing', () {
       final Uint8List bytes = _buildKernTableWithFormat(2); // length = 6
-      expect(() => parseKern(BinaryReader(bytes), 0), returnsNormally);
-      final Map<int, int> result = parseKern(BinaryReader(bytes), 0);
+      expect(() => parseKern(BinaryReader(bytes)), returnsNormally);
+      final Map<int, int> result = parseKern(BinaryReader(bytes));
       expect(result, isEmpty);
     });
 
-    test('respects tableOffset parameter', () {
+    test('works when called with a pre-sliced reader', () {
       // Prepend 10 garbage bytes before the kern table
       final Uint8List kernBytes = _buildKernTable(<(int, int, int)>[
         (5, 6, -40),
       ]);
       final Uint8List bytes = Uint8List(10 + kernBytes.length);
       bytes.setRange(10, 10 + kernBytes.length, kernBytes);
-      final Map<int, int> result = parseKern(BinaryReader(bytes), 10);
+      final Map<int, int> result = parseKern(
+        BinaryReader(bytes).slice(10, kernBytes.length),
+      );
       expect(result[(5 << 16) | 6], equals(-40));
     });
   });

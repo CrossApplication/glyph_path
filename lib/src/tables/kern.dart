@@ -2,15 +2,15 @@
 import '../binary_reader.dart';
 import '../font_header.dart';
 
-/// Parses the `kern` table at [tableOffset] and returns a kerning pair map.
+/// Parses a `kern` table from [reader] and returns a kerning pair map.
 ///
+/// [reader] must be pre-sliced to the kern table's declared length by the caller.
 /// Keys are packed as `(leftGlyphId << 16) | rightGlyphId`.
 /// Values are signed kern amounts in font design units.
 ///
 /// Only format 0 subtables (sorted pair list) are processed; unknown formats
 /// are skipped silently. Returns an empty map if no format 0 subtables exist.
-Map<int, int> parseKern(BinaryReader reader, int tableOffset) {
-  reader.seek(tableOffset);
+Map<int, int> parseKern(BinaryReader reader) {
   final Map<int, int> result = <int, int>{};
 
   if (reader.length - reader.position < 4) {

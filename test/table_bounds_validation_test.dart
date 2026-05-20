@@ -201,7 +201,7 @@ void main() {
         bufferSize: 20,
       );
       expect(
-        () => parseKern(BinaryReader(bytes), 0),
+        () => parseKern(BinaryReader(bytes)),
         throwsA(isA<FontParseException>()),
       );
     });
@@ -215,7 +215,7 @@ void main() {
         bufferSize: 14, // 4 table header + 10 subtable
       );
       expect(
-        () => parseKern(BinaryReader(bytes), 0),
+        () => parseKern(BinaryReader(bytes)),
         throwsA(isA<FontParseException>()),
       );
     });
@@ -232,7 +232,7 @@ void main() {
           bufferSize: 24, // 4 table header + 20 subtable
         );
         expect(
-          () => parseKern(BinaryReader(bytes), 0),
+          () => parseKern(BinaryReader(bytes)),
           throwsA(isA<FontParseException>()),
         );
       },
@@ -257,7 +257,7 @@ void main() {
       view.setUint16(12, 0, Endian.big); // searchRange
       view.setUint16(14, 0, Endian.big); // entrySelector
       view.setUint16(16, 0, Endian.big); // rangeShift
-      final Map<int, int> result = parseKern(BinaryReader(bytes), 0);
+      final Map<int, int> result = parseKern(BinaryReader(bytes));
       expect(result, isEmpty);
     });
   });

@@ -222,7 +222,7 @@ class FontParser {
 
     final TableEntry? kernEntry = tableDir['kern'];
     final Map<int, int> kernPairs = kernEntry != null
-        ? parseKern(reader, kernEntry.offset)
+        ? parseKern(reader.slice(kernEntry.offset, kernEntry.length))
         : <int, int>{};
 
     // GPOS PairPos values take precedence over kern table values.
