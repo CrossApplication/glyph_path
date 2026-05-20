@@ -1,5 +1,4 @@
 /// Extension that converts a [TextPathResult] to a Flutter `dart:ui` [ui.Path].
-// ignore_for_file: avoid_dynamic_calls
 // ignore: uri_does_not_exist
 import 'dart:ui' as ui;
 
