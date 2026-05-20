@@ -67,4 +67,42 @@ void main() {
       expect(() => parseCmapFormat4(BinaryReader(bytes)), returnsNormally);
     });
   });
+
+  group('cmap format 4: length even-ness check', () {
+    test('odd length (25) throws FontParseException', () {
+      // segCount = 1 → minLength = 24; length = 25 passes min-length but is odd.
+      // Without the even guard, the parser silently truncates glyphIdArray.
+      final Uint8List bytes = Uint8List(25);
+      final ByteData v = ByteData.sublistView(bytes);
+      _writeCmapFormat4Header(v, length: 25, segCountX2: 2);
+      v.setUint16(14, 0xFFFF, Endian.big); // endCode[0]
+      v.setUint16(16, 0, Endian.big); // reservedPad
+      v.setUint16(18, 0xFFFF, Endian.big); // startCode[0]
+      v.setInt16(20, 1, Endian.big); // idDelta[0]
+      v.setUint16(22, 0, Endian.big); // idRangeOffset[0]
+      expect(
+        () => parseCmapFormat4(BinaryReader(bytes)),
+        throwsA(isA<FontParseException>()),
+      );
+    });
+  });
+
+  group('cmap format 4: glyphIdArrayByteLen even-ness check', () {
+    test('odd glyphIdArrayByteLen (3) throws FontParseException', () {
+      // segCount = 1 → glyphIdArrayBase = 24; length = 27 → byteLen = 3 (odd).
+      // Without the even guard, ~/2 silently drops the last byte.
+      final Uint8List bytes = Uint8List(28);
+      final ByteData v = ByteData.sublistView(bytes);
+      _writeCmapFormat4Header(v, length: 27, segCountX2: 2);
+      v.setUint16(14, 0xFFFF, Endian.big); // endCode[0]
+      v.setUint16(16, 0, Endian.big); // reservedPad
+      v.setUint16(18, 0xFFFF, Endian.big); // startCode[0]
+      v.setInt16(20, 1, Endian.big); // idDelta[0]
+      v.setUint16(22, 0, Endian.big); // idRangeOffset[0]
+      expect(
+        () => parseCmapFormat4(BinaryReader(bytes)),
+        throwsA(isA<FontParseException>()),
+      );
+    });
+  });
 }

@@ -16,6 +16,12 @@ Map<int, int> parseCmapFormat4(BinaryReader reader) {
     );
   }
   final int length = reader.readUint16();
+  if (length & 1 != 0) {
+    throw FontParseException(
+      'cmap format 4 length must be even, got $length',
+      offset: base,
+    );
+  }
   if (base + length > reader.length) {
     throw FontParseException(
       'cmap format 4 length exceeds buffer',
@@ -71,6 +77,12 @@ Map<int, int> parseCmapFormat4(BinaryReader reader) {
   // glyphIdArray starts here
   final int glyphIdArrayBase = reader.position;
   final int glyphIdArrayByteLen = (base + length) - glyphIdArrayBase;
+  if (glyphIdArrayByteLen & 1 != 0) {
+    throw FontParseException(
+      'cmap format 4 glyphIdArray byte length must be even, got $glyphIdArrayByteLen',
+      offset: base,
+    );
+  }
   final int glyphIdArrayLen = glyphIdArrayByteLen ~/ 2;
   final List<int> glyphIdArray = List<int>.generate(
     glyphIdArrayLen,
