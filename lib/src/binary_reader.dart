@@ -141,13 +141,23 @@ class BinaryReader {
 
   void _checkBounds(int size) {
     if (position + size > _data.length) {
-      throw RangeError.range(position, 0, _data.length - size, 'position');
+      throw RangeError.range(
+        position,
+        0,
+        size > _data.length ? _data.length : _data.length - size,
+        'position',
+      );
     }
   }
 
   void _checkBoundsAt(int offset, int size) {
     if (offset < 0 || offset + size > _data.length) {
-      throw RangeError.range(offset, 0, _data.length - size, 'offset');
+      throw RangeError.range(
+        offset,
+        0,
+        size > _data.length ? _data.length : _data.length - size,
+        'offset',
+      );
     }
   }
 }

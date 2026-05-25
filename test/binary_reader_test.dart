@@ -230,6 +230,33 @@ void main() {
     });
   });
 
+  group('empty and undersized buffer reads throw RangeError', () {
+    test('readUint8() on empty buffer throws RangeError', () {
+      final BinaryReader reader = BinaryReader(Uint8List(0));
+      expect(() => reader.readUint8(), throwsA(isA<RangeError>()));
+    });
+
+    test('readUint16() on empty buffer throws RangeError', () {
+      final BinaryReader reader = BinaryReader(Uint8List(0));
+      expect(() => reader.readUint16(), throwsA(isA<RangeError>()));
+    });
+
+    test('readUint32() on empty buffer throws RangeError', () {
+      final BinaryReader reader = BinaryReader(Uint8List(0));
+      expect(() => reader.readUint32(), throwsA(isA<RangeError>()));
+    });
+
+    test('readUint32() on 1-byte buffer throws RangeError', () {
+      final BinaryReader reader = BinaryReader(Uint8List.fromList(<int>[0x01]));
+      expect(() => reader.readUint32(), throwsA(isA<RangeError>()));
+    });
+
+    test('readUint16At(0) on empty buffer throws RangeError', () {
+      final BinaryReader reader = BinaryReader(Uint8List(0));
+      expect(() => reader.readUint16At(0), throwsA(isA<RangeError>()));
+    });
+  });
+
   group('BinaryReader.bytes', () {
     test('length matches input buffer size', () {
       final Uint8List input = Uint8List.fromList(<int>[0x11, 0x22, 0x33, 0x44]);
