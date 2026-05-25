@@ -9,13 +9,19 @@ fi
 
 echo "Running pre-commit hooks for Dart..."
 
+if command -v fvm >/dev/null 2>&1; then
+  DART="fvm dart"
+else
+  DART="dart"
+fi
+
 # dart fix only accepts one path at a time; iterate over staged files.
 for f in $STAGED_DART_FILES; do
-  fvm dart fix --apply "$f"
+  $DART fix --apply "$f"
 done
 
 # shellcheck disable=SC2086
-fvm dart format $STAGED_DART_FILES
+$DART format $STAGED_DART_FILES
 
 # shellcheck disable=SC2086
 git add $STAGED_DART_FILES
