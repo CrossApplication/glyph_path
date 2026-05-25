@@ -1,5 +1,7 @@
 /// Parser for the OpenType `glyf` (Glyph Data) table.
 import '../binary_reader.dart';
+import '../font_header.dart';
+import '../resource_limits.dart';
 
 /// A single point in a TrueType glyph contour.
 class GlyphPoint {
@@ -181,11 +183,25 @@ CompositeGlyph _parseCompositeGlyph(BinaryReader reader) {
 }
 
 SimpleGlyph _parseSimpleGlyph(BinaryReader reader, int numberOfContours) {
+  if (numberOfContours > ResourceLimits.maxContoursPerGlyph) {
+    throw FontParseException(
+      'numberOfContours $numberOfContours exceeds maximum of '
+      '${ResourceLimits.maxContoursPerGlyph}.',
+    );
+  }
+
   final List<int> endPtsOfContours = List<int>.generate(
     numberOfContours,
     (_) => reader.readUint16(),
   );
   final int numPoints = numberOfContours > 0 ? endPtsOfContours.last + 1 : 0;
+
+  if (numPoints > ResourceLimits.maxPointsPerGlyph) {
+    throw FontParseException(
+      'numPoints $numPoints exceeds maximum of '
+      '${ResourceLimits.maxPointsPerGlyph}.',
+    );
+  }
 
   final int instructionLength = reader.readUint16();
   reader.seek(reader.position + instructionLength);
