@@ -22,6 +22,12 @@ void _addCmapEntry(Map<int, int> map, int codePoint, int glyphId, int base) {
 /// should fall back to glyph 0 (.notdef) via `map[codePoint] ?? 0`.
 Map<int, int> parseCmapFormat4(BinaryReader reader) {
   final int base = reader.position;
+  if (reader.length - base < 14) {
+    throw FontParseException(
+      'cmap format 4 subtable too short: need 14 bytes for fixed header',
+      offset: base,
+    );
+  }
   final int format = reader.readUint16();
   if (format != 4) {
     throw FontParseException(
@@ -143,6 +149,12 @@ Map<int, int> parseCmapFormat4(BinaryReader reader) {
 /// should fall back to glyph 0 (.notdef) via `map[codePoint] ?? 0`.
 Map<int, int> parseCmapFormat12(BinaryReader reader) {
   final int base = reader.position;
+  if (reader.length - base < 16) {
+    throw FontParseException(
+      'cmap format 12 subtable too short: need 16 bytes for fixed header',
+      offset: base,
+    );
+  }
   final int format = reader.readUint16();
   if (format != 12) {
     throw FontParseException(

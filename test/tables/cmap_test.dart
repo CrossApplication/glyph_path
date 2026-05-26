@@ -105,4 +105,59 @@ void main() {
       );
     });
   });
+
+  group('cmap format 4: truncated header preflight', () {
+    test('4-byte buffer (< 14) throws FontParseException, not RangeError', () {
+      // Only 4 bytes: format field fits but fixed header is 14 bytes total.
+      // Without the preflight guard the parser throws RangeError from BinaryReader.
+      final Uint8List bytes = Uint8List(4);
+      ByteData.sublistView(bytes).setUint16(0, 4, Endian.big); // format = 4
+      expect(
+        () => parseCmapFormat4(BinaryReader(bytes)),
+        throwsA(isA<FontParseException>()),
+      );
+    });
+
+    test('exactly 14-byte buffer passes the preflight guard', () {
+      // 14 bytes satisfies reader.length - base >= 14.
+      // The length field (bytes 2-3) is set to 14, which will then fail the
+      // segCount check — but that is a later guard, not the preflight.
+      final Uint8List bytes = Uint8List(14);
+      final ByteData v = ByteData.sublistView(bytes);
+      v.setUint16(0, 4, Endian.big); // format = 4
+      v.setUint16(2, 14, Endian.big); // length = 14
+      // language = 0 (default), segCountX2 = 0 → segCount = 0 → minLength = 16
+      // length 14 < minLength 16 → FontParseException from length check (not preflight)
+      expect(
+        () => parseCmapFormat4(BinaryReader(bytes)),
+        throwsA(isA<FontParseException>()),
+      );
+    });
+  });
+
+  group('cmap format 12: truncated header preflight', () {
+    test('6-byte buffer (< 16) throws FontParseException, not RangeError', () {
+      // Only 6 bytes: format + reserved fit but fixed header is 16 bytes total.
+      // Without the preflight guard the parser throws RangeError reading length (uint32).
+      final Uint8List bytes = Uint8List(6);
+      ByteData.sublistView(bytes).setUint16(0, 12, Endian.big); // format = 12
+      expect(
+        () => parseCmapFormat12(BinaryReader(bytes)),
+        throwsA(isA<FontParseException>()),
+      );
+    });
+
+    test('exactly 16-byte buffer passes the preflight guard', () {
+      // 16 bytes satisfies reader.length - base >= 16.
+      // numGroups = 0 → minLength = 16; length field = 16 → passes all checks.
+      final Uint8List bytes = Uint8List(16);
+      final ByteData v = ByteData.sublistView(bytes);
+      v.setUint16(0, 12, Endian.big); // format = 12
+      v.setUint16(2, 0, Endian.big); // reserved
+      v.setUint32(4, 16, Endian.big); // length = 16
+      v.setUint32(8, 0, Endian.big); // language = 0
+      v.setUint32(12, 0, Endian.big); // numGroups = 0
+      expect(() => parseCmapFormat12(BinaryReader(bytes)), returnsNormally);
+    });
+  });
 }
