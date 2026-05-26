@@ -969,8 +969,14 @@ class FontParser {
       return;
     }
 
-    reader.seek(start);
-    final GlyphData glyph = parseGlyph(reader);
+    final GlyphData glyph;
+    try {
+      glyph = parseGlyph(reader.slice(start, end - start));
+    } on RangeError {
+      throw FontParseException(
+        'Glyph $glyphId: data extends past declared loca range $start..$end.',
+      );
+    }
 
     if (glyph is SimpleGlyph) {
       final List<PathCommand> fontUnitCmds = _parseSimpleGlyphToFontUnits(

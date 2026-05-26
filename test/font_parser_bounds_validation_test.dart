@@ -1,7 +1,9 @@
+import 'dart:io';
 import 'dart:typed_data';
 import 'package:test/test.dart';
 import 'package:glyph_path/src/binary_reader.dart';
 import 'package:glyph_path/src/font_parser.dart';
+import 'package:glyph_path/src/path_commands.dart';
 import 'package:glyph_path/src/tables/cff.dart';
 
 // ─── Font builder helpers ────────────────────────────────────────────────────
@@ -446,6 +448,128 @@ void main() {
           () => FontParser.parse(font),
           throwsA(isA<FontParseException>()),
         );
+      },
+    );
+  });
+
+  // ── 5. loca スコープ付きグリフリーダー ────────────────────────────────────────
+
+  // Builds a minimal TrueType font whose glyph 1 ('A') has a repeat-flag byte
+  // that claims a repeat count (100) that inflates the flag list to 101 entries.
+  // The glyph's loca range is only 16 bytes, but reading coordinates for
+  // 101 flags requires 404 more bytes — overflowing the declared range.
+  // The glyf table itself is 300 bytes so reads succeed silently WITHOUT the fix.
+  Uint8List buildRepeatFlagOverflowFont() {
+    const int glyfSize = 300;
+    final Uint8List glyf = Uint8List(glyfSize);
+    final ByteData v = ByteData.sublistView(glyf);
+    int p = 0;
+    v.setInt16(p, 1, Endian.big);
+    p += 2; // numberOfContours
+    v.setInt16(p, 0, Endian.big);
+    p += 2; // xMin
+    v.setInt16(p, 0, Endian.big);
+    p += 2; // yMin
+    v.setInt16(p, 100, Endian.big);
+    p += 2; // xMax
+    v.setInt16(p, 100, Endian.big);
+    p += 2; // yMax
+    v.setUint16(p, 0, Endian.big);
+    p += 2; // endPtsOfContours[0]=0 (1 point)
+    v.setUint16(p, 0, Endian.big);
+    p += 2; // instructionLength=0
+    glyf[p++] = 0x09; // ON_CURVE | REPEAT_FLAG → inflates to 101 flags
+    glyf[p++] = 100; // repeatCount=100
+    // p==16; loca declares [0,16); reading coords for 101 flags overflows
+
+    return _assembleFont(<String, Uint8List>{
+      'head': _buildHead(indexToLocFormat: 1),
+      'hhea': _buildHhea(numHMetrics: 2),
+      'maxp': _buildMaxp(numGlyphs: 2),
+      'cmap': _buildValidCmap(),
+      'hmtx': _buildHmtx(numGlyphs: 2),
+      'loca': _buildLongLoca(<int>[0, 0, 16]),
+      'glyf': glyf,
+    });
+  }
+
+  // Builds a minimal TrueType font whose glyph 1 ('A') has 10 points
+  // (endPtsOfContours[0]=9) and flags that each require 2-byte coordinate deltas.
+  // The loca range (24 bytes) covers only the header+endpoint+flags section;
+  // reading the first x-coordinate (10*2=20 bytes needed) overflows the range.
+  Uint8List buildEndpointCoordinateOverflowFont() {
+    const int glyfSize = 300;
+    final Uint8List glyf = Uint8List(glyfSize);
+    final ByteData v = ByteData.sublistView(glyf);
+    int p = 0;
+    v.setInt16(p, 1, Endian.big);
+    p += 2; // numberOfContours
+    v.setInt16(p, 0, Endian.big);
+    p += 2; // xMin
+    v.setInt16(p, 0, Endian.big);
+    p += 2; // yMin
+    v.setInt16(p, 500, Endian.big);
+    p += 2; // xMax
+    v.setInt16(p, 500, Endian.big);
+    p += 2; // yMax
+    v.setUint16(p, 9, Endian.big);
+    p += 2; // endPtsOfContours[0]=9 (10 points)
+    v.setUint16(p, 0, Endian.big);
+    p += 2; // instructionLength=0
+    for (int i = 0; i < 10; i++) glyf[p++] = 0x00; // flags: 2-byte delta coords
+    // p==24; loca declares [0,24); reading x-coords (10*2=20 bytes) overflows
+
+    return _assembleFont(<String, Uint8List>{
+      'head': _buildHead(indexToLocFormat: 1),
+      'hhea': _buildHhea(numHMetrics: 2),
+      'maxp': _buildMaxp(numGlyphs: 2),
+      'cmap': _buildValidCmap(),
+      'hmtx': _buildHmtx(numGlyphs: 2),
+      'loca': _buildLongLoca(<int>[0, 0, 24]),
+      'glyf': glyf,
+    });
+  }
+
+  group('5. loca-scoped glyph reader', () {
+    test(
+      '5.1: repeat-flag overflow past loca end throws FontParseException',
+      () {
+        final Uint8List font = buildRepeatFlagOverflowFont();
+        final FontParser parser = FontParser.parse(font);
+        expect(
+          () => parser.generateGlyphPaths('A', fontSize: 12.0),
+          throwsA(isA<FontParseException>()),
+        );
+      },
+    );
+
+    test(
+      '5.2: endpoint index implies coordinate bytes beyond loca end throws FontParseException',
+      () {
+        final Uint8List font = buildEndpointCoordinateOverflowFont();
+        final FontParser parser = FontParser.parse(font);
+        expect(
+          () => parser.generateGlyphPaths('A', fontSize: 12.0),
+          throwsA(isA<FontParseException>()),
+        );
+      },
+    );
+
+    test(
+      '5.3: valid TrueType font still parses all glyphs correctly after fix',
+      () {
+        final Uint8List fontBytes = File(
+          'test/fixtures/NotoSans-Regular.ttf',
+        ).readAsBytesSync();
+        final FontParser parser = FontParser.parse(fontBytes);
+        final TextPathResult result = parser.generateGlyphPaths(
+          'Hello',
+          fontSize: 24.0,
+        );
+        expect(result.glyphs, hasLength(5));
+        for (final GlyphPathResult glyph in result.glyphs) {
+          expect(glyph.commands, isNotEmpty);
+        }
       },
     );
   });

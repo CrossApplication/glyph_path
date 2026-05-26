@@ -1654,18 +1654,17 @@ void main() {
 
   group('BinaryReader per-generateGlyphPaths reuse', () {
     test(
-      '1.1 generateGlyphPaths with N uncached TrueType glyphs allocates exactly one BinaryReader',
+      '1.1 generateGlyphPaths with N uncached TrueType glyphs allocates one shared reader plus one slice per unique glyph parse',
       () {
         // _buildFontWithCompositeGlyph has 'A'→glyph1 (simple) and 'B'→glyph2 (composite).
-        // Calling generateGlyphPaths('AB') triggers two top-level TrueType glyph renders.
-        // Before fix: 2 BinaryReader allocations (one per _appendTrueTypeGlyphCommands call).
-        // After fix: 1 BinaryReader allocation (shared in generateGlyphPaths).
+        // generateGlyphPaths('AB'): 1 shared reader + 1 slice for A + 1 slice for B = 3.
+        // B's composite component (A) is already cached so no extra slice.
         final FontParser font = FontParser.parse(
           _buildFontWithCompositeGlyph(),
         );
         BinaryReader.resetDebugAllocationCount(); // isolate from parse-phase allocations
         font.generateGlyphPaths('AB', fontSize: 24.0);
-        expect(BinaryReader.debugAllocationCount, equals(1));
+        expect(BinaryReader.debugAllocationCount, equals(3));
       },
     );
 
@@ -1673,13 +1672,13 @@ void main() {
       '3.2 BinaryReader reuse across all glyphs in a generateGlyphPaths call (multiple simple glyphs)',
       () {
         // _buildFontWithGpos has 'A'→glyph1 and 'V'→glyph2, both simple TrueType glyphs.
-        // 'AVA' = 3 glyphs (2 uncached on first render of each distinct glyph) → should still be 1 reader.
+        // 'AVA' = 3 rendered glyphs; A and V parsed once each → 1 shared + 2 slices = 3.
         final FontParser font = FontParser.parse(
           _buildFontWithGpos(<(int, int, int)>[]),
         );
         BinaryReader.resetDebugAllocationCount();
         font.generateGlyphPaths('AVA', fontSize: 24.0);
-        expect(BinaryReader.debugAllocationCount, equals(1));
+        expect(BinaryReader.debugAllocationCount, equals(3));
       },
     );
   });
