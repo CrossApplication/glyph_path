@@ -628,17 +628,30 @@ void _interpretCs(
   }
 
   while (i < cs.length) {
+    final int prevI = i;
     final int b = cs[i];
 
     // Number decoding
     if (b == 28) {
       // Type 2 shortint: 3-byte encoding
+      if (i + 2 >= cs.length) {
+        throw FontParseException(
+          'CFF charstring truncated: shortint (byte 28) at position $i '
+          'requires 2 more bytes but only ${cs.length - i - 1} remain',
+        );
+      }
       final int v = ((cs[i + 1] << 8) | cs[i + 2]).toSigned(16);
       stack.add(v.toDouble());
       i += 3;
       continue;
     } else if (b == 255) {
       // Type 2 fixedpt: 16.16 fixed-point (rare in practice)
+      if (i + 4 >= cs.length) {
+        throw FontParseException(
+          'CFF charstring truncated: fixed-point (byte 255) at position $i '
+          'requires 4 more bytes but only ${cs.length - i - 1} remain',
+        );
+      }
       final int hi = (cs[i + 1] << 8) | cs[i + 2];
       final int lo = (cs[i + 3] << 8) | cs[i + 4];
       stack.add(hi.toDouble() + lo / 65536.0);
@@ -649,10 +662,22 @@ void _interpretCs(
       i++;
       continue;
     } else if (b >= 247 && b <= 250) {
+      if (i + 1 >= cs.length) {
+        throw FontParseException(
+          'CFF charstring truncated: 2-byte number (byte $b) at position $i '
+          'requires 1 more byte but the charstring ends here',
+        );
+      }
       stack.add(((b - 247) * 256 + cs[i + 1] + 108).toDouble());
       i += 2;
       continue;
     } else if (b >= 251 && b <= 254) {
+      if (i + 1 >= cs.length) {
+        throw FontParseException(
+          'CFF charstring truncated: 2-byte number (byte $b) at position $i '
+          'requires 1 more byte but the charstring ends here',
+        );
+      }
       stack.add((-(b - 251) * 256 - cs[i + 1] - 108).toDouble());
       i += 2;
       continue;
@@ -1026,6 +1051,14 @@ void _interpretCs(
         // Unknown opcode — clear stack and continue
         stack.clear();
         si = 0;
+    }
+    // Invariant: every operator path must advance i (i++ already ran above).
+    // This fires only if the switch somehow decremented or reset i, which
+    // would indicate a programming error in the interpreter, not malformed input.
+    if (i <= prevI) {
+      throw FontParseException(
+        'CFF charstring interpreter stalled at byte $prevI (opcode 0x${b.toRadixString(16)})',
+      );
     }
   }
 }

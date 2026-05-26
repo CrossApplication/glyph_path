@@ -1,6 +1,7 @@
 /// Parser for the OpenType/TrueType `kern` table (format 0).
 import '../binary_reader.dart';
 import '../font_header.dart';
+import '../resource_limits.dart';
 
 /// Parses a `kern` table from [reader] and returns a kerning pair map.
 ///
@@ -67,6 +68,13 @@ Map<int, int> parseKern(BinaryReader reader) {
       reader.readUint16(); // rangeShift
 
       for (int p = 0; p < nPairs; p++) {
+        if (result.length >= ResourceLimits.maxKernPairs) {
+          throw FontParseException(
+            'kern table cumulative pair count exceeded '
+            'ResourceLimits.maxKernPairs (${ResourceLimits.maxKernPairs})',
+            offset: subtableStart,
+          );
+        }
         final int left = reader.readUint16();
         final int right = reader.readUint16();
         final int value = reader.readInt16();

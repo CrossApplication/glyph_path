@@ -17,4 +17,11 @@ abstract final class ResourceLimits {
 
   /// Maximum number of points per glyph.
   static const int maxPointsPerGlyph = 32768;
+
+  /// Maximum total kern pairs accumulated across all subtables in a kern table.
+  ///
+  /// A kern table subtable can declare at most 65535 pairs (uint16 nPairs field).
+  /// With multiple subtables, the cumulative total is capped here to prevent
+  /// excessive memory allocation from crafted fonts.
+  static const int maxKernPairs = 65535;
 }

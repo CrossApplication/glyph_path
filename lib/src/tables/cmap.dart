@@ -1,6 +1,18 @@
-/// Parser for the OpenType `cmap` format 4 character-to-glyph mapping subtable.
+/// Parser for the OpenType `cmap` format 4 and format 12 character-to-glyph mapping subtables.
 import '../binary_reader.dart';
 import '../font_header.dart';
+import '../resource_limits.dart';
+
+void _addCmapEntry(Map<int, int> map, int codePoint, int glyphId, int base) {
+  if (map.length >= ResourceLimits.maxGlyphs) {
+    throw FontParseException(
+      'cmap charToGlyph entry count exceeded '
+      'ResourceLimits.maxGlyphs (${ResourceLimits.maxGlyphs})',
+      offset: base,
+    );
+  }
+  map[codePoint] = glyphId;
+}
 
 /// Parses a cmap format 4 subtable from [reader] at its current position.
 ///
@@ -115,7 +127,7 @@ Map<int, int> parseCmapFormat4(BinaryReader reader) {
         }
       }
       if (glyphId != 0) {
-        result[c] = glyphId;
+        _addCmapEntry(result, c, glyphId, base);
       }
     }
   }
@@ -158,7 +170,7 @@ Map<int, int> parseCmapFormat12(BinaryReader reader) {
     for (int c = startCharCode; c <= endCharCode; c++) {
       final int glyphId = startGlyphId + (c - startCharCode);
       if (glyphId != 0) {
-        result[c] = glyphId;
+        _addCmapEntry(result, c, glyphId, base);
       }
     }
   }
