@@ -203,7 +203,6 @@ Uint8List _assembleFont({
 
 void main() {
   group('_shapeCache: cache hit skips expensive per-glyph processing', () {
-    // Task 1.1: キャッシュヒット時に処理がスキップされること
     test('second call for same glyph increments debugShapeCacheHitCount', () {
       final FontParser font = FontParser.parse(_buildFont());
       font.generateGlyphPaths('A', fontSize: 24.0); // first call: cache miss
@@ -239,7 +238,6 @@ void main() {
     );
   });
 
-  // Task 1.2: normalizeToCubic=true と false で独立したキャッシュエントリ
   group(
     '_shapeCache: normalizeToCubic true/false are cached independently',
     () {
@@ -281,7 +279,6 @@ void main() {
     },
   );
 
-  // Task 1.3: 同一文字列を2回描画した際の出力一致
   group('_shapeCache: output is numerically identical on cache hit', () {
     test('contours equal between first and second call', () {
       final FontParser font = FontParser.parse(_buildFont());

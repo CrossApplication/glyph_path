@@ -216,7 +216,6 @@ Uint8List _assembleFont({
 
 void main() {
   group('Bounded glyph cache: _glyphCache size limit', () {
-    // Task 2.1: maxCacheSize: 3 で 4 グリフを描画 → キャッシュが 3 エントリ以下であること
     test(
       'rendering 4 distinct glyphs with maxCacheSize:3 keeps at most 3 entries in glyph cache',
       () {
@@ -229,7 +228,6 @@ void main() {
       },
     );
 
-    // Task 2.2: A→B→C→A(別スケール)→D の順で描画 → B が evict され A が残ること
     test(
       'LRU eviction: re-accessing A before inserting D keeps A and evicts B',
       () {
@@ -262,7 +260,6 @@ void main() {
   });
 
   group('Bounded scaled-path cache: _scaledCache size limit', () {
-    // Task 2.3: maxCacheSize: 2 で同一グリフを 3 スケールで描画 → エントリが 2 以下であること
     test(
       'rendering one glyph at 3 font sizes with maxCacheSize:2 keeps at most 2 scale entries',
       () {
@@ -279,7 +276,6 @@ void main() {
   });
 
   group('Bounded shape cache: _shapeCache size limit', () {
-    // Task 2.4: maxCacheSize: 2 で同一グリフを 3 (scale, normalizeToCubic) で描画 → エントリが 2 以下
     test(
       'rendering one glyph with 3 (scale, normalizeToCubic) combos keeps at most 2 shape entries',
       () {
@@ -296,7 +292,6 @@ void main() {
   });
 
   group('maxCacheSize default value', () {
-    // Task 2.5: デフォルトコンストラクタで maxCacheSize が 256 であること
     test('default maxCacheSize is 256', () {
       final FontParser font = FontParser.parse(_buildSingleGlyphFont());
       expect(font.debugMaxCacheSize, equals(256));

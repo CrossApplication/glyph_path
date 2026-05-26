@@ -122,3 +122,46 @@ Map<int, int> parseCmapFormat4(BinaryReader reader) {
 
   return result;
 }
+
+/// Parses a cmap format 12 subtable from [reader] at its current position.
+///
+/// Returns a map from Unicode code point to glyph ID. Unmapped code points
+/// should fall back to glyph 0 (.notdef) via `map[codePoint] ?? 0`.
+Map<int, int> parseCmapFormat12(BinaryReader reader) {
+  final int base = reader.position;
+  final int format = reader.readUint16();
+  if (format != 12) {
+    throw FontParseException(
+      'Expected cmap format 12, got $format',
+      offset: base,
+    );
+  }
+  reader.readUint16(); // reserved
+  final int length = reader.readUint32();
+  reader.readUint32(); // language
+  final int numGroups = reader.readUint32();
+
+  final int minLength = 16 + 12 * numGroups;
+  if (length < minLength) {
+    throw FontParseException(
+      'cmap format 12 length $length is too small for numGroups $numGroups '
+      '(need $minLength)',
+      offset: base,
+    );
+  }
+
+  final Map<int, int> result = <int, int>{};
+  for (int i = 0; i < numGroups; i++) {
+    final int startCharCode = reader.readUint32();
+    final int endCharCode = reader.readUint32();
+    final int startGlyphId = reader.readUint32();
+    for (int c = startCharCode; c <= endCharCode; c++) {
+      final int glyphId = startGlyphId + (c - startCharCode);
+      if (glyphId != 0) {
+        result[c] = glyphId;
+      }
+    }
+  }
+
+  return result;
+}

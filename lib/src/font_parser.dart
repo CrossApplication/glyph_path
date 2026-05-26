@@ -350,40 +350,68 @@ class FontParser {
 
   // [reader] must already be sliced to the cmap table's declared length.
   // All offsets used here are table-relative.
+  //
+  // Selection priority (highest first):
+  //   1. platform 3 / encoding 1  / format 4   (Windows BMP Unicode)
+  //   2. platform 0               / format 4   (Unicode BMP)
+  //   3. platform 3 / encoding 10 / format 12  (Windows Full Unicode)
+  //   4. platform 0               / format 12  (Unicode Full)
   static Map<int, int> _parseCmapTable(BinaryReader reader) {
     reader.readUint16(); // version
     final int numSubtables = reader.readUint16();
 
-    int? format4Offset;
+    // Priority slots: index 0 = highest priority, 3 = lowest.
+    // Each slot stores an offset once a candidate is found.
+    final List<int?> best = <int?>[null, null, null, null];
+
     for (int i = 0; i < numSubtables; i++) {
       final int platformId = reader.readUint16();
       final int encodingId = reader.readUint16();
       final int subtableOffset = reader.readUint32();
-      // Prefer platformID=3, encodingID=1 (Windows Unicode BMP) or platformID=0
-      if (format4Offset == null &&
-          ((platformId == 3 && encodingId == 1) || platformId == 0)) {
-        if (subtableOffset >= reader.length) {
-          throw FontParseException(
-            'cmap subtable offset $subtableOffset exceeds cmap table length '
-            '${reader.length}.',
-          );
-        }
-        format4Offset = subtableOffset;
+
+      // Skip out-of-bounds offsets — a corrupt record shouldn't abort the scan.
+      if (subtableOffset + 2 > reader.length) continue;
+
+      // Peek at the format number before committing to this subtable.
+      final int format = reader.readUint16At(subtableOffset);
+      if (format != 4 && format != 12) continue;
+
+      // Assign to the appropriate priority slot (keep first match per slot).
+      if (platformId == 3 && encodingId == 1 && format == 4) {
+        best[0] ??= subtableOffset;
+      } else if (platformId == 0 && format == 4) {
+        best[1] ??= subtableOffset;
+      } else if (platformId == 3 && encodingId == 10 && format == 12) {
+        best[2] ??= subtableOffset;
+      } else if (platformId == 0 && format == 12) {
+        best[3] ??= subtableOffset;
       }
     }
 
-    if (format4Offset == null) {
+    // Pick the highest-priority candidate.
+    int? selectedOffset;
+    int? selectedFormat;
+    for (int slot = 0; slot < best.length; slot++) {
+      if (best[slot] != null) {
+        selectedOffset = best[slot];
+        selectedFormat = slot < 2 ? 4 : 12;
+        break;
+      }
+    }
+
+    if (selectedOffset == null) {
       throw FontParseException(
-        'No supported cmap subtable found (need format 4, platform 3/0).',
+        'No supported cmap subtable found '
+        '(need format 4 or 12 on platform 0 or 3).',
       );
     }
 
-    final int format = reader.readUint16At(format4Offset);
-    if (format != 4) {
-      throw FontParseException('Expected cmap format 4, found format $format.');
+    reader.seek(selectedOffset);
+    if (selectedFormat == 4) {
+      return parseCmapFormat4(reader);
+    } else {
+      return parseCmapFormat12(reader);
     }
-    reader.seek(format4Offset);
-    return parseCmapFormat4(reader);
   }
 
   /// Number of design units per em square.

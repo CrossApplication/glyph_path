@@ -886,7 +886,6 @@ void main() {
     );
   });
 
-  // Task 4.1: measureText と generateGlyphPaths が同じ幅を返すことのアサート
   group('measureText and generateGlyphPaths width equivalence', () {
     test(
       'measureText matches generateGlyphPaths total advance for single glyph',
@@ -918,7 +917,6 @@ void main() {
     );
   });
 
-  // Task 4.2: layout が返す lineWidth が generateGlyphPaths から再計算した幅と一致すること
   group('layout lineWidth matches generateGlyphPaths width (word-wrap)', () {
     test(
       'lineWidth of a wrapped line equals generateGlyphPaths advance for that text',
