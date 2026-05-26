@@ -1,4 +1,6 @@
 /// Parser for the OpenType `cmap` format 4 and format 12 character-to-glyph mapping subtables.
+import 'dart:math' show min;
+
 import '../binary_reader.dart';
 import '../font_header.dart';
 import '../resource_limits.dart';
@@ -167,7 +169,21 @@ Map<int, int> parseCmapFormat12(BinaryReader reader) {
     final int startCharCode = reader.readUint32();
     final int endCharCode = reader.readUint32();
     final int startGlyphId = reader.readUint32();
-    for (int c = startCharCode; c <= endCharCode; c++) {
+
+    if (startCharCode > endCharCode) {
+      throw FontParseException(
+        'cmap format 12 group $i has inverted range: '
+        'startCharCode 0x${startCharCode.toRadixString(16)} > '
+        'endCharCode 0x${endCharCode.toRadixString(16)}',
+        offset: base,
+      );
+    }
+
+    final int effectiveEnd = min(
+      endCharCode,
+      ResourceLimits.maxUnicodeCodePoint,
+    );
+    for (int c = startCharCode; c <= effectiveEnd; c++) {
       final int glyphId = startGlyphId + (c - startCharCode);
       if (glyphId != 0) {
         _addCmapEntry(result, c, glyphId, base);

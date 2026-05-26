@@ -71,4 +71,58 @@ void main() {
       expect(result, isEmpty);
     });
   });
+
+  group('parseCmapFormat12: inverted range guard', () {
+    test('startCharCode > endCharCode throws FontParseException', () {
+      // startCharCode=0x42 > endCharCode=0x41 → invalid per OpenType spec.
+      final Uint8List bytes = _buildFormat12(<(int, int, int)>[
+        (0x42, 0x41, 1),
+      ]);
+      expect(
+        () => parseCmapFormat12(BinaryReader(bytes)),
+        throwsA(isA<FontParseException>()),
+      );
+    });
+
+    test(
+      'startCharCode == endCharCode (single code point) parses normally',
+      () {
+        final Uint8List bytes = _buildFormat12(<(int, int, int)>[
+          (0x41, 0x41, 1),
+        ]);
+        final Map<int, int> result = parseCmapFormat12(BinaryReader(bytes));
+        expect(result, <int, int>{0x41: 1});
+      },
+    );
+  });
+
+  group('parseCmapFormat12: Unicode code point clamping', () {
+    test(
+      'endCharCode > 0x10FFFF clamps: code points above 0x10FFFF not in result',
+      () {
+        // Group spans 0x10FFFE..0x110001; only 0x10FFFE and 0x10FFFF should appear.
+        final Uint8List bytes = _buildFormat12(<(int, int, int)>[
+          (0x10FFFE, 0x110001, 1),
+        ]);
+        final Map<int, int> result = parseCmapFormat12(BinaryReader(bytes));
+        expect(result.containsKey(0x10FFFE), isTrue);
+        expect(result.containsKey(0x10FFFF), isTrue);
+        expect(result.containsKey(0x110000), isFalse);
+        expect(result.containsKey(0x110001), isFalse);
+      },
+    );
+
+    test('endCharCode=0xFFFFFFFF (full uint32) completes without DoS', () {
+      // A crafted font declares a single group spanning the entire uint32 range.
+      // The loop must be clamped to 0x10FFFF or the test would hang.
+      final Uint8List bytes = _buildFormat12(<(int, int, int)>[
+        (0x10FF00, 0xFFFFFFFF, 1),
+      ]);
+      final Map<int, int> result = parseCmapFormat12(BinaryReader(bytes));
+      // Only code points up to 0x10FFFF are inserted; above that are silently dropped.
+      expect(result.containsKey(0x10FF00), isTrue);
+      expect(result.containsKey(0x10FFFF), isTrue);
+      expect(result.containsKey(0x110000), isFalse);
+    });
+  });
 }

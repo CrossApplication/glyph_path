@@ -24,4 +24,10 @@ abstract final class ResourceLimits {
   /// With multiple subtables, the cumulative total is capped here to prevent
   /// excessive memory allocation from crafted fonts.
   static const int maxKernPairs = 65535;
+
+  /// Maximum valid Unicode scalar value (U+10FFFF).
+  ///
+  /// Used to clamp cmap format-12 group end codes so that code points outside
+  /// the Unicode scalar range are never iterated or inserted into the glyph map.
+  static const int maxUnicodeCodePoint = 0x10FFFF;
 }

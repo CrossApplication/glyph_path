@@ -26,5 +26,9 @@ void main() {
     test('maxPointsPerGlyph is at least 32768', () {
       expect(ResourceLimits.maxPointsPerGlyph, greaterThanOrEqualTo(32768));
     });
+
+    test('maxUnicodeCodePoint is 0x10FFFF', () {
+      expect(ResourceLimits.maxUnicodeCodePoint, equals(0x10FFFF));
+    });
   });
 }
