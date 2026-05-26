@@ -367,21 +367,6 @@ Interpolate glyph shapes in font coordinates (before any scale or flip), then ap
 2. Interpolate command coordinates between keyframe fonts
 3. At render time, scale by `fontSize / unitsPerEm` and flip Y
 
-### Migration note — `generatePath()` removed
-
-`generatePath()` was removed in the morphing-ready API revision. Replace all call sites with
-`generateGlyphPaths()`, which returns a `TextPathResult` containing both the per-glyph
-`glyphs` list and a lazily-cached `commands` field equivalent to the old flat list:
-
-```dart
-// Before (no longer compiles)
-// final TextPathResult r = font.generatePath('Hi', fontSize: 24.0);
-
-// After
-final TextPathResult r = font.generateGlyphPaths('Hi', fontSize: 24.0);
-final List<PathCommand> flat = r.commands; // same semantics as the old generatePath result
-```
-
 ## Security
 
 ### Built-in resource limits
