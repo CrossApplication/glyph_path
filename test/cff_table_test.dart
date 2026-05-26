@@ -96,26 +96,26 @@ void main() {
     test('returns CffFont with glyphCount = 2', () {
       final Uint8List bytes = buildMinimalCff();
       final BinaryReader reader = BinaryReader(bytes);
-      final CffFont cff = parseCff(reader, 0);
+      final CffFont cff = parseCff(reader);
       expect(cff.glyphCount, equals(2));
     });
 
     test('glyph 0 charstring is 1 byte (just endchar)', () {
       final Uint8List bytes = buildMinimalCff();
       final BinaryReader reader = BinaryReader(bytes);
-      final CffFont cff = parseCff(reader, 0);
+      final CffFont cff = parseCff(reader);
       expect(cff.charstrings[0], equals(<int>[0x0E]));
     });
 
     test('glyph 1 charstring has 10 bytes', () {
       final Uint8List bytes = buildMinimalCff();
       final BinaryReader reader = BinaryReader(bytes);
-      final CffFont cff = parseCff(reader, 0);
+      final CffFont cff = parseCff(reader);
       expect(cff.charstrings[1].length, equals(10));
     });
 
     test('glyph 1 charstring bytes are exact (bulk copy correctness)', () {
-      final CffFont cff = parseCff(BinaryReader(buildMinimalCff()), 0);
+      final CffFont cff = parseCff(BinaryReader(buildMinimalCff()));
       // 0 0 rmoveto  100 0 rlineto  0 100 rlineto  endchar
       expect(
         cff.charstrings[1],
@@ -129,12 +129,12 @@ void main() {
     });
 
     test('reads defaultWidthX from Private DICT', () {
-      final CffFont cff = parseCff(BinaryReader(buildCffWithPrivateDict()), 0);
+      final CffFont cff = parseCff(BinaryReader(buildCffWithPrivateDict()));
       expect(cff.defaultWidthX, equals(200));
     });
 
     test('reads nominalWidthX from Private DICT', () {
-      final CffFont cff = parseCff(BinaryReader(buildCffWithPrivateDict()), 0);
+      final CffFont cff = parseCff(BinaryReader(buildCffWithPrivateDict()));
       expect(cff.nominalWidthX, equals(150));
     });
   });

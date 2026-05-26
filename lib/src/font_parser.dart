@@ -169,6 +169,14 @@ class FontParser {
         '(must be 1..${ResourceLimits.maxTables}).',
       );
     }
+    final int tableDirectoryBytes = offsetTable.numTables * 16;
+    if (reader.length - reader.position < tableDirectoryBytes) {
+      throw FontParseException(
+        'Font data too short for table directory: '
+        'need $tableDirectoryBytes bytes, '
+        'have ${reader.length - reader.position}.',
+      );
+    }
     final Map<String, TableEntry> tableDir = parseTableDirectory(
       reader,
       offsetTable.numTables,
@@ -334,7 +342,15 @@ class FontParser {
     GsubTable? gsubTable,
     int maxCacheSize = 256,
   }) {
-    final CffFont cffFont = parseCff(reader, cffEntry.offset);
+    final CffFont cffFont;
+    try {
+      cffFont = parseCff(reader.slice(cffEntry.offset, cffEntry.length));
+    } on RangeError {
+      throw FontParseException(
+        'CFF table is truncated (declared length ${cffEntry.length} bytes is '
+        'insufficient to read the CFF structure).',
+      );
+    }
     return FontParser._(
       head: head,
       hhea: hhea,
@@ -359,6 +375,13 @@ class FontParser {
   static Map<int, int> _parseCmapTable(BinaryReader reader) {
     reader.readUint16(); // version
     final int numSubtables = reader.readUint16();
+
+    if (reader.length < 4 + numSubtables * 8) {
+      throw FontParseException(
+        'cmap table too short for $numSubtables encoding records: '
+        'need ${4 + numSubtables * 8} bytes, have ${reader.length}.',
+      );
+    }
 
     // Priority slots: index 0 = highest priority, 3 = lowest.
     // Each slot stores an offset once a candidate is found.
@@ -912,6 +935,12 @@ class FontParser {
     if (start == end) {
       visited.remove(glyphId);
       return;
+    }
+    if (start > end) {
+      throw FontParseException(
+        'Glyph $glyphId: loca offset range is descending (start=$start > end=$end), '
+        'indicating corrupt font data.',
+      );
     }
 
     if (start > reader.length || end > reader.length) {

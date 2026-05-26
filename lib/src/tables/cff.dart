@@ -82,13 +82,13 @@ class CffFont {
   }
 }
 
-/// Parses the `CFF ` table starting at [tableOffset] in [reader].
+/// Parses the `CFF ` table from [reader], which must already be sliced to the
+/// table's declared byte range (offset 0 = start of CFF data).
 ///
 /// Returns a [CffFont] for the first (and typically only) font in the file.
 /// Supports both simple CFF fonts and CID-keyed CFF fonts with FDArray/FDSelect.
-CffFont parseCff(BinaryReader reader, int tableOffset) {
+CffFont parseCff(BinaryReader reader) {
   // --- Header ---
-  reader.seek(tableOffset);
   final int major = reader.readUint8();
   if (major != 1) {
     throw FontParseException(
@@ -101,7 +101,7 @@ CffFont parseCff(BinaryReader reader, int tableOffset) {
       .readUint8(); // offSize (global, unused — offSize in each INDEX is independent)
 
   // --- Name INDEX (skip) ---
-  reader.seek(tableOffset + hdrSize);
+  reader.seek(hdrSize);
   _skipIndex(reader);
 
   // --- Top DICT INDEX ---
@@ -122,14 +122,14 @@ CffFont parseCff(BinaryReader reader, int tableOffset) {
   if (charStringsOffset == 0) {
     throw FontParseException('CFF Top DICT has no CharStrings offset.');
   }
-  reader.seek(tableOffset + charStringsOffset);
+  reader.seek(charStringsOffset);
   final List<List<int>> charstrings = _readIndexEntries(reader);
 
   if (topDict.fdArrayOffset != 0) {
     // CID-keyed font: resolve Private DICT per FD.
     return _parseCidFont(
       reader: reader,
-      tableOffset: tableOffset,
+      tableOffset: 0,
       topDict: topDict,
       charstrings: charstrings,
       globalSubrs: globalSubrs,
@@ -142,7 +142,7 @@ CffFont parseCff(BinaryReader reader, int tableOffset) {
   final List<List<int>> localSubrs = <List<int>>[];
 
   if (topDict.privateDictSize > 0 && topDict.privateDictOffset > 0) {
-    final int privateStart = tableOffset + topDict.privateDictOffset;
+    final int privateStart = topDict.privateDictOffset;
     final _PrivateDict privateDict = _parsePrivateDict(
       reader,
       privateStart,
