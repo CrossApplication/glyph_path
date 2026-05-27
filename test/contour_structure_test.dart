@@ -3,7 +3,7 @@ import 'package:glyph_path/src/path_commands.dart';
 
 void main() {
   // -------------------------------------------------------------------------
-  // Group 1: WindingDirection enum (Task 1.1)
+  // Group 1: WindingDirection enum
   // -------------------------------------------------------------------------
   group('WindingDirection', () {
     test('has clockwise value', () {
@@ -16,7 +16,7 @@ void main() {
   });
 
   // -------------------------------------------------------------------------
-  // Group 2: Contour class (Task 1.1)
+  // Group 2: Contour class
   // -------------------------------------------------------------------------
   group('Contour', () {
     test('stores commands, winding, and signedArea fields', () {
@@ -53,7 +53,7 @@ void main() {
   });
 
   // -------------------------------------------------------------------------
-  // Group 4: signedArea field (Task 1.4)
+  // Group 4: signedArea field
   // -------------------------------------------------------------------------
   group('signedArea', () {
     test('clockwise triangle has positive signedArea', () {

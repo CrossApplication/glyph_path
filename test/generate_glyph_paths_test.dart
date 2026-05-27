@@ -516,11 +516,10 @@ void main() {
     });
   });
   // -------------------------------------------------------------------------
-  // Group 1: GlyphBounds unit tests (tasks 2.1, 2.2)
+  // Group 1: GlyphBounds unit tests
   // -------------------------------------------------------------------------
   group('GlyphBounds', () {
     test('GlyphBounds.zero() has all fields 0.0', () {
-      // Task 2.1 (Red)
       const GlyphBounds b = GlyphBounds.zero();
       expect(b.minX, equals(0.0));
       expect(b.minY, equals(0.0));
@@ -529,7 +528,6 @@ void main() {
     });
 
     test('GlyphBounds stores fields correctly', () {
-      // Task 2.2 (Red)
       const GlyphBounds b = GlyphBounds(1.0, 2.0, 3.0, 4.0);
       expect(b.minX, equals(1.0));
       expect(b.minY, equals(2.0));
@@ -539,7 +537,7 @@ void main() {
   });
 
   // -------------------------------------------------------------------------
-  // Group: GlyphPathResult.contours (Tasks 3.1, 4.1)
+  // Group: GlyphPathResult.contours
   // -------------------------------------------------------------------------
   group('GlyphPathResult.contours', () {
     test('space character produces empty contours list', () {
@@ -585,7 +583,7 @@ void main() {
   });
 
   // -------------------------------------------------------------------------
-  // Group: positionX (Task 6.1)
+  // Group: positionX
   // -------------------------------------------------------------------------
   group('positionX', () {
     test('first glyph positionX is 0.0', () {
@@ -626,7 +624,7 @@ void main() {
   });
 
   // -------------------------------------------------------------------------
-  // Group 2: generateGlyphPaths basic (tasks 5.1–5.5)
+  // Group 2: generateGlyphPaths basic
   // -------------------------------------------------------------------------
   group('generateGlyphPaths basic', () {
     late FontParser font;
@@ -636,7 +634,6 @@ void main() {
     });
 
     test('empty string returns empty list', () {
-      // Task 5.1 (Red)
       final List<GlyphPathResult> results = font
           .generateGlyphPaths('', fontSize: 24.0)
           .glyphs;
@@ -644,7 +641,6 @@ void main() {
     });
 
     test('single char returns 1-element list with matching sourceText', () {
-      // Task 5.2 (Red)
       final List<GlyphPathResult> results = font
           .generateGlyphPaths('A', fontSize: 24.0)
           .glyphs;
@@ -653,7 +649,6 @@ void main() {
     });
 
     test('two chars return 2-element list in visual order', () {
-      // Task 5.3 (Red)
       // 'A' maps to glyph 1 twice (only 'A' is in cmap, second is also 'A')
       final List<GlyphPathResult> results = font
           .generateGlyphPaths('AA', fontSize: 24.0)
@@ -664,7 +659,7 @@ void main() {
     });
 
     test('advanceWidth matches scaled font hmtx advance', () {
-      // Task 5.5 (Red): glyph 1 advance=600, unitsPerEm=1000, fontSize=1000 → scale=1.0
+      // glyph 1 advance=600, unitsPerEm=1000, fontSize=1000 → scale=1.0
       final List<GlyphPathResult> results = font
           .generateGlyphPaths('A', fontSize: 1000.0)
           .glyphs;
@@ -673,11 +668,10 @@ void main() {
   });
 
   // -------------------------------------------------------------------------
-  // Group 3: QuadTo → CubicTo normalization (tasks 3.1–3.3, 5.7)
+  // Group 3: QuadTo → CubicTo normalization
   // -------------------------------------------------------------------------
   group('normalizeToCubic', () {
     test('TrueType glyph with normalizeToCubic: true contains no QuadTo', () {
-      // Task 3.1 / 5.7 (Red)
       final FontParser font = FontParser.parse(_buildCurvedFont());
       final List<GlyphPathResult> results = font
           .generateGlyphPaths('A', fontSize: 1000.0, normalizeToCubic: true)
@@ -695,7 +689,6 @@ void main() {
     test(
       'converted CubicTo control points satisfy 2/3 interpolation formula',
       () {
-        // Task 3.2 (Red)
         // Glyph 1: MoveTo(0,0), QuadTo(50,100, 100,0), ClosePath
         // P=(0,0), Q=(50,100), E=(100,0)
         // c1 = (0 + 2*(50)/3, 0 + 2*(100)/3) = (100/3, 200/3)
@@ -715,7 +708,6 @@ void main() {
     );
 
     test('multiple consecutive QuadTo use correct cursor position', () {
-      // Task 3.3 (Red)
       // Glyph: MoveTo(0,0), QuadTo(50,100,100,0), QuadTo(150,100,200,0), ClosePath
       // After conversion of second QuadTo, P=(100,0):
       //   c1 = (100 + 2*(150-100)/3, 0 + 2*(100-0)/3) = (100+100/3, 200/3) = (400/3, 200/3)
@@ -747,7 +739,7 @@ void main() {
     test(
       'default behavior normalizes to cubic (no QuadTo in commands or contours)',
       () {
-        // Task 7.2: normalization applies to both commands and Contour.commands
+        // normalization applies to both commands and Contour.commands
         final FontParser font = FontParser.parse(_buildCurvedFont());
         final List<GlyphPathResult> results = font
             .generateGlyphPaths('A', fontSize: 1000.0)
@@ -772,7 +764,7 @@ void main() {
     );
 
     test('CFF glyph commands unchanged with normalizeToCubic: true', () {
-      // Task 5.8 (Red): CFF already uses CubicTo, so normalization is a no-op
+      // CFF already uses CubicTo, so normalization is a no-op
       final FontParser font = FontParser.parse(_buildCffFont());
       final List<GlyphPathResult> withoutNorm = font
           .generateGlyphPaths('A', fontSize: 24.0)
@@ -946,11 +938,10 @@ void main() {
   });
 
   // -------------------------------------------------------------------------
-  // Group 5: Ligature sourceText (task 6.1)
+  // Group 5: Ligature sourceText
   // -------------------------------------------------------------------------
   group('generateGlyphPaths ligature', () {
     test('ligature glyph sourceText spans both source characters', () {
-      // Task 6.1 (Red)
       final FontParser font = FontParser.parse(_buildLigatureFont());
       final List<GlyphPathResult> results = font
           .generateGlyphPaths('fi', fontSize: 24.0, ligatures: true)

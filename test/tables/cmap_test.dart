@@ -2,7 +2,57 @@ import 'dart:typed_data';
 import 'package:test/test.dart';
 import 'package:glyph_path/src/binary_reader.dart';
 import 'package:glyph_path/src/font_header.dart';
+import 'package:glyph_path/src/resource_limits.dart';
 import 'package:glyph_path/src/tables/cmap.dart';
+
+/// Builds a minimal cmap format 4 subtable with the given non-terminal segments.
+/// Appends the terminator segment (startCode=0xFFFF, endCode=0xFFFF) automatically.
+/// All idDelta=0, idRangeOffset=0 — all code points map to glyph 0 (unmapped).
+Uint8List _buildFormat4WithSegments(List<({int start, int end})> segments) {
+  final int segCount = segments.length + 1;
+  final int totalLength = 16 + 8 * segCount;
+  final Uint8List bytes = Uint8List(totalLength);
+  final ByteData v = ByteData.sublistView(bytes);
+
+  v.setUint16(0, 4, Endian.big);
+  v.setUint16(2, totalLength, Endian.big);
+  v.setUint16(4, 0, Endian.big);
+  v.setUint16(6, segCount * 2, Endian.big);
+  v.setUint16(8, 0, Endian.big);
+  v.setUint16(10, 0, Endian.big);
+  v.setUint16(12, 0, Endian.big);
+
+  int offset = 14;
+
+  for (final ({int start, int end}) seg in segments) {
+    v.setUint16(offset, seg.end & 0xFFFF, Endian.big);
+    offset += 2;
+  }
+  v.setUint16(offset, 0xFFFF, Endian.big);
+  offset += 2;
+
+  v.setUint16(offset, 0, Endian.big);
+  offset += 2;
+
+  for (final ({int start, int end}) seg in segments) {
+    v.setUint16(offset, seg.start & 0xFFFF, Endian.big);
+    offset += 2;
+  }
+  v.setUint16(offset, 0xFFFF, Endian.big);
+  offset += 2;
+
+  for (int i = 0; i < segCount; i++) {
+    v.setInt16(offset, 0, Endian.big);
+    offset += 2;
+  }
+
+  for (int i = 0; i < segCount; i++) {
+    v.setUint16(offset, 0, Endian.big);
+    offset += 2;
+  }
+
+  return bytes;
+}
 
 /// Writes a minimal cmap format 4 header into [bytes] at offset 0.
 void _writeCmapFormat4Header(
@@ -196,6 +246,69 @@ void main() {
       v.setUint32(8, 0, Endian.big); // language = 0
       v.setUint32(12, 0, Endian.big); // numGroups = 0
       expect(() => parseCmapFormat12(BinaryReader(bytes)), returnsNormally);
+    });
+  });
+
+  group('ResourceLimits.maxCmapIterations', () {
+    test('equals 65536', () {
+      expect(ResourceLimits.maxCmapIterations, equals(65536));
+    });
+  });
+
+  group('cmap format 4: cumulative iteration guard', () {
+    // the cumulative total to 65537, which exceeds maxCmapIterations (65536).
+    test(
+      'large segment (range 65535) plus small segment (range 2) = 65537 throws',
+      () {
+        final Uint8List bytes = _buildFormat4WithSegments(
+          <({int end, int start})>[
+            (start: 0x0000, end: 0xFFFE), // range = 65535
+            (start: 0x0000, end: 0x0001), // range = 2
+            // cumulative = 65537 > maxCmapIterations
+          ],
+        );
+        expect(
+          () => parseCmapFormat4(BinaryReader(bytes)),
+          throwsA(isA<FontParseException>()),
+        );
+      },
+    );
+
+    test('three segments summing to 65537 throw FontParseException', () {
+      final Uint8List bytes = _buildFormat4WithSegments(
+        <({int end, int start})>[
+          (start: 0x0000, end: 0x7FFF), // range = 32768
+          (start: 0x8000, end: 0xFFFE), // range = 32767
+          (start: 0x0000, end: 0x0001), // range = 2
+          // cumulative = 65537 > maxCmapIterations
+        ],
+      );
+      expect(
+        () => parseCmapFormat4(BinaryReader(bytes)),
+        throwsA(isA<FontParseException>()),
+      );
+    });
+
+    test(
+      'single segment with range exactly 65536 (== maxCmapIterations) parses normally',
+      () {
+        // start=0x0000, end=0xFFFF → range = 65536 = maxCmapIterations (not exceeded).
+        final Uint8List bytes = _buildFormat4WithSegments(
+          <({int end, int start})>[
+            (start: 0x0000, end: 0xFFFF), // range = 65536
+          ],
+        );
+        expect(() => parseCmapFormat4(BinaryReader(bytes)), returnsNormally);
+      },
+    );
+
+    test('only terminal segment: cumulative sum is 0, parses to empty map', () {
+      // No non-terminal segments → sum = 0, no throw, empty result map.
+      final Uint8List bytes = _buildFormat4WithSegments(
+        <({int end, int start})>[],
+      );
+      final Map<int, int> result = parseCmapFormat4(BinaryReader(bytes));
+      expect(result, isEmpty);
     });
   });
 }

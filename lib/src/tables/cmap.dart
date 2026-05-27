@@ -109,6 +109,20 @@ Map<int, int> parseCmapFormat4(BinaryReader reader) {
     (int i) => reader.readUint16At(glyphIdArrayBase + i * 2),
   );
 
+  int totalIterations = 0;
+  for (int i = 0; i < segCount; i++) {
+    if (startCodes[i] == 0xFFFF) continue;
+    totalIterations += endCodes[i] - startCodes[i] + 1;
+  }
+  if (totalIterations > ResourceLimits.maxCmapIterations) {
+    throw FontParseException(
+      'cmap format 4 cumulative segment iteration count ($totalIterations) '
+      'exceeds ResourceLimits.maxCmapIterations '
+      '(${ResourceLimits.maxCmapIterations})',
+      offset: base,
+    );
+  }
+
   final Map<int, int> result = <int, int>{};
 
   for (int i = 0; i < segCount; i++) {

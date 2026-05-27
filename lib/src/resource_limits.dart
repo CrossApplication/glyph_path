@@ -37,4 +37,12 @@ abstract final class ResourceLimits {
   /// Used to clamp cmap format-12 group end codes so that code points outside
   /// the Unicode scalar range are never iterated or inserted into the glyph map.
   static const int maxUnicodeCodePoint = 0x10FFFF;
+
+  /// Maximum total iterations allowed across all cmap format 4 segments.
+  ///
+  /// Equals the number of code points in the Unicode BMP (U+0000–U+FFFF).
+  /// Any subtable whose non-terminal segment ranges sum to more than this value
+  /// is rejected before the character-mapping loop executes, preventing
+  /// CPU-exhaustion from crafted segments with enormous declared ranges.
+  static const int maxCmapIterations = 65536;
 }

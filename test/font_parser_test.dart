@@ -1250,7 +1250,7 @@ void main() {
       },
     );
 
-    // Task 2.1 (Red): head table declared shorter than the 54 bytes parseHead needs.
+    // head table declared shorter than the 54 bytes parseHead needs.
     // With the global reader the parse succeeds; with a scoped slice it must fail.
     test(
       'head table with declared length shorter than required throws FontParseException',
@@ -1263,7 +1263,7 @@ void main() {
       },
     );
 
-    // Task 3.1 (Red): cmap subtable offset == declared cmap length (12 = header only).
+    // cmap subtable offset == declared cmap length (12 = header only).
     // Current full-buffer check passes; table-scoped check must reject it.
     test(
       'cmap subtable offset at declared cmap boundary throws FontParseException',
@@ -1278,7 +1278,7 @@ void main() {
       },
     );
 
-    // Task 2.6: hmtx table declared too short throws FontParseException (not RangeError).
+    // hmtx table declared too short throws FontParseException (not RangeError).
     test(
       'hmtx table with declared length shorter than required throws FontParseException',
       () {
@@ -1430,7 +1430,7 @@ void main() {
   });
 
   group('FontParser kerning', () {
-    test('font without kern table parses without throwing (task 1.4)', () {
+    test('font without kern table parses without throwing', () {
       // _buildMinimalFont has no kern table
       expect(() => FontParser.parse(_buildMinimalFont()), returnsNormally);
     });
@@ -1748,7 +1748,7 @@ void main() {
   });
 
   group('FontParser GPOS kerning', () {
-    test('GPOS kerning adjusts cursor between glyph pair (task 3.1/3.2)', () {
+    test('GPOS kerning adjusts cursor between glyph pair', () {
       // glyph 1 ('A') advance = 600, GPOS kern(1, 2) = -80, scale = 1.0
       // 'V' (glyph 2) should start at 600 - 80 = 520.
       final FontParser font = FontParser.parse(
@@ -1778,28 +1778,23 @@ void main() {
       expect(moveTos[1].x, closeTo(600.0, 0.001));
     });
 
-    test(
-      'GPOS value overrides kern table value for the same pair (task 3.3)',
-      () {
-        // kern table: (1, 2) = -40; GPOS: (1, 2) = -80 → GPOS wins.
-        // 'V' (glyph 2) should start at 600 - 80 = 520.
-        final FontParser font = FontParser.parse(
-          _buildFontWithKernAndGpos(
-            kernPairs: <(int, int, int)>[(1, 2, -40)],
-            gposPairs: <(int, int, int)>[(1, 2, -80)],
-          ),
-        );
-        final TextPathResult result = font.generateGlyphPaths(
-          'AV',
-          fontSize: 1000.0,
-        );
-        final List<MoveTo> moveTos = result.commands
-            .whereType<MoveTo>()
-            .toList();
-        expect(moveTos.length, greaterThanOrEqualTo(2));
-        expect(moveTos[1].x, closeTo(520.0, 0.001));
-      },
-    );
+    test('GPOS value overrides kern table value for the same pair', () {
+      // kern table: (1, 2) = -40; GPOS: (1, 2) = -80 → GPOS wins.
+      // 'V' (glyph 2) should start at 600 - 80 = 520.
+      final FontParser font = FontParser.parse(
+        _buildFontWithKernAndGpos(
+          kernPairs: <(int, int, int)>[(1, 2, -40)],
+          gposPairs: <(int, int, int)>[(1, 2, -80)],
+        ),
+      );
+      final TextPathResult result = font.generateGlyphPaths(
+        'AV',
+        fontSize: 1000.0,
+      );
+      final List<MoveTo> moveTos = result.commands.whereType<MoveTo>().toList();
+      expect(moveTos.length, greaterThanOrEqualTo(2));
+      expect(moveTos[1].x, closeTo(520.0, 0.001));
+    });
 
     test('font with only GPOS (no kern table) parses without throwing', () {
       expect(
@@ -1811,7 +1806,6 @@ void main() {
     });
   });
 
-  // Task 1.2 & 1.3: advanceWidth kern-free invariants
   group('advanceWidth kern-free invariants', () {
     test('advanceWidth excludes kern value — equals glyph own advance only', () {
       // glyph 1 ('A') advance=600, glyph 2 ('V') advance=700, GPOS kern(1,2)=-80
