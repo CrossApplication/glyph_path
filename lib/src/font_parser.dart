@@ -379,13 +379,22 @@ class FontParser {
 
   // [reader] must already be sliced to the cmap table's declared length.
   // All offsets used here are table-relative.
+  // Throws [FontParseException] when reader.length < 4 (preflight), when a
+  // mandatory field cannot be read, or when no supported subtable is found
+  // and numSubtables > 0. Returns an empty map when numSubtables == 0.
   //
   // Selection priority (highest first):
-  //   1. platform 3 / encoding 1  / format 4   (Windows BMP Unicode)
-  //   2. platform 0               / format 4   (Unicode BMP)
-  //   3. platform 3 / encoding 10 / format 12  (Windows Full Unicode)
-  //   4. platform 0               / format 12  (Unicode Full)
+  //   1. platform 3 / encoding 10 / format 12  (Windows Full Unicode)
+  //   2. platform 0               / format 12  (Unicode Full)
+  //   3. platform 3 / encoding 1  / format 4   (Windows BMP Unicode)
+  //   4. platform 0               / format 4   (Unicode BMP)
   static Map<int, int> _parseCmapTable(BinaryReader reader) {
+    if (reader.length < 4) {
+      throw FontParseException(
+        'cmap table too short: need 4 bytes for version and numSubtables, '
+        'got ${reader.length}.',
+      );
+    }
     reader.readUint16(); // version
     final int numSubtables = reader.readUint16();
 
@@ -413,13 +422,13 @@ class FontParser {
       if (format != 4 && format != 12) continue;
 
       // Assign to the appropriate priority slot (keep first match per slot).
-      if (platformId == 3 && encodingId == 1 && format == 4) {
+      if (platformId == 3 && encodingId == 10 && format == 12) {
         best[0] ??= subtableOffset;
-      } else if (platformId == 0 && format == 4) {
-        best[1] ??= subtableOffset;
-      } else if (platformId == 3 && encodingId == 10 && format == 12) {
-        best[2] ??= subtableOffset;
       } else if (platformId == 0 && format == 12) {
+        best[1] ??= subtableOffset;
+      } else if (platformId == 3 && encodingId == 1 && format == 4) {
+        best[2] ??= subtableOffset;
+      } else if (platformId == 0 && format == 4) {
         best[3] ??= subtableOffset;
       }
     }
@@ -430,12 +439,13 @@ class FontParser {
     for (int slot = 0; slot < best.length; slot++) {
       if (best[slot] != null) {
         selectedOffset = best[slot];
-        selectedFormat = slot < 2 ? 4 : 12;
+        selectedFormat = slot < 2 ? 12 : 4;
         break;
       }
     }
 
     if (selectedOffset == null) {
+      if (numSubtables == 0) return <int, int>{};
       throw FontParseException(
         'No supported cmap subtable found '
         '(need format 4 or 12 on platform 0 or 3).',

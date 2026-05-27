@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 import 'package:test/test.dart';
 import 'package:glyph_path/src/font_parser.dart';
+import 'package:glyph_path/src/path_commands.dart';
 
 // ---------------------------------------------------------------------------
 // cmap subtable builders
@@ -250,21 +251,57 @@ Uint8List _buildMinimalFontWithCmap(Uint8List cmap) {
 // ---------------------------------------------------------------------------
 
 void main() {
-  group('_parseCmapTable: format 12 precedes format 4 — format 4 is selected', () {
-    test(
-      'platform 3/1: format 12 first, format 4 second → parses successfully via format 4',
-      () {
-        // format 12 comes first in the encoding record list, format 4 follows.
-        // The parser must skip format 12 and pick format 4.
-        final Uint8List cmap = _buildCmapTable(<(int, int, Uint8List)>[
-          (3, 1, _buildFormat12Subtable(0x41)), // format 12 comes first
-          (3, 1, _buildFormat4Subtable(0x41)), // format 4 comes second
-        ]);
+  group(
+    '_parseCmapTable: preflight — reader.length < 4 → FontParseException',
+    () {
+      test('3-byte cmap → FontParseException instead of RangeError', () {
+        final Uint8List cmap = Uint8List(3);
+        final Uint8List font = _buildMinimalFontWithCmap(cmap);
+        expect(
+          () => FontParser.parse(font),
+          throwsA(isA<FontParseException>()),
+        );
+      });
+
+      test('0-byte cmap → FontParseException instead of RangeError', () {
+        final Uint8List cmap = Uint8List(0);
+        final Uint8List font = _buildMinimalFontWithCmap(cmap);
+        expect(
+          () => FontParser.parse(font),
+          throwsA(isA<FontParseException>()),
+        );
+      });
+
+      test('4-byte cmap (numSubtables=0) → parses without exception', () {
+        // version=0, numSubtables=0 — exactly 4 bytes, preflight must pass
+        final Uint8List cmap = Uint8List(4);
         final Uint8List font = _buildMinimalFontWithCmap(cmap);
         expect(() => FontParser.parse(font), returnsNormally);
-      },
-    );
-  });
+      });
+    },
+  );
+
+  group(
+    '_parseCmapTable: format 12 (platform 3/enc 10) and format 4 coexist — format 12 is returned',
+    () {
+      test(
+        'platform 3/enc 10/format 12 first, platform 3/enc 1/format 4 second → format 12 selected',
+        () {
+          // Both format 12 (full Unicode, enc 10) and format 4 (BMP, enc 1) are present.
+          // format 12 maps 0x41 (A) → glyph 1; format 4 maps 0x42 (B) → glyph 1.
+          // format 12 must win: 'A' resolves to glyph 1 (non-empty paths).
+          final Uint8List cmap = _buildCmapTable(<(int, int, Uint8List)>[
+            (3, 10, _buildFormat12Subtable(0x41)), // format 12 full Unicode
+            (3, 1, _buildFormat4Subtable(0x42)), // format 4 BMP
+          ]);
+          final Uint8List font = _buildMinimalFontWithCmap(cmap);
+          final FontParser parser = FontParser.parse(font);
+          final TextPathResult result = parser.generateGlyphPaths('A');
+          expect(result.glyphs.first.commands, isNotEmpty);
+        },
+      );
+    },
+  );
 
   group(
     '_parseCmapTable: format 12 only (platform 3/10) — format 12 is selected',
@@ -280,6 +317,28 @@ void main() {
         final Uint8List font = _buildMinimalFontWithCmap(cmap);
         expect(() => FontParser.parse(font), returnsNormally);
       });
+    },
+  );
+
+  group(
+    '_parseCmapTable: format 12 (platform 3/enc 10) wins over format 4 when both present',
+    () {
+      test(
+        'platform 3/enc 10/format 12 and platform 3/enc 1/format 4 → format 12 selected',
+        () {
+          // format 12 maps 0x41 (A) → glyph 1 (triangle).
+          // format 4 maps 0x42 (B) → glyph 1 (triangle).
+          // After fix: format 12 is preferred → A has non-empty path, B maps to .notdef.
+          final Uint8List cmap = _buildCmapTable(<(int, int, Uint8List)>[
+            (3, 10, _buildFormat12Subtable(0x41)), // format 12: full Unicode
+            (3, 1, _buildFormat4Subtable(0x42)), // format 4: BMP
+          ]);
+          final Uint8List font = _buildMinimalFontWithCmap(cmap);
+          final FontParser parser = FontParser.parse(font);
+          final TextPathResult result = parser.generateGlyphPaths('A');
+          expect(result.glyphs.first.commands, isNotEmpty);
+        },
+      );
     },
   );
 
