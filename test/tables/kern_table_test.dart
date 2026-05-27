@@ -2,6 +2,7 @@ import 'dart:typed_data';
 import 'package:test/test.dart';
 import 'package:glyph_path/src/binary_reader.dart';
 import 'package:glyph_path/src/font_header.dart';
+import 'package:glyph_path/src/resource_limits.dart';
 import 'package:glyph_path/src/tables/kern.dart';
 
 /// Builds a kern table binary with a single format 0 subtable containing [pairs].
@@ -45,6 +46,53 @@ Uint8List _buildKernTable(List<(int left, int right, int value)> pairs) {
     pos += 2;
   }
 
+  return bytes;
+}
+
+// Max pairs that fit within one format-0 subtable: floor((65535 - 14) / 6).
+const int _maxPairsPerSubtable = 10920;
+
+/// Builds a kern table binary with multiple format 0 subtables.
+Uint8List _buildMultiSubtableKernTable(
+  List<List<(int left, int right, int value)>> subtables,
+) {
+  int totalSize = 4;
+  for (final List<(int, int, int)> pairs in subtables) {
+    totalSize += 14 + pairs.length * 6;
+  }
+  final Uint8List bytes = Uint8List(totalSize);
+  final ByteData v = ByteData.sublistView(bytes);
+  int pos = 0;
+  v.setUint16(pos, 0, Endian.big);
+  pos += 2;
+  v.setUint16(pos, subtables.length, Endian.big);
+  pos += 2;
+  for (final List<(int, int, int)> pairs in subtables) {
+    final int subtableLength = 14 + pairs.length * 6;
+    assert(subtableLength <= 65535);
+    v.setUint16(pos, 0, Endian.big);
+    pos += 2;
+    v.setUint16(pos, subtableLength, Endian.big);
+    pos += 2;
+    v.setUint16(pos, 0x0001, Endian.big);
+    pos += 2;
+    v.setUint16(pos, pairs.length, Endian.big);
+    pos += 2;
+    v.setUint16(pos, 0, Endian.big);
+    pos += 2;
+    v.setUint16(pos, 0, Endian.big);
+    pos += 2;
+    v.setUint16(pos, 0, Endian.big);
+    pos += 2;
+    for (final (int, int, int) p in pairs) {
+      v.setUint16(pos, p.$1, Endian.big);
+      pos += 2;
+      v.setUint16(pos, p.$2, Endian.big);
+      pos += 2;
+      v.setInt16(pos, p.$3, Endian.big);
+      pos += 2;
+    }
+  }
   return bytes;
 }
 
@@ -135,6 +183,60 @@ void main() {
       expect(() => parseKern(BinaryReader(bytes)), returnsNormally);
       final Map<int, int> result = parseKern(BinaryReader(bytes));
       expect(result, isEmpty);
+    });
+
+    test('throws FontParseException when duplicate pairs across subtables '
+        'exhaust the cumulative limit', () {
+      // All pairs share key (1,2): result.length stays at 1 but
+      // parsedPairCount grows. 7 subtables × 10920 = 76440 > 65535.
+      const (int, int, int) pair = (1, 2, -10);
+      final List<List<(int, int, int)>> subtables = List.generate(
+        7,
+        (_) => List.filled(_maxPairsPerSubtable, pair),
+      );
+      final Uint8List bytes = _buildMultiSubtableKernTable(subtables);
+      expect(
+        () => parseKern(BinaryReader(bytes)),
+        throwsA(isA<FontParseException>()),
+      );
+    });
+
+    test('throws FontParseException when duplicate pairs within one subtable '
+        'exhaust the cumulative limit', () {
+      // Subtables 1-6: 10920 unique pairs each → parsedPairCount = 65520.
+      // Subtable 7: 16 pairs all with key (0xFFFF, 0xFFFF) → guard fires
+      // at the 16th pair (parsedPairCount = 65535 ≥ maxKernPairs).
+      // With the buggy result.length guard: only 1 new key added in
+      // subtable 7, so result.length = 65521 — guard never fires.
+      final List<List<(int, int, int)>> subtables = <List<(int, int, int)>>[
+        for (int s = 0; s < 6; s++)
+          List.generate(
+            _maxPairsPerSubtable,
+            (int i) => (s * _maxPairsPerSubtable + i, 0, 0),
+          ),
+        List.filled(16, (0xFFFF, 0xFFFF, -20)),
+      ];
+      final Uint8List bytes = _buildMultiSubtableKernTable(subtables);
+      expect(
+        () => parseKern(BinaryReader(bytes)),
+        throwsA(isA<FontParseException>()),
+      );
+    });
+
+    test('accepts exactly maxKernPairs unique pairs across subtables without '
+        'throwing', () {
+      // 6 subtables × 10920 + 1 subtable × 15 = 65535 = maxKernPairs.
+      const int tail = ResourceLimits.maxKernPairs - 6 * _maxPairsPerSubtable;
+      final List<List<(int, int, int)>> subtables = <List<(int, int, int)>>[
+        for (int s = 0; s < 6; s++)
+          List.generate(
+            _maxPairsPerSubtable,
+            (int i) => (s * _maxPairsPerSubtable + i, 0, 0),
+          ),
+        List.generate(tail, (int i) => (6 * _maxPairsPerSubtable + i, 0, 0)),
+      ];
+      final Uint8List bytes = _buildMultiSubtableKernTable(subtables);
+      expect(() => parseKern(BinaryReader(bytes)), returnsNormally);
     });
 
     test('works when called with a pre-sliced reader', () {

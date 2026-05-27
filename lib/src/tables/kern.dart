@@ -23,6 +23,8 @@ Map<int, int> parseKern(BinaryReader reader) {
   reader.readUint16(); // version
   final int nTables = reader.readUint16();
 
+  int parsedPairCount = 0;
+
   for (int i = 0; i < nTables; i++) {
     final int subtableStart = reader.position;
     if (reader.length - reader.position < 6) {
@@ -68,13 +70,14 @@ Map<int, int> parseKern(BinaryReader reader) {
       reader.readUint16(); // rangeShift
 
       for (int p = 0; p < nPairs; p++) {
-        if (result.length >= ResourceLimits.maxKernPairs) {
+        if (parsedPairCount >= ResourceLimits.maxKernPairs) {
           throw FontParseException(
             'kern table cumulative pair count exceeded '
             'ResourceLimits.maxKernPairs (${ResourceLimits.maxKernPairs})',
             offset: subtableStart,
           );
         }
+        parsedPairCount++;
         final int left = reader.readUint16();
         final int right = reader.readUint16();
         final int value = reader.readInt16();
