@@ -135,6 +135,44 @@ void main() {
     });
   });
 
+  group('cmap format 12: buffer-bounds check', () {
+    test('length 9999 exceeds 16-byte buffer: throws FontParseException', () {
+      // numGroups == 0, length == 9999, buffer is only 16 bytes.
+      // base + length (0 + 9999) > reader.length (16) → must throw before reading groups.
+      final Uint8List bytes = Uint8List(16);
+      final ByteData v = ByteData.sublistView(bytes);
+      v.setUint16(0, 12, Endian.big); // format = 12
+      v.setUint16(2, 0, Endian.big); // reserved
+      v.setUint32(4, 9999, Endian.big); // length far exceeds buffer
+      v.setUint32(8, 0, Endian.big); // language = 0
+      v.setUint32(12, 0, Endian.big); // numGroups = 0
+      expect(
+        () => parseCmapFormat12(BinaryReader(bytes)),
+        throwsA(isA<FontParseException>()),
+      );
+    });
+
+    test(
+      'base + length == reader.length: returns empty map without throwing',
+      () {
+        // base == 0, length == 16, reader.length == 16 → exact boundary must pass.
+        final Uint8List bytes = Uint8List(16);
+        final ByteData v = ByteData.sublistView(bytes);
+        v.setUint16(0, 12, Endian.big); // format = 12
+        v.setUint16(2, 0, Endian.big); // reserved
+        v.setUint32(
+          4,
+          16,
+          Endian.big,
+        ); // length == reader.length (exact boundary)
+        v.setUint32(8, 0, Endian.big); // language = 0
+        v.setUint32(12, 0, Endian.big); // numGroups = 0
+        final Map<int, int> result = parseCmapFormat12(BinaryReader(bytes));
+        expect(result, isEmpty);
+      },
+    );
+  });
+
   group('cmap format 12: truncated header preflight', () {
     test('6-byte buffer (< 16) throws FontParseException, not RangeError', () {
       // Only 6 bytes: format + reserved fit but fixed header is 16 bytes total.

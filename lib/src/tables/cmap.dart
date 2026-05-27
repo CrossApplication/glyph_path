@@ -167,6 +167,13 @@ Map<int, int> parseCmapFormat12(BinaryReader reader) {
   reader.readUint32(); // language
   final int numGroups = reader.readUint32();
 
+  if (base + length > reader.length) {
+    throw FontParseException(
+      'cmap format 12 length exceeds buffer',
+      offset: base,
+    );
+  }
+
   final int minLength = 16 + 12 * numGroups;
   if (length < minLength) {
     throw FontParseException(
