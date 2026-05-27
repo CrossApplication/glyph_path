@@ -3,15 +3,6 @@ import 'package:test/test.dart';
 import 'package:glyph_path/src/binary_reader.dart';
 import 'package:glyph_path/src/tables/gpos.dart';
 
-/// A BinaryReader subclass whose readUint16 always throws FormatException.
-/// Used to verify that parseGpos catches Exception subtypes, not just Errors.
-class _FormatExceptionReader extends BinaryReader {
-  _FormatExceptionReader() : super(Uint8List(100));
-
-  @override
-  int readUint16() => throw const FormatException('simulated parse error');
-}
-
 // ---------------------------------------------------------------------------
 // Binary builders
 // ---------------------------------------------------------------------------
@@ -308,7 +299,7 @@ void main() {
         (1, 2, -80),
       ]);
       final Uint8List gposBytes = _buildGposTable(subtable: subtable);
-      final Map<int, int> result = parseGpos(BinaryReader(gposBytes), 0);
+      final Map<int, int> result = parseGpos(BinaryReader(gposBytes));
       expect(result, isA<Map<int, int>>());
     });
 
@@ -317,7 +308,7 @@ void main() {
         (1, 2, -80),
       ]);
       final Uint8List gposBytes = _buildGposTable(subtable: subtable);
-      final Map<int, int> result = parseGpos(BinaryReader(gposBytes), 0);
+      final Map<int, int> result = parseGpos(BinaryReader(gposBytes));
       expect(result[(1 << 16) | 2], equals(-80));
       expect(result.length, equals(1));
     });
@@ -329,22 +320,10 @@ void main() {
         (4, 5, 20),
       ]);
       final Uint8List gposBytes = _buildGposTable(subtable: subtable);
-      final Map<int, int> result = parseGpos(BinaryReader(gposBytes), 0);
+      final Map<int, int> result = parseGpos(BinaryReader(gposBytes));
       expect(result[(1 << 16) | 2], equals(-80));
       expect(result[(1 << 16) | 3], equals(-40));
       expect(result[(4 << 16) | 5], equals(20));
-    });
-
-    test('respects tableOffset parameter', () {
-      final Uint8List subtable = _buildFormat1Subtable(<(int, int, int)>[
-        (1, 2, -80),
-      ]);
-      final Uint8List gposBytes = _buildGposTable(subtable: subtable);
-      // Prepend 10 garbage bytes before the GPOS table.
-      final Uint8List padded = Uint8List(10 + gposBytes.length);
-      padded.setRange(10, 10 + gposBytes.length, gposBytes);
-      final Map<int, int> result = parseGpos(BinaryReader(padded), 10);
-      expect(result[(1 << 16) | 2], equals(-80));
     });
 
     test('ignores XPlacement and YPlacement fields in ValueRecord', () {
@@ -353,7 +332,7 @@ void main() {
         (1, 2, -80),
       ], valueFormat1: 0x0007);
       final Uint8List gposBytes = _buildGposTable(subtable: subtable);
-      final Map<int, int> result = parseGpos(BinaryReader(gposBytes), 0);
+      final Map<int, int> result = parseGpos(BinaryReader(gposBytes));
       expect(result[(1 << 16) | 2], equals(-80));
     });
   });
@@ -371,7 +350,7 @@ void main() {
         coverage: <int>[10],
       );
       final Uint8List gposBytes = _buildGposTable(subtable: subtable);
-      final Map<int, int> result = parseGpos(BinaryReader(gposBytes), 0);
+      final Map<int, int> result = parseGpos(BinaryReader(gposBytes));
       expect(result[(10 << 16) | 20], equals(-50));
     });
 
@@ -387,7 +366,7 @@ void main() {
         coverage: <int>[10, 11],
       );
       final Uint8List gposBytes = _buildGposTable(subtable: subtable);
-      final Map<int, int> result = parseGpos(BinaryReader(gposBytes), 0);
+      final Map<int, int> result = parseGpos(BinaryReader(gposBytes));
       expect(result[(10 << 16) | 20], equals(-50));
       expect(result.containsKey((11 << 16) | 20), isFalse);
     });
@@ -404,7 +383,7 @@ void main() {
         coverage: <int>[10, 11],
       );
       final Uint8List gposBytes = _buildGposTable(subtable: subtable);
-      final Map<int, int> result = parseGpos(BinaryReader(gposBytes), 0);
+      final Map<int, int> result = parseGpos(BinaryReader(gposBytes));
       expect(result[(10 << 16) | 20], equals(-50));
       expect(result[(10 << 16) | 21], equals(-30));
       expect(result[(11 << 16) | 20], equals(-20));
@@ -429,7 +408,7 @@ void main() {
         coverage: <int>[5],
       );
       final Uint8List gposBytes = _buildGposTable(subtable: subtable);
-      final Map<int, int> result = parseGpos(BinaryReader(gposBytes), 0);
+      final Map<int, int> result = parseGpos(BinaryReader(gposBytes));
       expect(result[(5 << 16) | 20], equals(-100));
     });
 
@@ -450,7 +429,6 @@ void main() {
       // numGlyphs=10: glyphs 0–9 exist; glyph 7 is not in classDef2 → class2=0
       final Map<int, int> result = parseGpos(
         BinaryReader(gposBytes),
-        0,
         numGlyphs: 10,
       );
       expect(result[(5 << 16) | 7], equals(-80));
@@ -472,7 +450,6 @@ void main() {
       // numGlyphs=5: glyphs 0–4 exist, all in class2=0; glyph 3 is covered (class1=0)
       final Map<int, int> result = parseGpos(
         BinaryReader(gposBytes),
-        0,
         numGlyphs: 5,
       );
       // glyph 3 (class1=0) + glyph 1 (class2=0) should kern at -50
@@ -490,7 +467,7 @@ void main() {
       v.setUint16(4, 10, Endian.big); // scriptListOffset
       v.setUint16(6, 0, Endian.big); // featureListOffset = 0 (invalid)
       v.setUint16(8, 20, Endian.big); // lookupListOffset
-      expect(parseGpos(BinaryReader(bytes), 0), isEmpty);
+      expect(parseGpos(BinaryReader(bytes)), isEmpty);
     });
 
     test('1.2 returns empty map when lookupListOffset exceeds buffer length', () {
@@ -506,12 +483,13 @@ void main() {
         40,
         Endian.big,
       ); // lookupListOffset = 40 > buffer length 30 (invalid)
-      expect(parseGpos(BinaryReader(bytes), 0), isEmpty);
+      expect(parseGpos(BinaryReader(bytes)), isEmpty);
     });
 
-    test('2.1 returns empty map when FeatureList is truncated mid-read', () {
+    test('2.1 throws RangeError when FeatureList is truncated mid-read', () {
       // GPOS header: featureListOffset=10, lookupListOffset=10.
       // At offset 10: featureCount=100 but buffer ends at 12, so feature record reads fail.
+      // RangeError propagates now that the catch-all wrapper has been removed.
       final Uint8List bytes = Uint8List(12);
       final ByteData v = ByteData.sublistView(bytes);
       v.setUint16(0, 1, Endian.big);
@@ -520,12 +498,13 @@ void main() {
       v.setUint16(6, 10, Endian.big); // featureListOffset = 10
       v.setUint16(8, 10, Endian.big); // lookupListOffset = 10
       v.setUint16(10, 100, Endian.big); // featureCount=100, but no data follows
-      expect(parseGpos(BinaryReader(bytes), 0), isEmpty);
+      expect(() => parseGpos(BinaryReader(bytes)), throwsA(isA<RangeError>()));
     });
 
-    test('2.2 returns empty map when LookupList is truncated mid-read', () {
+    test('2.2 throws RangeError when LookupList is truncated mid-read', () {
       // FeatureList has a valid kern feature referencing lookup index 0.
       // LookupList claims 5 lookups but the buffer ends after the first offset.
+      // RangeError propagates now that the catch-all wrapper has been removed.
       final Uint8List bytes = Uint8List(28);
       final ByteData v = ByteData.sublistView(bytes);
       v.setUint16(0, 1, Endian.big); // majorVersion
@@ -560,12 +539,13 @@ void main() {
         Endian.big,
       ); // lookupRelOffset[0] = 4 (offset 1 of 5 succeeds)
       // Reading offsets 1–4 (positions 28–36) will exceed buffer length 28 → RangeError.
-      expect(parseGpos(BinaryReader(bytes), 0), isEmpty);
+      expect(() => parseGpos(BinaryReader(bytes)), throwsA(isA<RangeError>()));
     });
 
-    test('2.3 returns empty map when PairPos subtable is truncated mid-read', () {
+    test('2.3 throws RangeError when PairPos subtable is truncated mid-read', () {
       // Valid FeatureList and LookupList but the PairPos subtable bytes are cut off
-      // immediately after posFormat is read.
+      // immediately after posFormat is read. RangeError propagates now that the
+      // catch-all wrapper has been removed.
       final Uint8List bytes = Uint8List(40);
       final ByteData v = ByteData.sublistView(bytes);
       v.setUint16(0, 1, Endian.big); // majorVersion
@@ -603,7 +583,7 @@ void main() {
       // PairPos subtable at offset 38 (only posFormat, then truncated):
       v.setUint16(38, 1, Endian.big); // posFormat = 1
       // Buffer ends at 40; reading coverageOffset at position 40 → RangeError.
-      expect(parseGpos(BinaryReader(bytes), 0), isEmpty);
+      expect(() => parseGpos(BinaryReader(bytes)), throwsA(isA<RangeError>()));
     });
   });
 
@@ -617,7 +597,7 @@ void main() {
         subtable: subtable,
         featureTag: 'liga',
       );
-      final Map<int, int> result = parseGpos(BinaryReader(gposBytes), 0);
+      final Map<int, int> result = parseGpos(BinaryReader(gposBytes));
       expect(result, isEmpty);
     });
 
@@ -627,20 +607,9 @@ void main() {
         subtable: Uint8List(4), // placeholder, never parsed
         lookupType: 1,
       );
-      expect(() => parseGpos(BinaryReader(gposBytes), 0), returnsNormally);
-      final Map<int, int> result = parseGpos(BinaryReader(gposBytes), 0);
+      expect(() => parseGpos(BinaryReader(gposBytes)), returnsNormally);
+      final Map<int, int> result = parseGpos(BinaryReader(gposBytes));
       expect(result, isEmpty);
     });
-  });
-
-  group('parseGpos Exception-type resilience', () {
-    test(
-      'returns empty map when _parseGposInternal throws a FormatException',
-      () {
-        // FormatException is an Exception subtype (not Error), so `on Error`
-        // would not catch it. This test verifies the boundary catches all throwables.
-        expect(parseGpos(_FormatExceptionReader(), 0), isEmpty);
-      },
-    );
   });
 }

@@ -236,18 +236,29 @@ class FontParser {
     // GPOS PairPos values take precedence over kern table values.
     final TableEntry? gposEntry = tableDir['GPOS'];
     if (gposEntry != null) {
-      kernPairs.addAll(
-        parseGpos(reader, gposEntry.offset, numGlyphs: numGlyphs),
-      );
+      try {
+        kernPairs.addAll(
+          parseGpos(
+            reader.slice(gposEntry.offset, gposEntry.length),
+            numGlyphs: numGlyphs,
+          ),
+        );
+      } on RangeError catch (e) {
+        throw FontParseException('GPOS parse error: $e');
+      } on ArgumentError catch (e) {
+        throw FontParseException('GPOS parse error: $e');
+      }
     }
 
     final TableEntry? gsubEntry = tableDir['GSUB'];
     GsubTable? gsubTable;
     if (gsubEntry != null) {
       try {
-        gsubTable = parseGsub(reader, gsubEntry.offset);
-      } catch (_) {
-        // Malformed GSUB table: silently ignore, ligatures will be disabled.
+        gsubTable = parseGsub(reader.slice(gsubEntry.offset, gsubEntry.length));
+      } on RangeError catch (e) {
+        throw FontParseException('GSUB parse error: $e');
+      } on ArgumentError catch (e) {
+        throw FontParseException('GSUB parse error: $e');
       }
     }
 

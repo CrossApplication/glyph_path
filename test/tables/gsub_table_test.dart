@@ -340,7 +340,7 @@ void main() {
         ],
       });
       final BinaryReader reader = BinaryReader(bytes);
-      final GsubTable? result = parseGsub(reader, 0);
+      final GsubTable? result = parseGsub(reader);
       expect(result, isNotNull);
     });
 
@@ -351,7 +351,7 @@ void main() {
         ],
       });
       final BinaryReader reader = BinaryReader(bytes);
-      final GsubTable result = parseGsub(reader, 0)!;
+      final GsubTable result = parseGsub(reader)!;
       expect(result.ligaLookupIndices, equals(<int>[0]));
     });
 
@@ -362,7 +362,7 @@ void main() {
         ],
       });
       final BinaryReader reader = BinaryReader(bytes);
-      final GsubTable result = parseGsub(reader, 0)!;
+      final GsubTable result = parseGsub(reader)!;
       expect(result.lookups, hasLength(1));
       final List<LigatureRule> rules = result.lookups[0].ligatureSets[36]!;
       expect(rules, hasLength(1));
@@ -377,7 +377,7 @@ void main() {
         ], // ff + i
       });
       final BinaryReader reader = BinaryReader(bytes);
-      final GsubTable result = parseGsub(reader, 0)!;
+      final GsubTable result = parseGsub(reader)!;
       final List<LigatureRule> rules = result.lookups[0].ligatureSets[36]!;
       expect(rules[0].components, equals(<int>[36, 74]));
       expect(rules[0].ligGlyph, equals(501));
@@ -393,7 +393,7 @@ void main() {
         ], // another pair
       });
       final BinaryReader reader = BinaryReader(bytes);
-      final GsubTable result = parseGsub(reader, 0)!;
+      final GsubTable result = parseGsub(reader)!;
       expect(result.lookups[0].ligatureSets, contains(36));
       expect(result.lookups[0].ligatureSets, contains(37));
     });
@@ -406,7 +406,7 @@ void main() {
         ],
       });
       final BinaryReader reader = BinaryReader(bytes);
-      final GsubTable result = parseGsub(reader, 0)!;
+      final GsubTable result = parseGsub(reader)!;
       expect(result.lookups[0].ligatureSets[36], hasLength(2));
       expect(result.lookups[0].ligatureSets[36]![0].ligGlyph, equals(500));
       expect(result.lookups[0].ligatureSets[36]![1].ligGlyph, equals(501));
@@ -422,7 +422,7 @@ void main() {
               (<int>[36, 74], 501),
             ],
           });
-          parseGsub(BinaryReader(bytes), 0);
+          parseGsub(BinaryReader(bytes));
         }, returnsNormally);
       },
     );
@@ -430,7 +430,7 @@ void main() {
     test('Lookups other than Type 4 are skipped', () {
       final Uint8List bytes = _buildGsubTableWithNonType4Lookup();
       final BinaryReader reader = BinaryReader(bytes);
-      final GsubTable result = parseGsub(reader, 0)!;
+      final GsubTable result = parseGsub(reader)!;
       // liga indices exist but the lookup type is 1, so it gets skipped
       expect(result.lookups, isEmpty);
     });
@@ -443,7 +443,7 @@ void main() {
         // the GSUB FeatureTable — it is NOT an index into GsubTable.lookups.
         final Uint8List bytes = _buildGsubTableWithNonType4Lookup();
         final BinaryReader reader = BinaryReader(bytes);
-        final GsubTable result = parseGsub(reader, 0)!;
+        final GsubTable result = parseGsub(reader)!;
         expect(result.ligaLookupIndices, equals(<int>[0]));
         expect(result.lookups, isEmpty);
       },
@@ -454,7 +454,7 @@ void main() {
       () {
         // 9 bytes — one byte short of the 10-byte GSUB header minimum.
         final BinaryReader reader = BinaryReader(Uint8List(9));
-        expect(() => parseGsub(reader, 0), throwsA(isA<FontParseException>()));
+        expect(() => parseGsub(reader), throwsA(isA<FontParseException>()));
       },
     );
 
@@ -468,7 +468,7 @@ void main() {
       // minimal GSUB with a non-liga feature tag.
       final Uint8List bytes = _buildGsubTableNoLiga();
       final BinaryReader reader = BinaryReader(bytes);
-      final GsubTable result = parseGsub(reader, 0)!;
+      final GsubTable result = parseGsub(reader)!;
       expect(result.ligaLookupIndices, isEmpty);
       expect(result.lookups, isEmpty);
     });

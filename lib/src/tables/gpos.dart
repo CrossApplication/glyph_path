@@ -1,7 +1,10 @@
 /// Parser for the OpenType `GPOS` table, extracting PairPos (LookupType 2) kerning.
 import '../binary_reader.dart';
 
-/// Parses the `GPOS` table at [tableOffset] and returns a kerning pair map.
+/// Parses the `GPOS` table and returns a kerning pair map.
+///
+/// [reader] must be a slice scoped to the GPOS table's declared byte range
+/// (`BinaryReader.slice(gposEntry.offset, gposEntry.length)`).
 ///
 /// Walks the `kern` feature in the FeatureList, then processes all LookupType 2
 /// (PairPos) subtables in PairPosFormat 1 (specific pairs) and Format 2 (class pairs).
@@ -10,26 +13,16 @@ import '../binary_reader.dart';
 /// Values are signed XAdvance amounts in font design units.
 ///
 /// Returns an empty map if the table has no kern feature or no PairPos lookups.
-Map<int, int> parseGpos(
-  BinaryReader reader,
-  int tableOffset, {
-  int numGlyphs = 0,
-}) {
-  try {
-    return _parseGposInternal(reader, tableOffset, numGlyphs: numGlyphs);
-  } catch (_) {
-    return <int, int>{};
-  }
+/// Throws [RangeError] if the reader data is structurally corrupt (propagates to
+/// the caller for conversion to [FontParseException]).
+Map<int, int> parseGpos(BinaryReader reader, {int numGlyphs = 0}) {
+  return _parseGposInternal(reader, numGlyphs: numGlyphs);
 }
 
-Map<int, int> _parseGposInternal(
-  BinaryReader reader,
-  int tableOffset, {
-  int numGlyphs = 0,
-}) {
+Map<int, int> _parseGposInternal(BinaryReader reader, {int numGlyphs = 0}) {
   final Map<int, int> result = <int, int>{};
 
-  reader.seek(tableOffset);
+  reader.seek(0);
   reader.readUint16(); // majorVersion
   reader.readUint16(); // minorVersion
   reader.readUint16(); // scriptListOffset (unused)
@@ -38,13 +31,13 @@ Map<int, int> _parseGposInternal(
 
   if (featureListOffset == 0 ||
       lookupListOffset == 0 ||
-      tableOffset + featureListOffset > reader.length ||
-      tableOffset + lookupListOffset > reader.length) {
+      featureListOffset > reader.length ||
+      lookupListOffset > reader.length) {
     return result;
   }
 
-  final int featureListBase = tableOffset + featureListOffset;
-  final int lookupListBase = tableOffset + lookupListOffset;
+  final int featureListBase = featureListOffset;
+  final int lookupListBase = lookupListOffset;
 
   // Collect lookup indices from all kern features.
   reader.seek(featureListBase);

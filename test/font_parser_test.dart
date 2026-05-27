@@ -1957,10 +1957,10 @@ void main() {
 
   group('FontParser GPOS malformed', () {
     test(
-      '3.1 FontParser.parse returns normally when GPOS table contains malformed bytes',
+      'FontParser.parse throws FontParseException when GPOS table is malformed',
       () {
-        // Build a valid font and replace the GPOS table with garbage bytes.
-        // parseGpos must not propagate any exception to FontParser.parse.
+        // Build a valid font and replace the GPOS table with a truncated buffer.
+        // parseGpos propagates RangeError which font_parser converts to FontParseException.
         final Map<String, Uint8List> tables = _buildCommonTables(
           numGlyphs: 3,
           charMappings: <(int, int)>[(0x41, 1), (0x56, 2)],
@@ -1979,7 +1979,7 @@ void main() {
         tables['loca'] = loca;
         // Malformed GPOS: a header claiming featureListOffset=10 and
         // lookupListOffset=26, but the buffer ends at 40 so the PairPos
-        // subtable read is truncated and raises a RangeError internally.
+        // subtable read is truncated and raises a RangeError → FontParseException.
         final Uint8List malformedGpos = Uint8List(40);
         final ByteData gv = ByteData.sublistView(malformedGpos);
         gv.setUint16(0, 1, Endian.big); // majorVersion
@@ -2007,7 +2007,45 @@ void main() {
           tables: tables,
           sfVersion: 0x00010000,
         );
-        expect(() => FontParser.parse(fontBytes), returnsNormally);
+        expect(
+          () => FontParser.parse(fontBytes),
+          throwsA(isA<FontParseException>()),
+        );
+      },
+    );
+  });
+
+  group('FontParser GSUB malformed', () {
+    test(
+      'FontParser.parse throws FontParseException when GSUB table is malformed',
+      () {
+        // Build a font with a GSUB table that is 9 bytes (too short for the 10-byte header).
+        // parseGsub throws FontParseException directly; font_parser must not swallow it.
+        final Map<String, Uint8List> tables = _buildCommonTables(
+          numGlyphs: 3,
+          charMappings: <(int, int)>[(0x41, 1), (0x56, 2)],
+        );
+        final Uint8List glyfData = Uint8List.fromList(<int>[
+          ..._simpleGlyphBytes,
+          ..._simpleGlyphBytes,
+        ]);
+        tables['glyf'] = glyfData;
+        final Uint8List loca = Uint8List(8);
+        final ByteData lv = ByteData.sublistView(loca);
+        lv.setUint16(0, 0, Endian.big);
+        lv.setUint16(2, 0, Endian.big);
+        lv.setUint16(4, _simpleGlyphBytes.length ~/ 2, Endian.big);
+        lv.setUint16(6, _simpleGlyphBytes.length, Endian.big);
+        tables['loca'] = loca;
+        tables['GSUB'] = Uint8List(9); // 9 bytes < 10-byte minimum
+        final Uint8List fontBytes = _assembleFont(
+          tables: tables,
+          sfVersion: 0x00010000,
+        );
+        expect(
+          () => FontParser.parse(fontBytes),
+          throwsA(isA<FontParseException>()),
+        );
       },
     );
   });

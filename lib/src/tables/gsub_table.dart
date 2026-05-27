@@ -92,24 +92,25 @@ int _lookupCoverageFormat2(BinaryReader reader, int baseOffset, int glyphId) {
 // GSUB table parser
 // ---------------------------------------------------------------------------
 
-/// Parses the `GSUB` table starting at [tableOffset] and returns a [GsubTable]
-/// containing only Lookup Type 4 entries referenced by the `liga` feature.
+/// Parses the `GSUB` table and returns a [GsubTable] containing only Lookup
+/// Type 4 entries referenced by the `liga` feature.
+///
+/// [reader] must be a slice scoped to the GSUB table's declared byte range
+/// (`BinaryReader.slice(gsubEntry.offset, gsubEntry.length)`).
 ///
 /// Returns `null` only when `majorVersion != 1`.
 /// Returns a non-null empty [GsubTable] when the `liga` feature is absent.
 /// Throws [FontParseException] if the buffer is too short to contain the header.
-GsubTable? parseGsub(BinaryReader reader, int tableOffset) {
-  if (tableOffset + 10 > reader.length) {
+GsubTable? parseGsub(BinaryReader reader) {
+  if (reader.length < 10) {
     throw FontParseException('GSUB table too short');
   }
 
-  final int majorVersion = reader.readUint16At(tableOffset);
+  final int majorVersion = reader.readUint16At(0);
   if (majorVersion != 1) return null;
 
-  final int featureListOffset =
-      tableOffset + reader.readUint16At(tableOffset + 6);
-  final int lookupListOffset =
-      tableOffset + reader.readUint16At(tableOffset + 8);
+  final int featureListOffset = reader.readUint16At(6);
+  final int lookupListOffset = reader.readUint16At(8);
 
   final List<int> ligaIndices = _collectLigaLookupIndices(
     reader,
