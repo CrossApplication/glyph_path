@@ -122,15 +122,16 @@ CompositeGlyph _parseCompositeGlyph(BinaryReader reader) {
 
     double dx, dy;
     if (flags & _argWordsFlag != 0) {
-      // 16-bit signed arguments
+      // 16-bit arguments
       if (flags & _argsAreXYFlag != 0) {
         dx = reader.readInt16().toDouble();
         dy = reader.readInt16().toDouble();
       } else {
-        reader.readUint16(); // point1 index (unsupported: treat as no offset)
-        reader.readUint16(); // point2 index
-        dx = 0.0;
-        dy = 0.0;
+        // Point-index mode is not supported; silent dx=0 would produce wrong outlines.
+        throw FontParseException(
+          'Composite glyph uses point-index arguments (16-bit); '
+          'ARGS_ARE_XY_VALUES must be set.',
+        );
       }
     } else {
       // 8-bit arguments
@@ -138,10 +139,11 @@ CompositeGlyph _parseCompositeGlyph(BinaryReader reader) {
         dx = reader.readInt8().toDouble();
         dy = reader.readInt8().toDouble();
       } else {
-        reader.readUint8(); // point1 index (unsupported: treat as no offset)
-        reader.readUint8(); // point2 index
-        dx = 0.0;
-        dy = 0.0;
+        // Point-index mode is not supported; silent dx=0 would produce wrong outlines.
+        throw FontParseException(
+          'Composite glyph uses point-index arguments (8-bit); '
+          'ARGS_ARE_XY_VALUES must be set.',
+        );
       }
     }
 
