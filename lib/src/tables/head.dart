@@ -47,6 +47,12 @@ HeadTable parseHead(BinaryReader reader) {
     throw FontParseException('head table too short', offset: base);
   }
   final int unitsPerEm = reader.readUint16At(base + 18);
+  if (unitsPerEm < 16 || unitsPerEm > 16384) {
+    throw FontParseException(
+      'unitsPerEm $unitsPerEm is outside the valid range 16–16384',
+      offset: base + 18,
+    );
+  }
   final int xMin = reader.readInt16At(base + 36);
   final int yMin = reader.readInt16At(base + 38);
   final int xMax = reader.readInt16At(base + 40);
