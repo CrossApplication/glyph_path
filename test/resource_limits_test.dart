@@ -30,5 +30,9 @@ void main() {
     test('maxUnicodeCodePoint is 0x10FFFF', () {
       expect(ResourceLimits.maxUnicodeCodePoint, equals(0x10FFFF));
     });
+
+    test('maxGposPairs is 65535', () {
+      expect(ResourceLimits.maxGposPairs, equals(65535));
+    });
   });
 }

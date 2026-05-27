@@ -25,6 +25,13 @@ abstract final class ResourceLimits {
   /// excessive memory allocation from crafted fonts.
   static const int maxKernPairs = 65535;
 
+  /// Maximum total GPOS kern pairs accumulated across all PairPos Format 2
+  /// subtables during GPOS parsing.
+  ///
+  /// Mirrors [maxKernPairs] to provide symmetric protection against crafted
+  /// fonts that abuse the class-0 expansion in PairPosFormat 2.
+  static const int maxGposPairs = 65535;
+
   /// Maximum valid Unicode scalar value (U+10FFFF).
   ///
   /// Used to clamp cmap format-12 group end codes so that code points outside

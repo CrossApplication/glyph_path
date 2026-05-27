@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 import 'package:test/test.dart';
 import 'package:glyph_path/src/binary_reader.dart';
+import 'package:glyph_path/src/font_header.dart';
 import 'package:glyph_path/src/tables/gpos.dart';
 
 // ---------------------------------------------------------------------------
@@ -455,6 +456,33 @@ void main() {
       // glyph 3 (class1=0) + glyph 1 (class2=0) should kern at -50
       expect(result[(3 << 16) | 1], equals(-50));
     });
+
+    test(
+      'throws FontParseException when generated pair count exceeds maxGposPairs',
+      () {
+        // 256 covered glyphs (glyphs 1–256), none in classDef1 → all in class1=0.
+        // numGlyphs=300, no classDef2 entries → all 300 glyphs in class2=0.
+        // matrix[0][0] = -100 (non-zero XAdvance triggers expansion).
+        // Total pairs: 256 × 300 = 76800 > maxGposPairs (65535).
+        final List<int> coverageGlyphs = List<int>.generate(
+          256,
+          (int i) => i + 1,
+        );
+        final Uint8List subtable = _buildFormat2Subtable(
+          classDef1: <int, int>{},
+          classDef2: <int, int>{},
+          matrix: <List<int>>[
+            <int>[-100],
+          ],
+          coverage: coverageGlyphs,
+        );
+        final Uint8List gposBytes = _buildGposTable(subtable: subtable);
+        expect(
+          () => parseGpos(BinaryReader(gposBytes), numGlyphs: 300),
+          throwsA(isA<FontParseException>()),
+        );
+      },
+    );
   });
 
   group('parseGpos malformed data', () {

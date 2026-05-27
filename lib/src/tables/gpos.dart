@@ -1,5 +1,7 @@
 /// Parser for the OpenType `GPOS` table, extracting PairPos (LookupType 2) kerning.
 import '../binary_reader.dart';
+import '../font_header.dart';
+import '../resource_limits.dart';
 
 /// Parses the `GPOS` table and returns a kerning pair map.
 ///
@@ -211,6 +213,7 @@ void _parsePairPosFormat2(
   }
 
   // Scan the matrix and emit non-zero pairs.
+  int pairCount = 0;
   reader.seek(matrixBase);
   for (int c1 = 0; c1 < class1Count; c1++) {
     for (int c2 = 0; c2 < class2Count; c2++) {
@@ -221,6 +224,13 @@ void _parsePairPosFormat2(
         final List<int> rightGlyphs = class2ToGlyphs[c2] ?? <int>[];
         for (final int lg in leftGlyphs) {
           for (final int rg in rightGlyphs) {
+            pairCount++;
+            if (pairCount > ResourceLimits.maxGposPairs) {
+              throw FontParseException(
+                'GPOS PairPos Format 2 exceeds maxGposPairs limit '
+                '(${ResourceLimits.maxGposPairs})',
+              );
+            }
             result[(lg << 16) | rg] = xAdvance;
           }
         }
