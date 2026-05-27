@@ -190,10 +190,11 @@ void main() {
       // All pairs share key (1,2): result.length stays at 1 but
       // parsedPairCount grows. 7 subtables × 10920 = 76440 > 65535.
       const (int, int, int) pair = (1, 2, -10);
-      final List<List<(int, int, int)>> subtables = List.generate(
-        7,
-        (_) => List.filled(_maxPairsPerSubtable, pair),
-      );
+      final List<List<(int, int, int)>> subtables =
+          List<List<(int, int, int)>>.generate(
+            7,
+            (int _) => List<(int, int, int)>.filled(_maxPairsPerSubtable, pair),
+          );
       final Uint8List bytes = _buildMultiSubtableKernTable(subtables);
       expect(
         () => parseKern(BinaryReader(bytes)),
@@ -210,11 +211,11 @@ void main() {
       // subtable 7, so result.length = 65521 — guard never fires.
       final List<List<(int, int, int)>> subtables = <List<(int, int, int)>>[
         for (int s = 0; s < 6; s++)
-          List.generate(
+          List<(int, int, int)>.generate(
             _maxPairsPerSubtable,
             (int i) => (s * _maxPairsPerSubtable + i, 0, 0),
           ),
-        List.filled(16, (0xFFFF, 0xFFFF, -20)),
+        List<(int, int, int)>.filled(16, (0xFFFF, 0xFFFF, -20)),
       ];
       final Uint8List bytes = _buildMultiSubtableKernTable(subtables);
       expect(
@@ -229,11 +230,14 @@ void main() {
       const int tail = ResourceLimits.maxKernPairs - 6 * _maxPairsPerSubtable;
       final List<List<(int, int, int)>> subtables = <List<(int, int, int)>>[
         for (int s = 0; s < 6; s++)
-          List.generate(
+          List<(int, int, int)>.generate(
             _maxPairsPerSubtable,
             (int i) => (s * _maxPairsPerSubtable + i, 0, 0),
           ),
-        List.generate(tail, (int i) => (6 * _maxPairsPerSubtable + i, 0, 0)),
+        List<(int, int, int)>.generate(
+          tail,
+          (int i) => (6 * _maxPairsPerSubtable + i, 0, 0),
+        ),
       ];
       final Uint8List bytes = _buildMultiSubtableKernTable(subtables);
       expect(() => parseKern(BinaryReader(bytes)), returnsNormally);
