@@ -285,14 +285,10 @@ class TextLayout {
               precomputedWidth: currentWidth,
             ));
             currentLine.clear();
-            // Carry the whitespace token forward to the beginning of the new line.
-            if (pendingSpace != null) {
-              currentLine.write(pendingSpace);
-              pendingSpace = null;
-              pendingSpaceWidth = 0.0;
-            }
+            pendingSpace = null;
+            pendingSpaceWidth = 0.0;
             currentLine.write(token);
-            currentWidth = spaceW + wordWidth;
+            currentWidth = wordWidth;
           } else {
             if (pendingSpace != null) {
               currentLine.write(pendingSpace);

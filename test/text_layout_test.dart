@@ -1073,8 +1073,8 @@ void main() {
       expect(result.lines.first.lineWidth, closeTo(1600.0, 0.001));
     });
 
-    test('whitespace token is carried to beginning of next line on wrap', () {
-      // 'A  A' (two spaces), maxWidth=1500: wraps as ['A'(600), '  A'(1600)]
+    test('separator whitespace is discarded at wrap boundary', () {
+      // 'A  A' (two spaces), maxWidth=1500: wraps as ['A'(600), 'A'(600)]
       final TextLayoutResult result = layout.layout(
         'A  A',
         fontSize: 1000.0,
@@ -1082,26 +1082,62 @@ void main() {
       );
       expect(result.lines, hasLength(2));
       expect(result.lines[0].lineWidth, closeTo(600.0, 0.001));
-      expect(result.lines[1].lineWidth, closeTo(1600.0, 0.001));
+      expect(result.lines[1].lineWidth, closeTo(600.0, 0.001));
     });
 
     test(
-      'sum of wrapped line widths equals total paragraph width (roundtrip)',
+      'separator whitespace at wrap boundary is discarded from glyph list',
       () {
-        // Wrapping should partition characters without loss.
-        const String para = 'A  A';
-        final double originalWidth = font.measureText(para, fontSize: 1000.0);
+        // 'A  A' wrapped at 1500: second line should have only 1 glyph ('A'),
+        // not 3 glyphs (' ', ' ', 'A') as when the separator is carried over.
         final TextLayoutResult result = layout.layout(
-          para,
+          'A  A',
           fontSize: 1000.0,
           maxWidth: 1500.0,
         );
-        final double sumWidth = result.lines.fold(
-          0.0,
-          (double acc, TextLineResult l) => acc + l.lineWidth,
-        );
-        expect(sumWidth, closeTo(originalWidth, 0.001));
+        expect(result.lines, hasLength(2));
+        expect(result.lines[1].glyphs, hasLength(1));
+        expect(result.lines[1].glyphs.first.sourceText, equals('A'));
       },
     );
+
+    test('precomputedWidth of second line excludes discarded separator', () {
+      final double wordWidth = font.measureText('A', fontSize: 1000.0);
+      final TextLayoutResult result = layout.layout(
+        'A  A',
+        fontSize: 1000.0,
+        maxWidth: 1500.0,
+      );
+      expect(result.lines[1].lineWidth, closeTo(wordWidth, 0.001));
+    });
+
+    test('wrapped line after first does not start with a space', () {
+      // When the separator triggers a wrap, the first glyph of the new line
+      // must not be a space character.
+      final TextLayoutResult result = layout.layout(
+        'A  A',
+        fontSize: 1000.0,
+        maxWidth: 1500.0,
+      );
+      expect(result.lines, hasLength(2));
+      expect(result.lines[1].glyphs.first.sourceText, isNot(' '));
+    });
+
+    test('sum of line widths equals paragraph width when no wrapping occurs', () {
+      // Separator whitespace is discarded at wrap boundaries, so this invariant
+      // only holds when the paragraph fits on a single line without wrapping.
+      const String para = 'A  A';
+      final double originalWidth = font.measureText(para, fontSize: 1000.0);
+      final TextLayoutResult result = layout.layout(
+        para,
+        fontSize: 1000.0,
+        maxWidth: 5000.0,
+      );
+      final double sumWidth = result.lines.fold(
+        0.0,
+        (double acc, TextLineResult l) => acc + l.lineWidth,
+      );
+      expect(sumWidth, closeTo(originalWidth, 0.001));
+    });
   });
 }
