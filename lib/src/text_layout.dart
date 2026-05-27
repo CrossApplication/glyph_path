@@ -237,45 +237,79 @@ class TextLayout {
   }) {
     if (para.isEmpty) return <_WrappedLine>[(text: '', precomputedWidth: 0.0)];
 
-    final List<String> words = para.split(' ');
+    final List<String> tokens = RegExp(
+      r'(\s+|\S+)',
+    ).allMatches(para).map((RegExpMatch m) => m.group(0)!).toList();
+
     final List<_WrappedLine> lines = <_WrappedLine>[];
-
-    // Compute space width once per call (constant for all word gaps in this paragraph).
-    final double spaceWidth = _font.measureText(
-      ' ',
-      fontSize: fontSize,
-      kerning: false,
-      ligatures: false,
-    );
-
     final StringBuffer currentLine = StringBuffer();
     double currentWidth = 0.0;
 
-    for (final String word in words) {
-      final double wordWidth = _font.measureText(
-        word,
-        fontSize: fontSize,
-        kerning: kerning,
-        ligatures: ligatures,
-      );
-      if (currentLine.isEmpty) {
-        currentLine.write(word);
-        currentWidth = wordWidth;
+    // Whitespace token waiting to be prepended when the next word is placed.
+    String? pendingSpace;
+    double pendingSpaceWidth = 0.0;
+
+    for (final String token in tokens) {
+      final bool isWhitespace = token.trimLeft().isEmpty;
+
+      if (isWhitespace) {
+        final double tokenWidth = _font.measureText(
+          token,
+          fontSize: fontSize,
+          kerning: false,
+          ligatures: false,
+        );
+        if (currentLine.isEmpty) {
+          // Leading whitespace: write directly so it anchors the line.
+          currentLine.write(token);
+          currentWidth += tokenWidth;
+        } else {
+          pendingSpace = token;
+          pendingSpaceWidth = tokenWidth;
+        }
       } else {
-        if (currentWidth + spaceWidth + wordWidth > maxWidth) {
-          lines.add((
-            text: currentLine.toString(),
-            precomputedWidth: currentWidth,
-          ));
-          currentLine.clear();
-          currentLine.write(word);
+        final double wordWidth = _font.measureText(
+          token,
+          fontSize: fontSize,
+          kerning: kerning,
+          ligatures: ligatures,
+        );
+        if (currentLine.isEmpty) {
+          currentLine.write(token);
           currentWidth = wordWidth;
         } else {
-          currentLine.write(' ');
-          currentLine.write(word);
-          currentWidth += spaceWidth + wordWidth;
+          final double spaceW = pendingSpace != null ? pendingSpaceWidth : 0.0;
+          if (currentWidth + spaceW + wordWidth > maxWidth) {
+            lines.add((
+              text: currentLine.toString(),
+              precomputedWidth: currentWidth,
+            ));
+            currentLine.clear();
+            // Carry the whitespace token forward to the beginning of the new line.
+            if (pendingSpace != null) {
+              currentLine.write(pendingSpace);
+              pendingSpace = null;
+              pendingSpaceWidth = 0.0;
+            }
+            currentLine.write(token);
+            currentWidth = spaceW + wordWidth;
+          } else {
+            if (pendingSpace != null) {
+              currentLine.write(pendingSpace);
+              pendingSpace = null;
+              pendingSpaceWidth = 0.0;
+            }
+            currentLine.write(token);
+            currentWidth += spaceW + wordWidth;
+          }
         }
       }
+    }
+
+    // Flush any trailing whitespace token before closing the last line.
+    if (pendingSpace != null) {
+      currentLine.write(pendingSpace);
+      currentWidth += pendingSpaceWidth;
     }
     lines.add((text: currentLine.toString(), precomputedWidth: currentWidth));
     return lines;

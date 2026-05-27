@@ -1037,4 +1037,71 @@ void main() {
       expect(identical(emptyLine.commands, emptyLine.commands), isTrue);
     });
   });
+
+  // At fontSize=1000: 'A' advance=600, space advance=500.
+  group('TextLayout word-wrap whitespace preservation', () {
+    test('consecutive spaces between words are preserved on the same line', () {
+      // 'A  A' (two spaces): lineWidth=2200 if preserved, 1700 if collapsed
+      final TextLayoutResult result = layout.layout(
+        'A  A',
+        fontSize: 1000.0,
+        maxWidth: 3000.0,
+      );
+      expect(result.lines, hasLength(1));
+      expect(result.lines.first.lineWidth, closeTo(2200.0, 0.001));
+    });
+
+    test('leading spaces in the paragraph are preserved', () {
+      // '  A' (two leading spaces): lineWidth=1600 if preserved, 600 if dropped
+      final TextLayoutResult result = layout.layout(
+        '  A',
+        fontSize: 1000.0,
+        maxWidth: 3000.0,
+      );
+      expect(result.lines, hasLength(1));
+      expect(result.lines.first.lineWidth, closeTo(1600.0, 0.001));
+    });
+
+    test('trailing spaces in the paragraph are preserved on the last line', () {
+      // 'A  ' (two trailing spaces): lineWidth=1600 if preserved, 600 if dropped
+      final TextLayoutResult result = layout.layout(
+        'A  ',
+        fontSize: 1000.0,
+        maxWidth: 3000.0,
+      );
+      expect(result.lines, hasLength(1));
+      expect(result.lines.first.lineWidth, closeTo(1600.0, 0.001));
+    });
+
+    test('whitespace token is carried to beginning of next line on wrap', () {
+      // 'A  A' (two spaces), maxWidth=1500: wraps as ['A'(600), '  A'(1600)]
+      final TextLayoutResult result = layout.layout(
+        'A  A',
+        fontSize: 1000.0,
+        maxWidth: 1500.0,
+      );
+      expect(result.lines, hasLength(2));
+      expect(result.lines[0].lineWidth, closeTo(600.0, 0.001));
+      expect(result.lines[1].lineWidth, closeTo(1600.0, 0.001));
+    });
+
+    test(
+      'sum of wrapped line widths equals total paragraph width (roundtrip)',
+      () {
+        // Wrapping should partition characters without loss.
+        const String para = 'A  A';
+        final double originalWidth = font.measureText(para, fontSize: 1000.0);
+        final TextLayoutResult result = layout.layout(
+          para,
+          fontSize: 1000.0,
+          maxWidth: 1500.0,
+        );
+        final double sumWidth = result.lines.fold(
+          0.0,
+          (double acc, TextLineResult l) => acc + l.lineWidth,
+        );
+        expect(sumWidth, closeTo(originalWidth, 0.001));
+      },
+    );
+  });
 }
