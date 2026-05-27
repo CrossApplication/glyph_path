@@ -47,6 +47,36 @@ void main() {
         throwsA(isA<FontParseException>()),
       );
     });
+
+    test(
+      'error message lists all four valid sfVersion values including typ1',
+      () {
+        final Uint8List bytes = Uint8List.fromList(<int>[
+          0xDE, 0xAD, 0xBE, 0xEF, // invalid
+          0x00, 0x01,
+          0x00, 0x10,
+          0x00, 0x00,
+          0x00, 0x10,
+        ]);
+        final BinaryReader reader = BinaryReader(bytes);
+        expect(
+          () => parseOffsetTable(reader),
+          throwsA(
+            isA<FontParseException>().having(
+              (FontParseException e) => e.message,
+              'message',
+              allOf(
+                contains('0x00010000'),
+                contains('0x74727565'),
+                contains('0x4F54544F'),
+                contains('0x74797031'),
+                contains('"typ1"'),
+              ),
+            ),
+          ),
+        );
+      },
+    );
   });
 
   group('parseTableDirectory', () {
