@@ -236,7 +236,9 @@ class FontParser {
     // GPOS PairPos values take precedence over kern table values.
     final TableEntry? gposEntry = tableDir['GPOS'];
     if (gposEntry != null) {
-      kernPairs.addAll(parseGpos(reader, gposEntry.offset));
+      kernPairs.addAll(
+        parseGpos(reader, gposEntry.offset, numGlyphs: numGlyphs),
+      );
     }
 
     final TableEntry? gsubEntry = tableDir['GSUB'];

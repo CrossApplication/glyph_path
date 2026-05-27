@@ -10,15 +10,23 @@ import '../binary_reader.dart';
 /// Values are signed XAdvance amounts in font design units.
 ///
 /// Returns an empty map if the table has no kern feature or no PairPos lookups.
-Map<int, int> parseGpos(BinaryReader reader, int tableOffset) {
+Map<int, int> parseGpos(
+  BinaryReader reader,
+  int tableOffset, {
+  int numGlyphs = 0,
+}) {
   try {
-    return _parseGposInternal(reader, tableOffset);
+    return _parseGposInternal(reader, tableOffset, numGlyphs: numGlyphs);
   } catch (_) {
     return <int, int>{};
   }
 }
 
-Map<int, int> _parseGposInternal(BinaryReader reader, int tableOffset) {
+Map<int, int> _parseGposInternal(
+  BinaryReader reader,
+  int tableOffset, {
+  int numGlyphs = 0,
+}) {
   final Map<int, int> result = <int, int>{};
 
   reader.seek(tableOffset);
@@ -98,7 +106,7 @@ Map<int, int> _parseGposInternal(BinaryReader reader, int tableOffset) {
       if (posFormat == 1) {
         _parsePairPosFormat1(reader, subtableBase, result);
       } else if (posFormat == 2) {
-        _parsePairPosFormat2(reader, subtableBase, result);
+        _parsePairPosFormat2(reader, subtableBase, result, numGlyphs);
       }
     }
   }
@@ -144,6 +152,7 @@ void _parsePairPosFormat2(
   BinaryReader reader,
   int subtableBase,
   Map<int, int> result,
+  int numGlyphs,
 ) {
   // reader is positioned at subtableBase + 2 (PosFormat already consumed).
   final int coverageOffset = reader.readUint16();
@@ -176,9 +185,36 @@ void _parsePairPosFormat2(
       class1ToGlyphs.putIfAbsent(entry.value, () => <int>[]).add(entry.key);
     }
   }
+  // class1=0: covered glyphs not explicitly assigned in classDef1 (OpenType §7.3.4).
+  final Set<int> explicitClass1Glyphs = classDef1.keys.toSet();
+  for (final int g in coveredGlyphs) {
+    if (!explicitClass1Glyphs.contains(g)) {
+      class1ToGlyphs.putIfAbsent(0, () => <int>[]).add(g);
+    }
+  }
+
   final Map<int, List<int>> class2ToGlyphs = <int, List<int>>{};
   for (final MapEntry<int, int> entry in classDef2.entries) {
     class2ToGlyphs.putIfAbsent(entry.value, () => <int>[]).add(entry.key);
+  }
+  // class2=0: glyphs 0..numGlyphs-1 not explicitly in classDef2.
+  // Pre-scan column 0 of the matrix to skip this when all class2=0 XAdvances are zero.
+  if (numGlyphs > 0) {
+    final int cellSize =
+        _valueRecordSize(valueFormat1) + _valueRecordSize(valueFormat2);
+    bool hasNonZeroClass2Zero = false;
+    for (int c1 = 0; c1 < class1Count && !hasNonZeroClass2Zero; c1++) {
+      reader.seek(matrixBase + c1 * class2Count * cellSize);
+      if (_readXAdvance(reader, valueFormat1) != 0) hasNonZeroClass2Zero = true;
+    }
+    if (hasNonZeroClass2Zero) {
+      final Set<int> explicitClass2Glyphs = classDef2.keys.toSet();
+      for (int g = 0; g < numGlyphs; g++) {
+        if (!explicitClass2Glyphs.contains(g)) {
+          class2ToGlyphs.putIfAbsent(0, () => <int>[]).add(g);
+        }
+      }
+    }
   }
 
   // Scan the matrix and emit non-zero pairs.
@@ -252,6 +288,15 @@ Map<int, int> _parseClassDef(BinaryReader reader, int classDefOffset) {
     }
   }
   return result;
+}
+
+/// Returns the byte size of a ValueRecord for the given [valueFormat].
+int _valueRecordSize(int valueFormat) {
+  int count = 0;
+  for (int bit = 0; bit < 8; bit++) {
+    if (valueFormat & (1 << bit) != 0) count++;
+  }
+  return count * 2;
 }
 
 /// Reads a ValueRecord per [valueFormat], returning only the XAdvance field.

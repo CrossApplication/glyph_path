@@ -410,6 +410,74 @@ void main() {
       expect(result[(11 << 16) | 20], equals(-20));
       expect(result.containsKey((11 << 16) | 21), isFalse);
     });
+
+    // --- Class 0 bug regression tests (TDD Red phase) ---
+
+    test('covered glyph not in classDef1 is treated as class1=0', () {
+      // glyph 5 is covered but NOT in classDef1 → implicit class1=0
+      // classDef2: glyph 20 → class2=1
+      // matrix[0][1] = -100: class1=0 + class2=1 kern
+      final Uint8List subtable = _buildFormat2Subtable(
+        classDef1: <int, int>{}, // no explicit class1 assignments
+        classDef2: <int, int>{20: 1},
+        matrix: <List<int>>[
+          <int>[
+            0,
+            -100,
+          ], // class1=0: covered glyph 5 + class2=1 glyph 20 → -100
+        ],
+        coverage: <int>[5],
+      );
+      final Uint8List gposBytes = _buildGposTable(subtable: subtable);
+      final Map<int, int> result = parseGpos(BinaryReader(gposBytes), 0);
+      expect(result[(5 << 16) | 20], equals(-100));
+    });
+
+    test('glyph not in classDef2 is treated as class2=0', () {
+      // glyph 5 is class1=1
+      // classDef2 only registers glyph 20 as class2=1; glyph 7 is NOT registered → class2=0
+      // matrix[1][0] = -80: class1=1 + class2=0 kern
+      final Uint8List subtable = _buildFormat2Subtable(
+        classDef1: <int, int>{5: 1},
+        classDef2: <int, int>{20: 1},
+        matrix: <List<int>>[
+          <int>[0, 0], // class1=0: no kern
+          <int>[-80, 0], // class1=1: class2=0 → -80; class2=1 → 0
+        ],
+        coverage: <int>[5],
+      );
+      final Uint8List gposBytes = _buildGposTable(subtable: subtable);
+      // numGlyphs=10: glyphs 0–9 exist; glyph 7 is not in classDef2 → class2=0
+      final Map<int, int> result = parseGpos(
+        BinaryReader(gposBytes),
+        0,
+        numGlyphs: 10,
+      );
+      expect(result[(5 << 16) | 7], equals(-80));
+    });
+
+    test('class [0][0] pair with non-zero XAdvance is included in the map', () {
+      // glyph 3 is covered but NOT in classDef1 → class1=0
+      // no explicit classDef2 entries → all glyphs are class2=0
+      // matrix[0][0] = -50
+      final Uint8List subtable = _buildFormat2Subtable(
+        classDef1: <int, int>{},
+        classDef2: <int, int>{},
+        matrix: <List<int>>[
+          <int>[-50], // class1=0 + class2=0 → -50
+        ],
+        coverage: <int>[3],
+      );
+      final Uint8List gposBytes = _buildGposTable(subtable: subtable);
+      // numGlyphs=5: glyphs 0–4 exist, all in class2=0; glyph 3 is covered (class1=0)
+      final Map<int, int> result = parseGpos(
+        BinaryReader(gposBytes),
+        0,
+        numGlyphs: 5,
+      );
+      // glyph 3 (class1=0) + glyph 1 (class2=0) should kern at -50
+      expect(result[(3 << 16) | 1], equals(-50));
+    });
   });
 
   group('parseGpos malformed data', () {
