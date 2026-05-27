@@ -37,6 +37,12 @@ HmtxTable parseHmtx(
       offset: base,
     );
   }
+  if (numberOfHMetrics > numGlyphs) {
+    throw FontParseException(
+      'hmtx: numberOfHMetrics ($numberOfHMetrics) exceeds numGlyphs ($numGlyphs)',
+      offset: base,
+    );
+  }
   final int trailingLsbCount = numGlyphs > numberOfHMetrics
       ? numGlyphs - numberOfHMetrics
       : 0;
