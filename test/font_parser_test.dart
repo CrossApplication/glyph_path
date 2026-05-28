@@ -2011,10 +2011,10 @@ void main() {
 
   group('FontParser GSUB malformed', () {
     test(
-      'FontParser.parse throws FontParseException when GSUB table is malformed',
+      'FontParser.parse succeeds with best-effort when GSUB table is malformed',
       () {
         // Build a font with a GSUB table that is 9 bytes (too short for the 10-byte header).
-        // parseGsub throws FontParseException directly; font_parser must not swallow it.
+        // FontParser.parse must not throw; GSUB is silently disabled (ligatures off).
         final Map<String, Uint8List> tables = _buildCommonTables(
           numGlyphs: 3,
           charMappings: <(int, int)>[(0x41, 1), (0x56, 2)],
@@ -2036,9 +2036,11 @@ void main() {
           tables: tables,
           sfVersion: 0x00010000,
         );
+        expect(() => FontParser.parse(fontBytes), returnsNormally);
+        final FontParser font = FontParser.parse(fontBytes);
         expect(
-          () => FontParser.parse(fontBytes),
-          throwsA(isA<FontParseException>()),
+          () => font.generateGlyphPaths('AV', fontSize: 24.0),
+          returnsNormally,
         );
       },
     );

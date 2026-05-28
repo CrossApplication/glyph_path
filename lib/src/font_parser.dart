@@ -255,10 +255,8 @@ class FontParser {
     if (gsubEntry != null) {
       try {
         gsubTable = parseGsub(reader.slice(gsubEntry.offset, gsubEntry.length));
-      } on RangeError catch (e) {
-        throw FontParseException('GSUB parse error: $e');
-      } on ArgumentError catch (e) {
-        throw FontParseException('GSUB parse error: $e');
+      } catch (_) {
+        // Best-effort: malformed GSUB silently disables ligatures (mirrors GPOS behavior).
       }
     }
 
