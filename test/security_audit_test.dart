@@ -76,6 +76,57 @@ Uint8List _buildKernTable({required int nPairs, required int bufferNPairs}) {
   return b;
 }
 
+// Max pairs that fit within one format-0 subtable: floor((65535 - 14) / 6).
+const int _maxPairsPerSubtable = 10920;
+
+/// Builds a kern table binary with 7 format-0 subtables of [_maxPairsPerSubtable]
+/// pairs each (total = 76440), which exceeds [ResourceLimits.maxKernPairs] (65535).
+///
+/// All pairs use the same (left=1, right=2, value=10) entry so that no large
+/// intermediate Dart [List] is allocated — bytes are written directly.
+Uint8List _buildMultiSubtableKernTableForSecurity() {
+  const int nSubtables = 7;
+  const int subtableLength =
+      14 + _maxPairsPerSubtable * 6; // 65534 bytes, fits Uint16
+  const int totalBytes = 4 + nSubtables * subtableLength;
+
+  final Uint8List b = Uint8List(totalBytes);
+  final ByteData v = ByteData.sublistView(b);
+  int pos = 0;
+
+  v.setUint16(pos, 0, Endian.big);
+  pos += 2; // version
+  v.setUint16(pos, nSubtables, Endian.big);
+  pos += 2; // nTables
+
+  for (int s = 0; s < nSubtables; s++) {
+    v.setUint16(pos, 0, Endian.big);
+    pos += 2; // subtable version
+    v.setUint16(pos, subtableLength, Endian.big);
+    pos += 2; // length
+    v.setUint16(pos, 0x0001, Endian.big);
+    pos += 2; // coverage (format 0, horizontal)
+    v.setUint16(pos, _maxPairsPerSubtable, Endian.big);
+    pos += 2; // nPairs
+    v.setUint16(pos, 0, Endian.big);
+    pos += 2; // searchRange
+    v.setUint16(pos, 0, Endian.big);
+    pos += 2; // entrySelector
+    v.setUint16(pos, 0, Endian.big);
+    pos += 2; // rangeShift
+    for (int i = 0; i < _maxPairsPerSubtable; i++) {
+      v.setUint16(pos, 1, Endian.big);
+      pos += 2; // left
+      v.setUint16(pos, 2, Endian.big);
+      pos += 2; // right
+      v.setInt16(pos, 10, Endian.big);
+      pos += 2; // value
+    }
+  }
+
+  return b;
+}
+
 // ---------------------------------------------------------------------------
 
 void main() {
@@ -168,21 +219,26 @@ void main() {
       },
     );
 
+    test('kern table with 10 pairs within limit parses successfully', () {
+      final Uint8List b = _buildKernTable(nPairs: 10, bufferNPairs: 10);
+      final BinaryReader r = BinaryReader(b);
+      expect(() => parseKern(r), returnsNormally);
+    });
+
     test(
-      '[Red→Green] kern total pairs exceeding maxKernPairs throws FontParseException',
+      'kern multi-subtable fixture exceeding maxKernPairs throws FontParseException',
       () {
-        // Build a kern table with a single subtable containing 65535 valid pairs.
-        // This should be rejected once we add a cumulative limit below maxKernPairs.
-        // maxKernPairs is defined as 65535 in ResourceLimits, so this is the edge case.
-        // A subtable with bufferNPairs == nPairs == 65535 must be accepted only if
-        // 65535 <= maxKernPairs; the guard fires for any single subtable that exceeds it.
-        //
-        // We test with bufferNPairs = 10 and nPairs declared as matching to keep
-        // the test binary small while still exercising the path.
-        final Uint8List b = _buildKernTable(nPairs: 10, bufferNPairs: 10);
+        // 7 subtables × 10920 pairs = 76440 total — exceeds maxKernPairs (65535).
+        // The guard in parseKern fires when parsedPairCount reaches 65535.
+        final Uint8List b = _buildMultiSubtableKernTableForSecurity();
         final BinaryReader r = BinaryReader(b);
-        // 10 pairs is well within any reasonable limit — must succeed.
-        expect(() => parseKern(r), returnsNormally);
+        expect(
+          () => parseKern(r),
+          throwsA(isA<FontParseException>()),
+          reason:
+              'Cumulative pair count exceeding ResourceLimits.maxKernPairs '
+              '(${ResourceLimits.maxKernPairs}) must throw FontParseException',
+        );
       },
     );
   });
