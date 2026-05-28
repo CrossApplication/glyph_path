@@ -938,6 +938,35 @@ void main() {
   });
 
   // -------------------------------------------------------------------------
+  // Group: GlyphPathResult.commands lazy caching
+  // -------------------------------------------------------------------------
+  group('GlyphPathResult.commands lazy caching', () {
+    test('repeated access to commands returns identical list object', () {
+      final FontParser font = FontParser.parse(_buildCurvedFont());
+      final GlyphPathResult g = font
+          .generateGlyphPaths('A', fontSize: 24.0, normalizeToCubic: false)
+          .glyphs[0];
+      final List<PathCommand> first = g.commands;
+      final List<PathCommand> second = g.commands;
+      expect(identical(first, second), isTrue);
+    });
+
+    test('commands content equals contours flattened (regression guard)', () {
+      final FontParser font = FontParser.parse(_buildCurvedFont());
+      final GlyphPathResult g = font
+          .generateGlyphPaths('A', fontSize: 24.0, normalizeToCubic: false)
+          .glyphs[0];
+      final List<PathCommand> fromContours = <PathCommand>[
+        for (final Contour c in g.contours) ...c.commands,
+      ];
+      expect(g.commands.length, equals(fromContours.length));
+      for (int i = 0; i < fromContours.length; i++) {
+        expect(g.commands[i].runtimeType, equals(fromContours[i].runtimeType));
+      }
+    });
+  });
+
+  // -------------------------------------------------------------------------
   // Group 5: Ligature sourceText
   // -------------------------------------------------------------------------
   group('generateGlyphPaths ligature', () {

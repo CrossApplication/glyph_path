@@ -574,16 +574,15 @@ class GlyphBounds {
 class GlyphPathResult {
   /// Creates a [GlyphPathResult] from a list of [Contour]s and metrics.
   ///
-  /// [commands] is derived from [contours] at construction time.
+  /// [commands] is computed lazily on first access; construction does not
+  /// allocate the flat command list.
   GlyphPathResult({
     required this.contours,
     required this.positionX,
     required this.advanceWidth,
     required this.bounds,
     required this.sourceText,
-  }) : commands = <PathCommand>[
-         for (final Contour c in contours) ...c.commands,
-       ];
+  });
 
   /// Closed sub-paths of this glyph in glyph-local coordinates.
   ///
@@ -599,7 +598,14 @@ class GlyphPathResult {
   /// Flattened view of all contour commands in glyph-local coordinates.
   ///
   /// Equivalent to concatenating `contours.map((c) => c.commands)` in order.
-  final List<PathCommand> commands;
+  /// Computed once on first access and cached; construction does not allocate
+  /// this list.
+  late final List<PathCommand> commands = _buildCommands();
+
+  List<PathCommand> _buildCommands() {
+    if (contours.isEmpty) return const <PathCommand>[];
+    return <PathCommand>[for (final Contour c in contours) ...c.commands];
+  }
 
   /// Glyph's own horizontal advance in scaled units, excluding kerning.
   /// To obtain the kerning-adjusted cursor position for line-width calculations,
