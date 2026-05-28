@@ -1,14 +1,23 @@
 import 'dart:io';
 import 'package:glyph_path/glyph_path.dart';
 
-const String _fontPath = 'example/fonts/NotoSans-Regular.ttf';
 const String _text = 'Hello Dart';
 const double _fontSize = 48.0;
 
-void main() {
-  final File fontFile = File(_fontPath);
+void main(List<String> args) {
+  if (args.isEmpty) {
+    stderr.writeln(
+      'Usage: dart run example/01_basic_usage.dart <font.ttf>\n'
+      '  <font.ttf>  Path to a TrueType/OpenType font file.\n'
+      '              Free fonts: https://fonts.google.com  (download *.ttf)\n'
+      '                          https://notofonts.github.io',
+    );
+    exit(1);
+  }
+
+  final File fontFile = File(args[0]);
   if (!fontFile.existsSync()) {
-    stderr.writeln('Error: font not found at $_fontPath');
+    stderr.writeln('Error: font not found at ${args[0]}');
     exit(1);
   }
 
