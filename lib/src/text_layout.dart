@@ -28,7 +28,7 @@ class TextLineResult {
     this.alignmentOffset = 0.0,
   });
 
-  /// Vertical offset of this line's baseline from the top of the text block.
+  /// Vertical offset of this line's baseline relative to the first line's baseline (y=0).
   final double baselineY;
 
   /// Total advance width of this line in scaled units.
