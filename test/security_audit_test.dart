@@ -60,7 +60,7 @@ Uint8List _buildKernTable({required int nPairs, required int bufferNPairs}) {
   // Subtable header
   v.setUint16(4, 0, Endian.big); // subtable version
   v.setUint16(6, subtableLength, Endian.big); // length
-  v.setUint16(8, 0x00 << 8, Endian.big); // coverage (format 0, horizontal)
+  v.setUint16(8, 0x0001, Endian.big); // coverage (format 0, horizontal)
   // Format-0 body
   v.setUint16(10, nPairs, Endian.big); // nPairs (possibly inflated)
   v.setUint16(12, 0, Endian.big); // searchRange

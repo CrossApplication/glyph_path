@@ -52,6 +52,16 @@ Map<int, int> parseKern(BinaryReader reader) {
     }
 
     if (format == 0) {
+      // coverage low byte: bit 0 = horizontal, bit 1 = minimum values, bit 2 = cross-stream
+      final int coverageFlags = coverage & 0xFF;
+      final bool isHorizontal = (coverageFlags & 0x01) != 0;
+      final bool isMinimumValues = (coverageFlags & 0x02) != 0;
+      final bool isCrossStream = (coverageFlags & 0x04) != 0;
+      if (!isHorizontal || isMinimumValues || isCrossStream) {
+        reader.seek(subtableStart + length);
+        continue;
+      }
+
       if (length < 14) {
         throw FontParseException(
           'kern format 0 subtable too short (length=$length, need 14)',

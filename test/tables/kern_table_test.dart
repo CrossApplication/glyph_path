@@ -96,6 +96,51 @@ Uint8List _buildMultiSubtableKernTable(
   return bytes;
 }
 
+/// Builds a kern table with one subtable per entry in [subtables].
+/// Each entry is (coverage, pairs) where coverage is the full 16-bit field
+/// (high byte = format, low byte = flags).
+Uint8List _buildKernTableWithCoverages(
+  List<(int coverage, List<(int, int, int)> pairs)> subtables,
+) {
+  int totalSize = 4;
+  for (final (_, List<(int, int, int)> pairs) in subtables) {
+    totalSize += 14 + pairs.length * 6;
+  }
+  final Uint8List bytes = Uint8List(totalSize);
+  final ByteData v = ByteData.sublistView(bytes);
+  int pos = 0;
+  v.setUint16(pos, 0, Endian.big);
+  pos += 2; // table version
+  v.setUint16(pos, subtables.length, Endian.big);
+  pos += 2; // nTables
+  for (final (int coverage, List<(int, int, int)> pairs) in subtables) {
+    final int subtableLength = 14 + pairs.length * 6;
+    v.setUint16(pos, 0, Endian.big);
+    pos += 2; // subtable version
+    v.setUint16(pos, subtableLength, Endian.big);
+    pos += 2; // length
+    v.setUint16(pos, coverage, Endian.big);
+    pos += 2; // coverage
+    v.setUint16(pos, pairs.length, Endian.big);
+    pos += 2; // nPairs
+    v.setUint16(pos, 0, Endian.big);
+    pos += 2; // searchRange
+    v.setUint16(pos, 0, Endian.big);
+    pos += 2; // entrySelector
+    v.setUint16(pos, 0, Endian.big);
+    pos += 2; // rangeShift
+    for (final (int, int, int) p in pairs) {
+      v.setUint16(pos, p.$1, Endian.big);
+      pos += 2;
+      v.setUint16(pos, p.$2, Endian.big);
+      pos += 2;
+      v.setInt16(pos, p.$3, Endian.big);
+      pos += 2;
+    }
+  }
+  return bytes;
+}
+
 /// Builds a kern table with a single subtable whose coverage high-byte is [format].
 Uint8List _buildKernTableWithFormat(int format) {
   // Just the 6-byte subtable header, no body (length = 6)
@@ -255,5 +300,62 @@ void main() {
       );
       expect(result[(5 << 16) | 6], equals(-40));
     });
+
+    test('vertical subtable (bit 0 = 0) is skipped and returns empty map', () {
+      // coverage = 0x0000: format=0, bit 0=0 (vertical)
+      final Uint8List bytes = _buildKernTableWithCoverages(
+        <(int, List<(int, int, int)>)>[
+          (0x0000, <(int, int, int)>[(1, 2, -80)]),
+        ],
+      );
+      final Map<int, int> result = parseKern(BinaryReader(bytes));
+      expect(result, isEmpty);
+    });
+
+    test(
+      'minimum-values subtable (bit 1 = 1) is skipped and returns empty map',
+      () {
+        // coverage = 0x0003: format=0, bit 0=1 (horizontal), bit 1=1 (minimum values)
+        final Uint8List bytes = _buildKernTableWithCoverages(
+          <(int, List<(int, int, int)>)>[
+            (0x0003, <(int, int, int)>[(1, 2, -80)]),
+          ],
+        );
+        final Map<int, int> result = parseKern(BinaryReader(bytes));
+        expect(result, isEmpty);
+      },
+    );
+
+    test(
+      'cross-stream subtable (bit 2 = 1) is skipped and returns empty map',
+      () {
+        // coverage = 0x0005: format=0, bit 0=1 (horizontal), bit 2=1 (cross-stream)
+        final Uint8List bytes = _buildKernTableWithCoverages(
+          <(int, List<(int, int, int)>)>[
+            (0x0005, <(int, int, int)>[(1, 2, -80)]),
+          ],
+        );
+        final Map<int, int> result = parseKern(BinaryReader(bytes));
+        expect(result, isEmpty);
+      },
+    );
+
+    test(
+      'mixed horizontal and vertical subtables: only horizontal pairs returned',
+      () {
+        // Subtable 1: coverage=0x0001 (horizontal), pair (1,2,-80)
+        // Subtable 2: coverage=0x0000 (vertical), pair (3,4,50) — must be skipped
+        final Uint8List bytes = _buildKernTableWithCoverages(
+          <(int, List<(int, int, int)>)>[
+            (0x0001, <(int, int, int)>[(1, 2, -80)]),
+            (0x0000, <(int, int, int)>[(3, 4, 50)]),
+          ],
+        );
+        final Map<int, int> result = parseKern(BinaryReader(bytes));
+        expect(result[(1 << 16) | 2], equals(-80));
+        expect(result.containsKey((3 << 16) | 4), isFalse);
+        expect(result.length, equals(1));
+      },
+    );
   });
 }

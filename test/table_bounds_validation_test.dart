@@ -12,12 +12,14 @@ import 'package:glyph_path/src/tables/kern.dart';
 ///
 /// [subtableLength] is the value written into the subtable's own length field.
 /// [format]        is the high byte of the coverage field (0 = format 0).
+/// [coverageFlags] is the low byte of the coverage field (default 0x01 = horizontal).
 /// [nPairs]        is the nPairs value written into format-0 body (ignored for other formats).
 /// [bufferSize]    is the total allocation. Must be large enough for the header and at least
 ///                 the subtable header (10 bytes). Defaults to 4 + subtableLength.
 Uint8List _buildKernRaw({
   required int subtableLength,
   required int format,
+  int coverageFlags = 0x01,
   int nPairs = 0,
   int? bufferSize,
 }) {
@@ -30,7 +32,7 @@ Uint8List _buildKernRaw({
   // Subtable header (6 bytes at pos 4)
   v.setUint16(4, 0, Endian.big); // subtable version
   v.setUint16(6, subtableLength, Endian.big); // length
-  v.setUint16(8, format << 8, Endian.big); // coverage (format in high byte)
+  v.setUint16(8, (format << 8) | coverageFlags, Endian.big); // coverage
   // Format-0 body (if buffer allows)
   if (total > 10) {
     v.setUint16(10, nPairs, Endian.big); // nPairs
