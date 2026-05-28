@@ -112,6 +112,14 @@ Map<int, int> parseCmapFormat4(BinaryReader reader) {
   int totalIterations = 0;
   for (int i = 0; i < segCount; i++) {
     if (startCodes[i] == 0xFFFF) continue;
+    if (startCodes[i] > endCodes[i]) {
+      throw FontParseException(
+        'cmap format 4 segment $i has startCode '
+        '(0x${startCodes[i].toRadixString(16).toUpperCase()}) > endCode '
+        '(0x${endCodes[i].toRadixString(16).toUpperCase()}): inverted range',
+        offset: base,
+      );
+    }
     totalIterations += endCodes[i] - startCodes[i] + 1;
   }
   if (totalIterations > ResourceLimits.maxCmapIterations) {

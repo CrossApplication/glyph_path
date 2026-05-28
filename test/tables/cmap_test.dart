@@ -311,4 +311,60 @@ void main() {
       expect(result, isEmpty);
     });
   });
+
+  group('cmap format 4: inverted segment rejection', () {
+    test(
+      'single inverted segment (startCode=0x0041, endCode=0x0040) throws',
+      () {
+        final Uint8List bytes = _buildFormat4WithSegments(
+          <({int end, int start})>[
+            (start: 0x0041, end: 0x0040), // startCode > endCode: invalid
+          ],
+        );
+        expect(
+          () => parseCmapFormat4(BinaryReader(bytes)),
+          throwsA(isA<FontParseException>()),
+        );
+      },
+    );
+
+    test('multiple inverted segments: throws on first inverted segment', () {
+      final Uint8List bytes = _buildFormat4WithSegments(
+        <({int end, int start})>[
+          (start: 0x0041, end: 0x0040), // first inverted segment
+          (start: 0x0061, end: 0x0060), // second inverted segment
+        ],
+      );
+      expect(
+        () => parseCmapFormat4(BinaryReader(bytes)),
+        throwsA(isA<FontParseException>()),
+      );
+    });
+
+    test('startCode == endCode (single code point) parses normally', () {
+      final Uint8List bytes = _buildFormat4WithSegments(
+        <({int end, int start})>[
+          (start: 0x0041, end: 0x0041), // range = 1: valid single code point
+        ],
+      );
+      expect(() => parseCmapFormat4(BinaryReader(bytes)), returnsNormally);
+    });
+
+    test('inverted segment prevents bypass of cumulative iteration limit', () {
+      // Without the inverted-segment guard, the negative contribution from the
+      // inverted segment would allow the large valid segment to slip past the
+      // maxCmapIterations check. With the guard, FontParseException is thrown
+      // on the inverted segment before totalIterations is computed.
+      final Uint8List bytes = _buildFormat4WithSegments(
+        <({int end, int start})>[
+          (start: 0x0041, end: 0x0040), // inverted: would subtract from total
+          (start: 0x0000, end: 0xFFFE), // range 65535: would exceed limit alone
+        ],
+      );
+      expect(
+        () => parseCmapFormat4(BinaryReader(bytes)),
+        throwsA(isA<FontParseException>()),
+      );
+    });
+  });
 }
