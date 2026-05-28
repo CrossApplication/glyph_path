@@ -601,7 +601,9 @@ class GlyphPathResult {
   /// Equivalent to concatenating `contours.map((c) => c.commands)` in order.
   final List<PathCommand> commands;
 
-  /// Horizontal advance in scaled units, including any kerning applied before this glyph.
+  /// Glyph's own horizontal advance in scaled units, excluding kerning.
+  /// To obtain the kerning-adjusted cursor position for line-width calculations,
+  /// use [positionX] instead.
   final double advanceWidth;
 
   /// Tight axis-aligned bounding box of all coordinate and control points in [commands].
