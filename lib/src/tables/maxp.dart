@@ -24,6 +24,12 @@ MaxpTable parseMaxp(BinaryReader reader) {
     throw FontParseException('maxp table too short (< 6 bytes)', offset: base);
   }
   final int versionRaw = reader.readUint32At(base);
+  if (versionRaw != 0x00005000 && versionRaw != 0x00010000) {
+    throw FontParseException(
+      'Unknown maxp version: 0x${versionRaw.toRadixString(16).padLeft(8, '0')}',
+      offset: base,
+    );
+  }
   if (versionRaw == 0x00010000 && base + 32 > reader.length) {
     throw FontParseException(
       'maxp v1.0 table too short (< 32 bytes)',
