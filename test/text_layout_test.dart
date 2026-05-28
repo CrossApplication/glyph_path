@@ -316,6 +316,178 @@ Uint8List _buildCurvedLayoutTestFont() {
   return font;
 }
 
+// Builds a minimal TrueType font identical to _buildLayoutTestFont but with a
+// kern table containing one horizontal pair: (glyph 1 'A', glyph 0 space/notdef)
+// with the given kern value in design units.
+//
+// At fontSize=1000 (scale=1.0):
+//   measureText("A A") = 600 + kernAToSpace + 500 + 600 = 1700 + kernAToSpace
+Uint8List _buildKernTestFont(int kernAToSpace) {
+  final Map<String, Uint8List> tableData = <String, Uint8List>{};
+
+  final Uint8List head = Uint8List(54);
+  final ByteData hv = ByteData.sublistView(head);
+  hv.setUint32(0, 0x00010000, Endian.big);
+  hv.setUint32(12, 0x5F0F3CF5, Endian.big);
+  hv.setUint16(18, 1000, Endian.big);
+  hv.setInt16(50, 0, Endian.big);
+  tableData['head'] = head;
+
+  final Uint8List hhea = Uint8List(36);
+  final ByteData hhv = ByteData.sublistView(hhea);
+  hhv.setUint32(0, 0x00010000, Endian.big);
+  hhv.setInt16(4, 800, Endian.big);
+  hhv.setInt16(6, -200, Endian.big);
+  hhv.setInt16(8, 0, Endian.big);
+  hhv.setUint16(34, 2, Endian.big);
+  tableData['hhea'] = hhea;
+
+  final Uint8List maxp = Uint8List(6);
+  final ByteData mv = ByteData.sublistView(maxp);
+  mv.setUint32(0, 0x00005000, Endian.big);
+  mv.setUint16(4, 2, Endian.big);
+  tableData['maxp'] = maxp;
+
+  // cmap: U+0041 'A' → glyph 1; U+0020 space unmapped → glyph 0 (notdef)
+  {
+    const int segCount = 2;
+    const int headerSize = 14;
+    const int arraysSize = (segCount * 4 + 1) * 2;
+    const int subtableLength = headerSize + arraysSize;
+    const int cmapHeaderSize = 12;
+    final Uint8List b = Uint8List(cmapHeaderSize + subtableLength);
+    final ByteData v = ByteData.sublistView(b);
+    int pos = 0;
+    v.setUint16(pos, 0, Endian.big);
+    pos += 2;
+    v.setUint16(pos, 1, Endian.big);
+    pos += 2;
+    v.setUint16(pos, 3, Endian.big);
+    pos += 2;
+    v.setUint16(pos, 1, Endian.big);
+    pos += 2;
+    v.setUint32(pos, cmapHeaderSize, Endian.big);
+    pos += 4;
+    v.setUint16(pos, 4, Endian.big);
+    pos += 2;
+    v.setUint16(pos, subtableLength, Endian.big);
+    pos += 2;
+    v.setUint16(pos, 0, Endian.big);
+    pos += 2;
+    v.setUint16(pos, segCount * 2, Endian.big);
+    pos += 2;
+    v.setUint16(pos, 0, Endian.big);
+    pos += 2;
+    v.setUint16(pos, 0, Endian.big);
+    pos += 2;
+    v.setUint16(pos, 0, Endian.big);
+    pos += 2;
+    v.setUint16(pos, 0x0041, Endian.big);
+    pos += 2;
+    v.setUint16(pos, 0xFFFF, Endian.big);
+    pos += 2;
+    v.setUint16(pos, 0, Endian.big);
+    pos += 2;
+    v.setUint16(pos, 0x0041, Endian.big);
+    pos += 2;
+    v.setUint16(pos, 0xFFFF, Endian.big);
+    pos += 2;
+    v.setInt16(pos, 1 - 0x41, Endian.big);
+    pos += 2;
+    v.setInt16(pos, 1, Endian.big);
+    pos += 2;
+    v.setUint16(pos, 0, Endian.big);
+    pos += 2;
+    v.setUint16(pos, 0, Endian.big);
+    tableData['cmap'] = b;
+  }
+
+  // glyf: glyph 0 empty; glyph 1 = triangle (same as _buildLayoutTestFont)
+  {
+    final List<int> g = <int>[];
+    g.addAll(<int>[0x00, 0x01]);
+    g.addAll(<int>[0x00, 0x00, 0x00, 0x00]);
+    g.addAll(<int>[0x03, 0xE8, 0x03, 0xE8]);
+    g.addAll(<int>[0x00, 0x02]);
+    g.addAll(<int>[0x00, 0x00]);
+    g.addAll(<int>[0x37, 0x37, 0x37]);
+    g.addAll(<int>[0x00, 0x64, 0x64]);
+    g.addAll(<int>[0x00, 0x64, 0x00]);
+    Uint8List glyfData = Uint8List.fromList(g);
+    if (glyfData.length % 2 != 0) {
+      glyfData = Uint8List.fromList(<int>[...glyfData, 0]);
+    }
+    tableData['glyf'] = glyfData;
+
+    final Uint8List loca = Uint8List(6);
+    final ByteData lv = ByteData.sublistView(loca);
+    lv.setUint16(0, 0, Endian.big);
+    lv.setUint16(2, 0, Endian.big);
+    lv.setUint16(4, glyfData.length ~/ 2, Endian.big);
+    tableData['loca'] = loca;
+  }
+
+  final Uint8List hmtx = Uint8List(8);
+  final ByteData hmv = ByteData.sublistView(hmtx);
+  hmv.setUint16(0, 500, Endian.big);
+  hmv.setInt16(2, 0, Endian.big);
+  hmv.setUint16(4, 600, Endian.big);
+  hmv.setInt16(6, 0, Endian.big);
+  tableData['hmtx'] = hmtx;
+
+  // kern: one format-0 subtable with pair (glyph 1='A', glyph 0=space) = kernAToSpace
+  // Table header: 4 bytes; subtable: 20 bytes (6 header + 8 format0 header + 1*6 pair).
+  {
+    final Uint8List kern = Uint8List(24);
+    final ByteData kv = ByteData.sublistView(kern);
+    kv.setUint16(0, 0, Endian.big); // version
+    kv.setUint16(2, 1, Endian.big); // nTables
+    kv.setUint16(4, 0, Endian.big); // subtable version
+    kv.setUint16(6, 20, Endian.big); // subtable length
+    kv.setUint16(8, 0x0001, Endian.big); // coverage: format=0, horizontal
+    kv.setUint16(10, 1, Endian.big); // nPairs
+    kv.setUint16(12, 6, Endian.big); // searchRange
+    kv.setUint16(14, 0, Endian.big); // entrySelector
+    kv.setUint16(16, 0, Endian.big); // rangeShift
+    kv.setUint16(18, 1, Endian.big); // left glyph = 1 ('A')
+    kv.setUint16(20, 0, Endian.big); // right glyph = 0 (space/notdef)
+    kv.setInt16(22, kernAToSpace, Endian.big);
+    tableData['kern'] = kern;
+  }
+
+  final List<String> tableNames = tableData.keys.toList()..sort();
+  final int numTables = tableNames.length;
+  final int dirOffset = 12 + numTables * 16;
+  final Map<String, int> offsets = <String, int>{};
+  int cur = dirOffset;
+  for (final String name in tableNames) {
+    offsets[name] = cur;
+    cur += tableData[name]!.length;
+    if (cur % 4 != 0) cur += 4 - (cur % 4);
+  }
+  final Uint8List font = Uint8List(cur);
+  final ByteData fv = ByteData.sublistView(font);
+  fv.setUint32(0, 0x00010000, Endian.big);
+  fv.setUint16(4, numTables, Endian.big);
+  int dirPos = 12;
+  for (final String name in tableNames) {
+    final List<int> nb = name.codeUnits;
+    font[dirPos] = nb[0];
+    font[dirPos + 1] = nb[1];
+    font[dirPos + 2] = nb[2];
+    font[dirPos + 3] = nb[3];
+    fv.setUint32(dirPos + 4, 0, Endian.big);
+    fv.setUint32(dirPos + 8, offsets[name]!, Endian.big);
+    fv.setUint32(dirPos + 12, tableData[name]!.length, Endian.big);
+    dirPos += 16;
+  }
+  for (final String name in tableNames) {
+    final int off = offsets[name]!;
+    font.setRange(off, off + tableData[name]!.length, tableData[name]!);
+  }
+  return font;
+}
+
 List<double> _getYValues(List<PathCommand> commands) {
   final List<double> ys = <double>[];
   for (final PathCommand cmd in commands) {
@@ -1101,7 +1273,7 @@ void main() {
       },
     );
 
-    test('precomputedWidth of second line excludes discarded separator', () {
+    test('lineWidth of second line excludes discarded separator', () {
       final double wordWidth = font.measureText('A', fontSize: 1000.0);
       final TextLayoutResult result = layout.layout(
         'A  A',
@@ -1138,6 +1310,97 @@ void main() {
         (double acc, TextLineResult l) => acc + l.lineWidth,
       );
       expect(sumWidth, closeTo(originalWidth, 0.001));
+    });
+  });
+
+  // Cross-boundary kern: tests verify that wrap decisions and lineWidth reflect
+  // the full-string measurement (including kern pairs at token join points),
+  // not the sum of individually-measured token widths.
+  //
+  // Font: kern('A', space) = kernAToSpace design units.
+  // At fontSize=1000 (scale=1.0):
+  //   advA=600, advSpace=500, kern(space,A)=0
+  //   measureText("A A") = 600 + kernAToSpace + 500 + 0 + 600 = 1700 + kernAToSpace
+  //   sum of tokens    = 600 + 500 + 600 = 1700
+  group('cross-boundary kern pairs in word-wrap', () {
+    test('negative cross-boundary kern places word on current line when full '
+        'candidate fits within maxWidth', () {
+      // kern('A', space) = -100 → measureText("A A") = 1600
+      // sum of tokens = 1700 > maxWidth=1650, but full string = 1600 ≤ 1650
+      // → word MUST stay on the current line (not wrapped)
+      final FontParser kernFont = FontParser.parse(_buildKernTestFont(-100));
+      final TextLayout kernLayout = TextLayout(kernFont);
+      final TextLayoutResult result = kernLayout.layout(
+        'A A',
+        fontSize: 1000.0,
+        maxWidth: 1650.0,
+        kerning: true,
+      );
+      expect(result.lines, hasLength(1));
+    });
+
+    test('positive cross-boundary kern wraps word to next line when full '
+        'candidate exceeds maxWidth', () {
+      // kern('A', space) = +100 → measureText("A A") = 1800
+      // sum of tokens = 1700 ≤ maxWidth=1750, but full string = 1800 > 1750
+      // → word MUST wrap to the next line
+      final FontParser kernFont = FontParser.parse(_buildKernTestFont(100));
+      final TextLayout kernLayout = TextLayout(kernFont);
+      final TextLayoutResult result = kernLayout.layout(
+        'A A',
+        fontSize: 1000.0,
+        maxWidth: 1750.0,
+        kerning: true,
+      );
+      expect(result.lines, hasLength(2));
+    });
+
+    test(
+      'TextLineResult.lineWidth equals glyph-derived advance for wrapped line '
+      'whose font has cross-boundary kern pairs',
+      () {
+        // "A A A" with kern=-100 and maxWidth=2200:
+        //   measureText("A A A") = 2600 > 2200 → wraps after "A A"
+        //   glyph-derived width for "A A" = 1600 (kern at A→space is applied)
+        final FontParser kernFont = FontParser.parse(_buildKernTestFont(-100));
+        final TextLayout kernLayout = TextLayout(kernFont);
+        final TextLayoutResult result = kernLayout.layout(
+          'A A A',
+          fontSize: 1000.0,
+          maxWidth: 2200.0,
+          kerning: true,
+        );
+        for (final TextLineResult line in result.lines) {
+          if (line.glyphs.isEmpty) continue;
+          final double expected =
+              line.glyphs.last.positionX + line.glyphs.last.advanceWidth;
+          expect(
+            line.lineWidth,
+            closeTo(expected, 0.001),
+            reason: 'lineWidth must equal glyph-derived advance, not token-sum',
+          );
+        }
+      },
+    );
+
+    test('center alignment offset is derived from glyph-derived lineWidth, '
+        'not precomputed token-sum estimate', () {
+      // "A A A" with kern=-100, maxWidth=2200, center alignment:
+      //   line 0 = "A A" → glyph-derived lineWidth=1600, offset=(2200-1600)/2=300
+      //   OLD: lineWidth=1700 (token-sum) → offset=(2200-1700)/2=250  ← wrong
+      final FontParser kernFont = FontParser.parse(_buildKernTestFont(-100));
+      final TextLayout kernLayout = TextLayout(kernFont);
+      final TextLayoutResult result = kernLayout.layout(
+        'A A A',
+        fontSize: 1000.0,
+        maxWidth: 2200.0,
+        kerning: true,
+        alignment: TextAlign.center,
+      );
+      expect(result.lines, hasLength(greaterThanOrEqualTo(2)));
+      final TextLineResult line0 = result.lines[0];
+      expect(line0.lineWidth, closeTo(1600.0, 0.001));
+      expect(line0.alignmentOffset, closeTo((2200.0 - 1600.0) / 2, 0.001));
     });
   });
 }

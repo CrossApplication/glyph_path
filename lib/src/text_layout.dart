@@ -2,9 +2,7 @@
 import 'font_parser.dart';
 import 'path_commands.dart';
 
-// Internal record returned by _wrapParagraph.
-// precomputedWidth is non-null when the width was already measured during wrapping.
-typedef _WrappedLine = ({String text, double? precomputedWidth});
+typedef _WrappedLine = ({String text});
 
 /// Horizontal alignment for multi-line text layout.
 enum TextAlign {
@@ -154,7 +152,7 @@ class TextLayout {
           ),
         );
       } else {
-        wrappedLines.add((text: para, precomputedWidth: null));
+        wrappedLines.add((text: para));
       }
     }
 
@@ -177,12 +175,10 @@ class TextLayout {
             )
             .glyphs;
         lineGlyphs.add(glyphs);
-        // Use precomputed width when available to avoid re-deriving from glyph data.
         lineWidths.add(
-          wrapped.precomputedWidth ??
-              (glyphs.isEmpty
-                  ? 0.0
-                  : glyphs.last.positionX + glyphs.last.advanceWidth),
+          glyphs.isEmpty
+              ? 0.0
+              : glyphs.last.positionX + glyphs.last.advanceWidth,
         );
       }
     }
@@ -235,7 +231,7 @@ class TextLayout {
     required bool kerning,
     required bool ligatures,
   }) {
-    if (para.isEmpty) return <_WrappedLine>[(text: '', precomputedWidth: 0.0)];
+    if (para.isEmpty) return <_WrappedLine>[(text: '')];
 
     final List<String> tokens = RegExp(
       r'(\s+|\S+)',
@@ -243,60 +239,43 @@ class TextLayout {
 
     final List<_WrappedLine> lines = <_WrappedLine>[];
     final StringBuffer currentLine = StringBuffer();
-    double currentWidth = 0.0;
 
     // Whitespace token waiting to be prepended when the next word is placed.
     String? pendingSpace;
-    double pendingSpaceWidth = 0.0;
 
     for (final String token in tokens) {
       final bool isWhitespace = token.trimLeft().isEmpty;
 
       if (isWhitespace) {
-        final double tokenWidth = _font.measureText(
-          token,
-          fontSize: fontSize,
-          kerning: false,
-          ligatures: false,
-        );
         if (currentLine.isEmpty) {
           // Leading whitespace: write directly so it anchors the line.
           currentLine.write(token);
-          currentWidth += tokenWidth;
         } else {
           pendingSpace = token;
-          pendingSpaceWidth = tokenWidth;
         }
       } else {
-        final double wordWidth = _font.measureText(
-          token,
-          fontSize: fontSize,
-          kerning: kerning,
-          ligatures: ligatures,
-        );
         if (currentLine.isEmpty) {
           currentLine.write(token);
-          currentWidth = wordWidth;
         } else {
-          final double spaceW = pendingSpace != null ? pendingSpaceWidth : 0.0;
-          if (currentWidth + spaceW + wordWidth > maxWidth) {
-            lines.add((
-              text: currentLine.toString(),
-              precomputedWidth: currentWidth,
-            ));
+          final String candidateString =
+              currentLine.toString() + (pendingSpace ?? '') + token;
+          final double candidateWidth = _font.measureText(
+            candidateString,
+            fontSize: fontSize,
+            kerning: kerning,
+            ligatures: ligatures,
+          );
+          if (candidateWidth > maxWidth) {
+            lines.add((text: currentLine.toString()));
             currentLine.clear();
             pendingSpace = null;
-            pendingSpaceWidth = 0.0;
             currentLine.write(token);
-            currentWidth = wordWidth;
           } else {
             if (pendingSpace != null) {
               currentLine.write(pendingSpace);
               pendingSpace = null;
-              pendingSpaceWidth = 0.0;
             }
             currentLine.write(token);
-            currentWidth += spaceW + wordWidth;
           }
         }
       }
@@ -305,9 +284,8 @@ class TextLayout {
     // Flush any trailing whitespace token before closing the last line.
     if (pendingSpace != null) {
       currentLine.write(pendingSpace);
-      currentWidth += pendingSpaceWidth;
     }
-    lines.add((text: currentLine.toString(), precomputedWidth: currentWidth));
+    lines.add((text: currentLine.toString()));
     return lines;
   }
 }
