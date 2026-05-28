@@ -6,6 +6,35 @@ import 'package:glyph_path/src/font_header.dart';
 import 'package:glyph_path/src/tables/hmtx.dart';
 
 void main() {
+  group('advanceWidthForGlyph out-of-range fallback', () {
+    late HmtxTable hmtx;
+
+    setUp(() {
+      // 3 glyphs: notdef=100, glyph1=200, glyph2=300
+      hmtx = HmtxTable(
+        advanceWidths: <int>[100, 200, 300],
+        leftSideBearings: <int>[0, 0, 0],
+      );
+    });
+
+    test('1.1 in-range glyph ID returns its own advance width', () {
+      expect(hmtx.advanceWidthForGlyph(0), equals(100));
+      expect(hmtx.advanceWidthForGlyph(1), equals(200));
+      expect(hmtx.advanceWidthForGlyph(2), equals(300));
+    });
+
+    test(
+      '1.2 glyph ID equal to advanceWidths.length returns advanceWidths[0]',
+      () {
+        expect(hmtx.advanceWidthForGlyph(3), equals(100));
+      },
+    );
+
+    test('1.3 large out-of-range glyph ID returns advanceWidths[0]', () {
+      expect(hmtx.advanceWidthForGlyph(9999), equals(100));
+    });
+  });
+
   group('parseHmtx numberOfHMetrics bounds', () {
     test(
       'throws FontParseException when numberOfHMetrics exceeds numGlyphs',
