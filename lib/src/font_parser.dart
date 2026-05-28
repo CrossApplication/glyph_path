@@ -72,9 +72,6 @@ class FontParser {
        _glyfData = glyfData,
        _cffFont = cffFont,
        _glyphCache = SimpleLRUCache<int, List<PathCommand>>(maxCacheSize),
-       _scaledCache = SimpleLRUCache<(int, double), List<PathCommand>>(
-         maxCacheSize,
-       ),
        _shapeCache = SimpleLRUCache<(int, double, bool), _GlyphShape>(
          maxCacheSize,
        );
@@ -89,10 +86,6 @@ class FontParser {
   // Bounded by maxCacheSize with LRU eviction.
   final SimpleLRUCache<int, List<PathCommand>> _glyphCache;
 
-  // Scaled path cache: maps (glyphId, scale) → offset-free scaled commands.
-  // Bounded by maxCacheSize with LRU eviction.
-  final SimpleLRUCache<(int, double), List<PathCommand>> _scaledCache;
-
   // Shape cache: maps (glyphId, scale, normalizeToCubic) → _GlyphShape.
   // Bounded by maxCacheSize with LRU eviction.
   final SimpleLRUCache<(int, double, bool), _GlyphShape> _shapeCache;
@@ -105,12 +98,6 @@ class FontParser {
 
   /// Resets [debugScaleOffsetCallCount] to zero.
   void resetDebugScaleOffsetCallCount() => _debugScaleOffsetCallCount = 0;
-
-  /// Returns the number of distinct scales cached for [glyphId] in the scaled path cache.
-  int debugScaledCacheScaleCount(int glyphId) => _scaledCache
-      .getKeys()
-      .where(((int, double) key) => key.$1 == glyphId)
-      .length;
 
   /// Number of shape cache hits since this instance was created (or since the last reset).
   int get debugShapeCacheHitCount => _debugShapeCacheHitCount;
@@ -151,8 +138,8 @@ class FontParser {
   /// unsupported, a required table is missing, or neither outline format is present.
   ///
   /// [maxCacheSize] sets the maximum number of entries for each internal LRU cache
-  /// (`_glyphCache`, `_scaledCache`, `_shapeCache`). Defaults to 256. Entries are
-  /// evicted in least-recently-used order when the limit is reached.
+  /// (`_glyphCache`, `_shapeCache`). Defaults to 256. Entries are evicted in
+  /// least-recently-used order when the limit is reached.
   static FontParser parse(Uint8List fontBytes, {int maxCacheSize = 256}) {
     if (fontBytes.length < 12) {
       throw FontParseException(
@@ -587,13 +574,10 @@ class FontParser {
         contours = cached.contours;
         bounds = cached.bounds;
       } else {
-        final List<PathCommand> rawCommands = <PathCommand>[];
-        _appendGlyphCommands(
-          rawCommands,
+        final List<PathCommand> rawCommands = _buildRawScaledCommands(
           glyphId,
-          0.0, // glyph-local: origin at (0,0), no cursor offset
           scale,
-          reader: sharedReader,
+          sharedReader,
         );
 
         final _GlyphShape built = _buildGlyphShape(
@@ -840,25 +824,16 @@ class FontParser {
     return result;
   }
 
-  void _appendGlyphCommands(
-    List<PathCommand> commands,
+  List<PathCommand> _buildRawScaledCommands(
     int glyphId,
-    double offsetX,
-    double scale, {
+    double scale,
     BinaryReader? reader,
-  }) {
-    if (glyphId >= _numGlyphs) return;
+  ) {
+    if (glyphId >= _numGlyphs) return const <PathCommand>[];
 
     final CffFont? cff = _cffFont;
     if (cff != null) {
-      // CFF path: interpret Type 2 charstring
-      if (glyphId >= cff.charstrings.length) return;
-
-      final List<PathCommand>? scaledCmds = _scaledCache.get((glyphId, scale));
-      if (scaledCmds != null) {
-        commands.addAll(_applyOffsetX(scaledCmds, offsetX));
-        return;
-      }
+      if (glyphId >= cff.charstrings.length) return const <PathCommand>[];
 
       List<PathCommand> fontUnitCmds;
       final List<PathCommand>? cachedFontUnit = _glyphCache.get(glyphId);
@@ -877,53 +852,26 @@ class FontParser {
         );
         _glyphCache.set(glyphId, fontUnitCmds);
       }
-
-      final List<PathCommand> offsetFreeScaled = _applyScaleOffset(
-        fontUnitCmds,
-        scale,
-        0.0,
-      );
-      _scaledCache.set((glyphId, scale), offsetFreeScaled);
-      commands.addAll(_applyOffsetX(offsetFreeScaled, offsetX));
+      return _applyScaleOffset(fontUnitCmds, scale, 0.0);
     } else {
-      // TrueType path
-      _appendTrueTypeGlyphCommands(commands, glyphId, offsetX, scale, reader!);
+      final List<PathCommand> cmds = <PathCommand>[];
+      _renderTrueTypeGlyph(
+        commands: cmds,
+        reader: reader!,
+        glyphId: glyphId,
+        offsetX: 0.0,
+        scale: scale,
+        a: 1.0,
+        b: 0.0,
+        c: 0.0,
+        d: 1.0,
+        dx: 0.0,
+        dy: 0.0,
+        visited: <int>{},
+        depth: 0,
+      );
+      return cmds;
     }
-  }
-
-  void _appendTrueTypeGlyphCommands(
-    List<PathCommand> commands,
-    int glyphId,
-    double offsetX,
-    double scale,
-    BinaryReader reader, {
-    int depth = 0,
-  }) {
-    final List<PathCommand>? scaledCmds = _scaledCache.get((glyphId, scale));
-    if (scaledCmds != null) {
-      commands.addAll(_applyOffsetX(scaledCmds, offsetX));
-      return;
-    }
-
-    final List<PathCommand> offsetFreeCmds = <PathCommand>[];
-    _renderTrueTypeGlyph(
-      commands: offsetFreeCmds,
-      reader: reader,
-      glyphId: glyphId,
-      offsetX: 0.0,
-      scale: scale,
-      a: 1.0,
-      b: 0.0,
-      c: 0.0,
-      d: 1.0,
-      dx: 0.0,
-      dy: 0.0,
-      visited: <int>{},
-      depth: depth,
-    );
-
-    _scaledCache.set((glyphId, scale), offsetFreeCmds);
-    commands.addAll(_applyOffsetX(offsetFreeCmds, offsetX));
   }
 
   void _renderTrueTypeGlyph({
@@ -1063,11 +1011,6 @@ class FontParser {
   // Transforms font-unit commands to render coordinates.
   // Applies composite matrix (a,b,c,d,dx,dy) followed by scale and offsetX.
   // For CFF (no matrix) call with defaults; for TrueType pass the component matrix.
-  List<PathCommand> _applyOffsetX(List<PathCommand> cmds, double offsetX) {
-    if (offsetX == 0.0) return cmds;
-    return cmds.translate(offsetX);
-  }
-
   List<PathCommand> _applyScaleOffset(
     List<PathCommand> cmds,
     double scale,

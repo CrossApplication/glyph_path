@@ -1683,26 +1683,26 @@ void main() {
     );
   });
 
-  group('Scaled path command cache', () {
+  group('Shape cache after _scaledCache removal', () {
     test(
-      '2.1 second generateGlyphPaths call at same fontSize does not re-invoke _applyScaleOffset for cached glyphs',
+      '2.1 second generateGlyphPaths call at same fontSize does not re-invoke _applyScaleOffset',
       () {
         final FontParser font = FontParser.parse(_buildMinimalFont());
         font.generateGlyphPaths(
           'A',
           fontSize: 24.0,
-        ); // cold render: populates scaled cache
+        ); // cold render: populates shape cache
         font.resetDebugScaleOffsetCallCount();
         font.generateGlyphPaths(
           'A',
           fontSize: 24.0,
-        ); // warm render: should hit scaled cache
+        ); // warm render: shape cache hit, no scaling
         expect(font.debugScaleOffsetCallCount, equals(0));
       },
     );
 
     test(
-      '2.2 scaled cache output is numerically identical to direct render output',
+      '2.2 repeated generateGlyphPaths at same fontSize produces numerically identical output',
       () {
         final FontParser font = FontParser.parse(_buildMinimalFont());
         final TextPathResult first = font.generateGlyphPaths(
@@ -1726,23 +1726,6 @@ void main() {
             expect(a.y, closeTo(b.y, 0.0001));
           }
         }
-      },
-    );
-
-    test(
-      '2.3 different fontSize values produce separate scaled cache entries',
-      () {
-        final FontParser font = FontParser.parse(_buildMinimalFont());
-        font.generateGlyphPaths(
-          'A',
-          fontSize: 12.0,
-        ); // stores entry for scale=0.012
-        font.generateGlyphPaths(
-          'A',
-          fontSize: 24.0,
-        ); // stores entry for scale=0.024
-        // glyph 1 ('A') should have two independent scale entries
-        expect(font.debugScaledCacheScaleCount(1), equals(2));
       },
     );
   });

@@ -259,22 +259,6 @@ void main() {
     );
   });
 
-  group('Bounded scaled-path cache: _scaledCache size limit', () {
-    test(
-      'rendering one glyph at 3 font sizes with maxCacheSize:2 keeps at most 2 scale entries',
-      () {
-        final FontParser font = FontParser.parse(
-          _buildSingleGlyphFont(),
-          maxCacheSize: 2,
-        );
-        font.generateGlyphPaths('A', fontSize: 12.0);
-        font.generateGlyphPaths('A', fontSize: 24.0);
-        font.generateGlyphPaths('A', fontSize: 36.0);
-        expect(font.debugScaledCacheScaleCount(1), lessThanOrEqualTo(2));
-      },
-    );
-  });
-
   group('Bounded shape cache: _shapeCache size limit', () {
     test(
       'rendering one glyph with 3 (scale, normalizeToCubic) combos keeps at most 2 shape entries',
