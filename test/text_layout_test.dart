@@ -1403,4 +1403,71 @@ void main() {
       expect(line0.alignmentOffset, closeTo((2200.0 - 1600.0) / 2, 0.001));
     });
   });
+
+  // Correctness pin: 50-word paragraph wrap result must survive the refactoring.
+  // At fontSize=1000: 'A'=600, ' '=500, no kern.
+  // 'A A A A' = 3900 ≤ 4000; 'A A A A A' = 5000 > 4000 → 4 words per line.
+  // 50 words / 4 = 12 full lines + 1 line of 2 = 13 lines total.
+  group('incremental wrap equivalence — 50-word paragraph', () {
+    test('line count matches expected value before and after refactoring', () {
+      final TextLayout testLayout = TextLayout(
+        FontParser.parse(_buildLayoutTestFont()),
+      );
+      final String para = List<String>.filled(50, 'A').join(' ');
+      final TextLayoutResult result = testLayout.layout(
+        para,
+        fontSize: 1000.0,
+        maxWidth: 4000.0,
+      );
+      expect(result.lines, hasLength(13));
+    });
+
+    test('all line widths match glyph-derived advance', () {
+      final TextLayout testLayout = TextLayout(
+        FontParser.parse(_buildLayoutTestFont()),
+      );
+      final String para = List<String>.filled(50, 'A').join(' ');
+      final TextLayoutResult result = testLayout.layout(
+        para,
+        fontSize: 1000.0,
+        maxWidth: 4000.0,
+      );
+      for (final TextLineResult line in result.lines) {
+        if (line.glyphs.isEmpty) continue;
+        final double expected =
+            line.glyphs.last.positionX + line.glyphs.last.advanceWidth;
+        expect(line.lineWidth, closeTo(expected, 0.001));
+      }
+    });
+  });
+
+  // Red test: verifies that measureText is NOT called with the full accumulated
+  // candidate string during word wrap. With full-string approach, candidate
+  // strings grow up to 7 chars ('A A A A') for 4-words-per-line layout.
+  // After incremental refactoring, all _measure calls use ≤ 2 chars
+  // (individual tokens and 2-char boundary pairs).
+  group('incremental wrap measurement pattern', () {
+    test(
+      'measureText is not called with strings longer than 2 chars during wrap',
+      () {
+        final TextLayout spyLayout = TextLayout(
+          FontParser.parse(_buildLayoutTestFont()),
+        );
+        final List<int> callLengths = <int>[];
+        spyLayout.debugMeasureHook = (String text) =>
+            callLengths.add(text.length);
+
+        final String para = List<String>.filled(50, 'A').join(' ');
+        spyLayout.layout(para, fontSize: 1000.0, maxWidth: 4000.0);
+
+        // Incremental approach: only tokens (1 char) and boundary pairs (2 chars).
+        // Full-string approach: candidate strings up to 7 chars. → Red before refactor.
+        expect(
+          callLengths.where((int l) => l > 2),
+          isEmpty,
+          reason: 'measureText must not be called with the full candidate line',
+        );
+      },
+    );
+  });
 }

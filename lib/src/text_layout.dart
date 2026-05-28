@@ -1,4 +1,6 @@
 /// Multi-line text layout engine for the glyph_path package.
+import 'package:meta/meta.dart';
+
 import 'font_parser.dart';
 import 'path_commands.dart';
 
@@ -110,6 +112,11 @@ class TextLayout {
   /// Creates a [TextLayout] that uses a [FontParser] for glyph metrics and path data.
   TextLayout(this._font);
   final FontParser _font;
+
+  /// Called with each string passed to [FontParser.measureText] during word wrap.
+  /// Null in production; set in tests to observe measurement call patterns.
+  @visibleForTesting
+  void Function(String text)? debugMeasureHook;
 
   /// Lays out [text] and returns a [TextLayoutResult] with per-line path data.
   ///
@@ -240,6 +247,11 @@ class TextLayout {
     final List<_WrappedLine> lines = <_WrappedLine>[];
     final StringBuffer currentLine = StringBuffer();
 
+    // Incremental width tracking: avoids remeasuring the full accumulated line.
+    double currentWidth = 0.0;
+    String?
+    lastChar; // last character of currentLine content (for boundary kern)
+
     // Whitespace token waiting to be prepended when the next word is placed.
     String? pendingSpace;
 
@@ -250,32 +262,58 @@ class TextLayout {
         if (currentLine.isEmpty) {
           // Leading whitespace: write directly so it anchors the line.
           currentLine.write(token);
+          currentWidth = _measure(
+            token,
+            fontSize: fontSize,
+            kerning: kerning,
+            ligatures: ligatures,
+          );
+          lastChar = String.fromCharCode(token.runes.last);
         } else {
           pendingSpace = token;
         }
       } else {
         if (currentLine.isEmpty) {
+          // First word on a fresh line (no leading whitespace).
           currentLine.write(token);
-        } else {
-          final String candidateString =
-              currentLine.toString() + (pendingSpace ?? '') + token;
-          final double candidateWidth = _font.measureText(
-            candidateString,
+          currentWidth = _measure(
+            token,
             fontSize: fontSize,
             kerning: kerning,
             ligatures: ligatures,
           );
-          if (candidateWidth > maxWidth) {
+          lastChar = String.fromCharCode(token.runes.last);
+        } else {
+          final double delta = _measureDelta(
+            lastChar,
+            pendingSpace,
+            token,
+            fontSize: fontSize,
+            kerning: kerning,
+            ligatures: ligatures,
+          );
+          if (currentWidth + delta > maxWidth) {
+            // Line break: discard pending separator and start new line.
             lines.add((text: currentLine.toString()));
             currentLine.clear();
             pendingSpace = null;
             currentLine.write(token);
+            currentWidth = _measure(
+              token,
+              fontSize: fontSize,
+              kerning: kerning,
+              ligatures: ligatures,
+            );
+            lastChar = String.fromCharCode(token.runes.last);
           } else {
+            // Place word on current line.
             if (pendingSpace != null) {
               currentLine.write(pendingSpace);
               pendingSpace = null;
             }
             currentLine.write(token);
+            currentWidth += delta;
+            lastChar = String.fromCharCode(token.runes.last);
           }
         }
       }
@@ -287,5 +325,100 @@ class TextLayout {
     }
     lines.add((text: currentLine.toString()));
     return lines;
+  }
+
+  double _measure(
+    String text, {
+    required double fontSize,
+    required bool kerning,
+    required bool ligatures,
+  }) {
+    debugMeasureHook?.call(text);
+    return _font.measureText(
+      text,
+      fontSize: fontSize,
+      kerning: kerning,
+      ligatures: ligatures,
+    );
+  }
+
+  // Computes kern(a, b) = measure(ab) - measure(a) - measure(b).
+  double _kernBetween(
+    String a,
+    String b, {
+    required double fontSize,
+    required bool ligatures,
+  }) {
+    return _measure(
+          a + b,
+          fontSize: fontSize,
+          kerning: true,
+          ligatures: ligatures,
+        ) -
+        _measure(a, fontSize: fontSize, kerning: true, ligatures: ligatures) -
+        _measure(b, fontSize: fontSize, kerning: true, ligatures: ligatures);
+  }
+
+  // Width delta for adding (spaceToken, wordToken) to a line ending with lastChar.
+  // spaceToken may be null (word follows immediately with no pending space).
+  double _measureDelta(
+    String? lastChar,
+    String? spaceToken,
+    String wordToken, {
+    required double fontSize,
+    required bool kerning,
+    required bool ligatures,
+  }) {
+    double delta = 0.0;
+    if (spaceToken != null && spaceToken.isNotEmpty) {
+      delta += _measure(
+        spaceToken,
+        fontSize: fontSize,
+        kerning: kerning,
+        ligatures: ligatures,
+      );
+      if (kerning) {
+        if (lastChar != null) {
+          final String firstSpaceChar = String.fromCharCode(
+            spaceToken.runes.first,
+          );
+          delta += _kernBetween(
+            lastChar,
+            firstSpaceChar,
+            fontSize: fontSize,
+            ligatures: ligatures,
+          );
+        }
+        if (wordToken.isNotEmpty) {
+          final String lastSpaceChar = String.fromCharCode(
+            spaceToken.runes.last,
+          );
+          final String firstWordChar = String.fromCharCode(
+            wordToken.runes.first,
+          );
+          delta += _kernBetween(
+            lastSpaceChar,
+            firstWordChar,
+            fontSize: fontSize,
+            ligatures: ligatures,
+          );
+        }
+      }
+    } else if (kerning && lastChar != null && wordToken.isNotEmpty) {
+      final String firstWordChar = String.fromCharCode(wordToken.runes.first);
+      delta += _kernBetween(
+        lastChar,
+        firstWordChar,
+        fontSize: fontSize,
+        ligatures: ligatures,
+      );
+    }
+    delta += _measure(
+      wordToken,
+      fontSize: fontSize,
+      kerning: kerning,
+      ligatures: ligatures,
+    );
+    return delta;
   }
 }
