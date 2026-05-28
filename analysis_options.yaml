@@ -3,6 +3,7 @@
 analyzer:
   exclude:
     - example/06_flutter_canvas.dart
+    - lib/src/exporters/ui_path_exporter.dart
 
 linter:
   rules:
