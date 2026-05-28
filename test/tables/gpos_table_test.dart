@@ -615,6 +615,70 @@ void main() {
     });
   });
 
+  group('parseGpos security limits', () {
+    test(
+      'throws FontParseException when Format 1 pair count exceeds maxGposPairs',
+      () {
+        // 256 left glyphs all pointing to one shared PairSet of 256 pairs.
+        // Total pairs counted = 256×256 = 65536 > maxGposPairs (65535).
+        // All PairSetOffsets are identical and small enough to fit in uint16.
+        const int numLeft = 256;
+        const int numRight = 256;
+        const int headerSize = 10 + numLeft * 2; // 522
+        const int coverageRelOff = headerSize; // 522
+        const int coverageSize = 4 + numLeft * 2; // 516
+        const int pairSetRelOff = headerSize + coverageSize; // 1038
+        const int pairSetSize = 2 + numRight * 4; // 1026
+        const int totalSubtableSize = pairSetRelOff + pairSetSize; // 2064
+
+        final Uint8List subtable = Uint8List(totalSubtableSize);
+        final ByteData v = ByteData.sublistView(subtable);
+        int pos = 0;
+
+        v.setUint16(pos, 1, Endian.big);
+        pos += 2; // PosFormat = 1
+        v.setUint16(pos, coverageRelOff, Endian.big);
+        pos += 2; // CoverageOffset
+        v.setUint16(pos, 0x0004, Endian.big);
+        pos += 2; // ValueFormat1 (XAdvance only)
+        v.setUint16(pos, 0, Endian.big);
+        pos += 2; // ValueFormat2
+        v.setUint16(pos, numLeft, Endian.big);
+        pos += 2; // PairSetCount
+        for (int i = 0; i < numLeft; i++) {
+          v.setUint16(pos, pairSetRelOff, Endian.big);
+          pos += 2; // all 256 left glyphs share one PairSet
+        }
+
+        // Coverage Format 1: glyph IDs 1..numLeft
+        v.setUint16(pos, 1, Endian.big);
+        pos += 2;
+        v.setUint16(pos, numLeft, Endian.big);
+        pos += 2;
+        for (int g = 1; g <= numLeft; g++) {
+          v.setUint16(pos, g, Endian.big);
+          pos += 2;
+        }
+
+        // Single shared PairSet: numRight pairs with non-zero xAdvance
+        v.setUint16(pos, numRight, Endian.big);
+        pos += 2;
+        for (int r = 1; r <= numRight; r++) {
+          v.setUint16(pos, r, Endian.big);
+          pos += 2;
+          v.setInt16(pos, -10, Endian.big);
+          pos += 2;
+        }
+
+        final Uint8List gposBytes = _buildGposTable(subtable: subtable);
+        expect(
+          () => parseGpos(BinaryReader(gposBytes)),
+          throwsA(isA<FontParseException>()),
+        );
+      },
+    );
+  });
+
   group('parseGpos edge cases', () {
     test('returns empty map when kern feature is absent', () {
       final Uint8List subtable = _buildFormat1Subtable(<(int, int, int)>[

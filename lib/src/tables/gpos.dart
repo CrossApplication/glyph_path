@@ -23,6 +23,7 @@ Map<int, int> parseGpos(BinaryReader reader, {int numGlyphs = 0}) {
 
 Map<int, int> _parseGposInternal(BinaryReader reader, {int numGlyphs = 0}) {
   final Map<int, int> result = <int, int>{};
+  final List<int> pairCounter = <int>[0];
 
   reader.seek(0);
   reader.readUint16(); // majorVersion
@@ -99,9 +100,15 @@ Map<int, int> _parseGposInternal(BinaryReader reader, {int numGlyphs = 0}) {
       reader.seek(subtableBase);
       final int posFormat = reader.readUint16();
       if (posFormat == 1) {
-        _parsePairPosFormat1(reader, subtableBase, result);
+        _parsePairPosFormat1(reader, subtableBase, result, pairCounter);
       } else if (posFormat == 2) {
-        _parsePairPosFormat2(reader, subtableBase, result, numGlyphs);
+        _parsePairPosFormat2(
+          reader,
+          subtableBase,
+          result,
+          numGlyphs,
+          pairCounter,
+        );
       }
     }
   }
@@ -113,6 +120,7 @@ void _parsePairPosFormat1(
   BinaryReader reader,
   int subtableBase,
   Map<int, int> result,
+  List<int> pairCounter,
 ) {
   // reader is positioned at subtableBase + 2 (PosFormat already consumed).
   final int coverageOffset = reader.readUint16();
@@ -137,6 +145,13 @@ void _parsePairPosFormat1(
       final int xAdvance = _readXAdvance(reader, valueFormat1);
       _skipValueRecord(reader, valueFormat2);
       if (xAdvance != 0) {
+        pairCounter[0]++;
+        if (pairCounter[0] > ResourceLimits.maxGposPairs) {
+          throw FontParseException(
+            'GPOS PairPos Format 1 exceeds maxGposPairs limit '
+            '(${ResourceLimits.maxGposPairs})',
+          );
+        }
         result[(leftGlyphs[i] << 16) | rightGlyphId] = xAdvance;
       }
     }
@@ -148,6 +163,7 @@ void _parsePairPosFormat2(
   int subtableBase,
   Map<int, int> result,
   int numGlyphs,
+  List<int> pairCounter,
 ) {
   // reader is positioned at subtableBase + 2 (PosFormat already consumed).
   final int coverageOffset = reader.readUint16();
@@ -213,7 +229,6 @@ void _parsePairPosFormat2(
   }
 
   // Scan the matrix and emit non-zero pairs.
-  int pairCount = 0;
   reader.seek(matrixBase);
   for (int c1 = 0; c1 < class1Count; c1++) {
     for (int c2 = 0; c2 < class2Count; c2++) {
@@ -224,8 +239,8 @@ void _parsePairPosFormat2(
         final List<int> rightGlyphs = class2ToGlyphs[c2] ?? <int>[];
         for (final int lg in leftGlyphs) {
           for (final int rg in rightGlyphs) {
-            pairCount++;
-            if (pairCount > ResourceLimits.maxGposPairs) {
+            pairCounter[0]++;
+            if (pairCounter[0] > ResourceLimits.maxGposPairs) {
               throw FontParseException(
                 'GPOS PairPos Format 2 exceeds maxGposPairs limit '
                 '(${ResourceLimits.maxGposPairs})',
