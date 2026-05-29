@@ -34,5 +34,17 @@ void main() {
     test('maxGposPairs is 65535', () {
       expect(ResourceLimits.maxGposPairs, equals(65535));
     });
+
+    test('maxCffSubrDepth is 10', () {
+      expect(ResourceLimits.maxCffSubrDepth, equals(10));
+    });
+
+    test('maxCffStackDepth is 513', () {
+      expect(ResourceLimits.maxCffStackDepth, equals(513));
+    });
+
+    test('maxClassDefEntries is 65535', () {
+      expect(ResourceLimits.maxClassDefEntries, equals(65535));
+    });
   });
 }

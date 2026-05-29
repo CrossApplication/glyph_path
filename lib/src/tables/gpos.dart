@@ -179,10 +179,12 @@ void _parsePairPosFormat2(
   final Map<int, int> classDef1 = _parseClassDef(
     reader,
     subtableBase + classDef1Offset,
+    maxEntries: ResourceLimits.maxClassDefEntries,
   );
   final Map<int, int> classDef2 = _parseClassDef(
     reader,
     subtableBase + classDef2Offset,
+    maxEntries: ResourceLimits.maxClassDefEntries,
   );
   final Set<int> coveredGlyphs = _parseCoverageOrdered(
     reader,
@@ -281,7 +283,14 @@ List<int> _parseCoverageOrdered(BinaryReader reader, int coverageOffset) {
 ///
 /// Only glyph IDs with an explicit class assignment are included;
 /// unclassified glyphs (class 0) are not enumerated.
-Map<int, int> _parseClassDef(BinaryReader reader, int classDefOffset) {
+///
+/// Throws [FontParseException] if the cumulative entry count from Format 2
+/// range expansion exceeds [maxEntries].
+Map<int, int> _parseClassDef(
+  BinaryReader reader,
+  int classDefOffset, {
+  int maxEntries = ResourceLimits.maxClassDefEntries,
+}) {
   reader.seek(classDefOffset);
   final int format = reader.readUint16();
   final Map<int, int> result = <int, int>{};
@@ -294,12 +303,19 @@ Map<int, int> _parseClassDef(BinaryReader reader, int classDefOffset) {
     }
   } else if (format == 2) {
     final int rangeCount = reader.readUint16();
+    int entryCount = 0;
     for (int i = 0; i < rangeCount; i++) {
       final int start = reader.readUint16();
       final int end = reader.readUint16();
       final int cls = reader.readUint16();
       if (cls != 0) {
         for (int g = start; g <= end; g++) {
+          entryCount++;
+          if (entryCount > maxEntries) {
+            throw FontParseException(
+              'GPOS ClassDef Format 2 entry count limit ($maxEntries) exceeded',
+            );
+          }
           result[g] = cls;
         }
       }

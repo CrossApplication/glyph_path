@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import '../binary_reader.dart';
 import '../font_header.dart';
 import '../path_commands.dart';
+import '../resource_limits.dart';
 
 const int _kFdArrayKey = 36; // escape key for FDArray in Top DICT
 const int _kFdSelectKey = 37; // escape key for FDSelect in Top DICT
@@ -605,6 +606,7 @@ void _interpretCs(
   _State state, {
   required int defaultWidthX,
   required int nominalWidthX,
+  int depth = 0,
 }) {
   final List<double> stack = <double>[];
   int i = 0;
@@ -640,6 +642,12 @@ void _interpretCs(
           'requires 2 more bytes but only ${cs.length - i - 1} remain',
         );
       }
+      if (stack.length >= ResourceLimits.maxCffStackDepth) {
+        throw FontParseException(
+          'CFF charstring stack depth limit '
+          '(${ResourceLimits.maxCffStackDepth}) exceeded at position $i',
+        );
+      }
       final int v = ((cs[i + 1] << 8) | cs[i + 2]).toSigned(16);
       stack.add(v.toDouble());
       i += 3;
@@ -652,12 +660,24 @@ void _interpretCs(
           'requires 4 more bytes but only ${cs.length - i - 1} remain',
         );
       }
+      if (stack.length >= ResourceLimits.maxCffStackDepth) {
+        throw FontParseException(
+          'CFF charstring stack depth limit '
+          '(${ResourceLimits.maxCffStackDepth}) exceeded at position $i',
+        );
+      }
       final int hi = (cs[i + 1] << 8) | cs[i + 2];
       final int lo = (cs[i + 3] << 8) | cs[i + 4];
       stack.add(hi.toDouble() + lo / 65536.0);
       i += 5;
       continue;
     } else if (b >= 32 && b <= 246) {
+      if (stack.length >= ResourceLimits.maxCffStackDepth) {
+        throw FontParseException(
+          'CFF charstring stack depth limit '
+          '(${ResourceLimits.maxCffStackDepth}) exceeded at position $i',
+        );
+      }
       stack.add((b - 139).toDouble());
       i++;
       continue;
@@ -668,6 +688,12 @@ void _interpretCs(
           'requires 1 more byte but the charstring ends here',
         );
       }
+      if (stack.length >= ResourceLimits.maxCffStackDepth) {
+        throw FontParseException(
+          'CFF charstring stack depth limit '
+          '(${ResourceLimits.maxCffStackDepth}) exceeded at position $i',
+        );
+      }
       stack.add(((b - 247) * 256 + cs[i + 1] + 108).toDouble());
       i += 2;
       continue;
@@ -676,6 +702,12 @@ void _interpretCs(
         throw FontParseException(
           'CFF charstring truncated: 2-byte number (byte $b) at position $i '
           'requires 1 more byte but the charstring ends here',
+        );
+      }
+      if (stack.length >= ResourceLimits.maxCffStackDepth) {
+        throw FontParseException(
+          'CFF charstring stack depth limit '
+          '(${ResourceLimits.maxCffStackDepth}) exceeded at position $i',
         );
       }
       stack.add((-(b - 251) * 256 - cs[i + 1] - 108).toDouble());
@@ -991,6 +1023,12 @@ void _interpretCs(
       // --- Subroutine calls ---
       case 10: // callsubr
         if (stack.isNotEmpty && lSubrs.isNotEmpty) {
+          if (depth >= ResourceLimits.maxCffSubrDepth) {
+            throw FontParseException(
+              'CFF subroutine call depth limit '
+              '(${ResourceLimits.maxCffSubrDepth}) exceeded',
+            );
+          }
           final int bias = _subrBias(lSubrs.length);
           final int idx = stack.removeLast().toInt() + bias;
           if (idx >= 0 && idx < lSubrs.length) {
@@ -1004,12 +1042,19 @@ void _interpretCs(
               state,
               defaultWidthX: defaultWidthX,
               nominalWidthX: nominalWidthX,
+              depth: depth + 1,
             );
           }
         }
 
       case 29: // callgsubr
         if (stack.isNotEmpty && gSubrs.isNotEmpty) {
+          if (depth >= ResourceLimits.maxCffSubrDepth) {
+            throw FontParseException(
+              'CFF global subroutine call depth limit '
+              '(${ResourceLimits.maxCffSubrDepth}) exceeded',
+            );
+          }
           final int bias = _subrBias(gSubrs.length);
           final int idx = stack.removeLast().toInt() + bias;
           if (idx >= 0 && idx < gSubrs.length) {
@@ -1023,6 +1068,7 @@ void _interpretCs(
               state,
               defaultWidthX: defaultWidthX,
               nominalWidthX: nominalWidthX,
+              depth: depth + 1,
             );
           }
         }

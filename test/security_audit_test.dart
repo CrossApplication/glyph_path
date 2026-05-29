@@ -3,6 +3,7 @@ import 'package:test/test.dart';
 import 'package:glyph_path/src/binary_reader.dart';
 import 'package:glyph_path/src/tables/cmap.dart';
 import 'package:glyph_path/src/tables/cff.dart';
+import 'package:glyph_path/src/tables/gpos.dart';
 import 'package:glyph_path/src/tables/kern.dart';
 import 'package:glyph_path/src/font_header.dart';
 import 'package:glyph_path/src/resource_limits.dart';
@@ -128,6 +129,113 @@ Uint8List _buildMultiSubtableKernTableForSecurity() {
 }
 
 // ---------------------------------------------------------------------------
+// GPOS table builder helpers (for ClassDef security tests)
+// ---------------------------------------------------------------------------
+
+/// Wraps a pre-built subtable in a minimal GPOS table with a kern feature.
+Uint8List _buildGposTable({required Uint8List subtable, int lookupType = 2}) {
+  const int scriptListOff = 10;
+  const int featureListOff = 12;
+  const int featureDataOff = 20;
+  const int lookupListOff = 26;
+  const int lookupOff = 30;
+  const int subtableOff = 38;
+  final int totalSize = subtableOff + subtable.length;
+
+  final Uint8List bytes = Uint8List(totalSize);
+  final ByteData v = ByteData.sublistView(bytes);
+
+  v.setUint16(0, 1, Endian.big);
+  v.setUint16(2, 0, Endian.big);
+  v.setUint16(4, scriptListOff, Endian.big);
+  v.setUint16(6, featureListOff, Endian.big);
+  v.setUint16(8, lookupListOff, Endian.big);
+  v.setUint16(scriptListOff, 0, Endian.big);
+  v.setUint16(featureListOff, 1, Endian.big);
+  bytes[featureListOff + 2] = 0x6B; // 'k'
+  bytes[featureListOff + 3] = 0x65; // 'e'
+  bytes[featureListOff + 4] = 0x72; // 'r'
+  bytes[featureListOff + 5] = 0x6E; // 'n'
+  v.setUint16(featureListOff + 6, featureDataOff - featureListOff, Endian.big);
+  v.setUint16(featureDataOff, 0, Endian.big);
+  v.setUint16(featureDataOff + 2, 1, Endian.big);
+  v.setUint16(featureDataOff + 4, 0, Endian.big);
+  v.setUint16(lookupListOff, 1, Endian.big);
+  v.setUint16(lookupListOff + 2, lookupOff - lookupListOff, Endian.big);
+  v.setUint16(lookupOff, lookupType, Endian.big);
+  v.setUint16(lookupOff + 2, 0, Endian.big);
+  v.setUint16(lookupOff + 4, 1, Endian.big);
+  v.setUint16(lookupOff + 6, subtableOff - lookupOff, Endian.big);
+  bytes.setRange(subtableOff, subtableOff + subtable.length, subtable);
+  return bytes;
+}
+
+/// Builds a GPOS table whose PairPosFormat2 classDef2 has 1 range covering
+/// glyphs 0..65535 (65536 entries > maxClassDefEntries=65535).
+Uint8List _buildGposWithEvilClassDef() {
+  // Evil ClassDef Format 2: 1 range (start=0, end=65535, class=1) → 65536 entries
+  final Uint8List evilClassDef = Uint8List(10);
+  final ByteData ecd = ByteData.sublistView(evilClassDef);
+  ecd.setUint16(0, 2, Endian.big); // format=2
+  ecd.setUint16(2, 1, Endian.big); // rangeCount=1
+  ecd.setUint16(4, 0, Endian.big); // start=0
+  ecd.setUint16(6, 65535, Endian.big); // end=65535
+  ecd.setUint16(8, 1, Endian.big); // class=1
+
+  // Coverage Format 1: 1 glyph (glyph 0)
+  final Uint8List coverage = Uint8List(6);
+  final ByteData cov = ByteData.sublistView(coverage);
+  cov.setUint16(0, 1, Endian.big);
+  cov.setUint16(2, 1, Endian.big);
+  cov.setUint16(4, 0, Endian.big);
+
+  // ClassDef1 Format 2: empty (0 ranges)
+  final Uint8List classDef1 = Uint8List(4);
+  ByteData.sublistView(classDef1).setUint16(0, 2, Endian.big);
+
+  // PairPosFormat2 subtable layout
+  const int class1Count = 1;
+  const int class2Count = 2;
+  const int headerSize = 16;
+  const int matrixSize = class1Count * class2Count * 2;
+  const int coverageRelOff = headerSize + matrixSize;
+  final int cd1RelOff = coverageRelOff + coverage.length;
+  final int cd2RelOff = cd1RelOff + classDef1.length;
+  final int subtableSize = cd2RelOff + evilClassDef.length;
+
+  final Uint8List subtable = Uint8List(subtableSize);
+  final ByteData sv = ByteData.sublistView(subtable);
+  int pos = 0;
+  sv.setUint16(pos, 2, Endian.big);
+  pos += 2;
+  sv.setUint16(pos, coverageRelOff, Endian.big);
+  pos += 2;
+  sv.setUint16(pos, 0x0004, Endian.big);
+  pos += 2;
+  sv.setUint16(pos, 0, Endian.big);
+  pos += 2;
+  sv.setUint16(pos, cd1RelOff, Endian.big);
+  pos += 2;
+  sv.setUint16(pos, cd2RelOff, Endian.big);
+  pos += 2;
+  sv.setUint16(pos, class1Count, Endian.big);
+  pos += 2;
+  sv.setUint16(pos, class2Count, Endian.big);
+  pos += 2;
+  sv.setInt16(pos, 0, Endian.big);
+  pos += 2;
+  sv.setInt16(pos, 0, Endian.big);
+  pos += 2;
+  subtable.setRange(pos, pos + coverage.length, coverage);
+  pos += coverage.length;
+  subtable.setRange(pos, pos + classDef1.length, classDef1);
+  pos += classDef1.length;
+  subtable.setRange(pos, pos + evilClassDef.length, evilClassDef);
+
+  return _buildGposTable(subtable: subtable);
+}
+
+// ---------------------------------------------------------------------------
 
 void main() {
   group('Security: cmap format 12 entry count limit', () {
@@ -241,5 +349,122 @@ void main() {
         );
       },
     );
+  });
+
+  group('Security: CFF subroutine recursion depth limit', () {
+    test(
+      '[Red→Green] infinite self-referencing local subroutine throws FontParseException',
+      () {
+        // Byte 32 pushes -107 (= 0 - bias, where bias=107 for 1 subroutine).
+        // Opcode 10 is callsubr. Together [32, 10] forms a self-calling charstring.
+        final List<int> selfRef = <int>[32, 10];
+        expect(
+          () => interpretCharstring(
+            <int>[32, 10],
+            1.0,
+            0.0,
+            localSubrs: <List<int>>[selfRef],
+          ),
+          throwsA(isA<FontParseException>()),
+          reason:
+              'Infinite local subroutine recursion must throw FontParseException, '
+              'not StackOverflowError',
+        );
+      },
+    );
+
+    test('subroutine call within depth limit completes normally', () {
+      // A charstring that calls a subroutine returning endchar.
+      // Subroutine 0: [0x0B] = return
+      // Charstring: [32, 10, 0x0E] = callsubr index 0, then endchar
+      final List<int> returnSubr = <int>[0x0B]; // opcode: return
+      expect(
+        () => interpretCharstring(
+          <int>[32, 10, 0x0E],
+          1.0,
+          0.0,
+          localSubrs: <List<int>>[returnSubr],
+        ),
+        returnsNormally,
+      );
+    });
+  });
+
+  group('Security: CFF charstring stack depth limit', () {
+    test(
+      '[Red→Green] pushing more than maxCffStackDepth values throws FontParseException',
+      () {
+        // Byte 32 pushes value -107. Repeating it (maxCffStackDepth + 1) times
+        // exceeds ResourceLimits.maxCffStackDepth (513).
+        final List<int> overflowStack = List<int>.filled(
+          ResourceLimits.maxCffStackDepth + 1,
+          32,
+        );
+        expect(
+          () => interpretCharstring(overflowStack, 1.0, 0.0),
+          throwsA(isA<FontParseException>()),
+          reason:
+              'Stack depth exceeding maxCffStackDepth must throw FontParseException',
+        );
+      },
+    );
+
+    test('pushing exactly maxCffStackDepth values does not throw', () {
+      // maxCffStackDepth pushes followed by endchar should succeed.
+      final List<int> atLimit = <int>[
+        ...List<int>.filled(ResourceLimits.maxCffStackDepth, 32),
+        0x0E, // endchar
+      ];
+      expect(() => interpretCharstring(atLimit, 1.0, 0.0), returnsNormally);
+    });
+  });
+
+  group('Security: GPOS ClassDef Format 2 expansion limit', () {
+    test(
+      '[Red→Green] ClassDef with range covering 65536 glyphs throws FontParseException',
+      () {
+        final Uint8List gposBytes = _buildGposWithEvilClassDef();
+        expect(
+          () => parseGpos(BinaryReader(gposBytes)),
+          throwsA(isA<FontParseException>()),
+          reason:
+              'ClassDef Format 2 expanding >maxClassDefEntries glyphs must '
+              'throw FontParseException',
+        );
+      },
+    );
+
+    test('ClassDef within entry limit parses normally', () {
+      // A small ClassDef2 with 2 glyphs should parse without error.
+      // This is covered by the existing PairPosFormat2 tests; here we just
+      // verify the guard does not fire for benign data.
+      final Uint8List subtable = Uint8List(50);
+      // Build a minimal Format2 subtable with empty classDefs (no ranges).
+      // posFormat=2, all offsets self-contained, class1Count=1, class2Count=1
+      // with zero XAdvance so nothing interesting happens.
+      final ByteData sv = ByteData.sublistView(subtable);
+      // Coverage: Format 1, 0 glyphs (at offset 20)
+      // ClassDef1: Format 2, 0 ranges (at offset 24)
+      // ClassDef2: Format 2, 0 ranges (at offset 28)
+      // Matrix: 1×1×2 = 2 bytes at offset 16 (xAdv=0)
+      sv.setUint16(0, 2, Endian.big); // posFormat
+      sv.setUint16(2, 20, Endian.big); // coverageOffset
+      sv.setUint16(4, 0x0004, Endian.big); // VF1
+      sv.setUint16(6, 0, Endian.big); // VF2
+      sv.setUint16(8, 24, Endian.big); // classDef1Offset
+      sv.setUint16(10, 28, Endian.big); // classDef2Offset
+      sv.setUint16(12, 1, Endian.big); // class1Count
+      sv.setUint16(14, 1, Endian.big); // class2Count
+      sv.setInt16(16, 0, Endian.big); // matrix[0][0]=0
+      sv.setUint16(20, 1, Endian.big); // coverage format=1
+      sv.setUint16(22, 0, Endian.big); // glyphCount=0
+      sv.setUint16(24, 2, Endian.big); // classDef1 format=2
+      sv.setUint16(26, 0, Endian.big); // rangeCount=0
+      sv.setUint16(28, 2, Endian.big); // classDef2 format=2
+      sv.setUint16(30, 0, Endian.big); // rangeCount=0
+
+      final Uint8List gposBytes = _buildGposTable(subtable: subtable);
+      expect(() => parseGpos(BinaryReader(gposBytes)), returnsNormally);
+    });
   });
 }

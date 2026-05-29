@@ -45,4 +45,23 @@ abstract final class ResourceLimits {
   /// is rejected before the character-mapping loop executes, preventing
   /// CPU-exhaustion from crafted segments with enormous declared ranges.
   static const int maxCmapIterations = 65536;
+
+  /// Maximum CFF Type 2 subroutine call nesting depth.
+  ///
+  /// Real-world fonts rarely exceed 3–5 levels. This limit provides ample
+  /// headroom while preventing stack overflow from crafted fonts with infinite
+  /// subroutine recursion.
+  static const int maxCffSubrDepth = 10;
+
+  /// Maximum CFF Type 2 charstring operand stack depth.
+  ///
+  /// Matches the stack limit defined in CFF Type 2 Charstring Format §3.
+  static const int maxCffStackDepth = 513;
+
+  /// Maximum number of glyph→class mapping entries produced by a single
+  /// ClassDef Format 2 expansion in the GPOS table.
+  ///
+  /// Equals [maxGlyphs] because no valid font can have more glyph→class
+  /// mappings than it has glyphs.
+  static const int maxClassDefEntries = maxGlyphs;
 }
