@@ -2,6 +2,18 @@
 ///
 /// All constants are intentionally conservative to prevent memory exhaustion
 /// or stack overflow when processing malformed or malicious font data.
+///
+/// ### Relationship to the Fatal / Non-Fatal table policy
+///
+/// Whether a limit violation throws or silently degrades depends on which
+/// table the limit belongs to:
+///
+/// - **Fatal tables** (`head`, `hhea`, `maxp`, `cmap`, `hmtx`, `glyf`/`loca`,
+///   `CFF `): a limit violation throws [FontParseException], because the font
+///   cannot be rendered without correct data from these tables.
+/// - **Non-Fatal tables** (`kern`, `GPOS`, `GSUB`): a limit violation disables
+///   the associated feature (kerning, GPOS kerning, ligatures) and parsing
+///   continues, because the font remains renderable without these tables.
 abstract final class ResourceLimits {
   /// Maximum number of tables allowed in the font table directory.
   static const int maxTables = 64;

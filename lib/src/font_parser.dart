@@ -186,6 +186,24 @@ class FontParser {
       return entry;
     }
 
+    // --- Table error-handling policy ---
+    // Tables are classified as Fatal or Non-Fatal based on whether the font
+    // remains renderable without them.
+    //
+    // Fatal tables (missing or corrupt → throws FontParseException):
+    //   head, hhea, maxp, cmap, hmtx  — metrics and glyph mapping; without
+    //     these no outline can be located or scaled.
+    //   glyf + loca (TrueType), CFF (OpenType/CFF) — the outline data itself.
+    //
+    // Non-Fatal tables (missing or corrupt → feature silently disabled):
+    //   kern   — missing: no kerning applied; parse error: same.
+    //   GPOS   — missing: no GPOS kerning; parse error: GPOS values ignored.
+    //   GSUB   — missing: no ligature substitution; parse error: ligatures off.
+    //
+    // When adding a new table parser, update this list and decide which policy
+    // applies before implementing the parser.
+    // ---
+
     final TableEntry headEntry = requireTable('head');
     final TableEntry hheaEntry = requireTable('hhea');
     final TableEntry maxpEntry = requireTable('maxp');
