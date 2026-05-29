@@ -244,9 +244,21 @@ CffFont _parseCidFont({
   while (i < data.length) {
     final int b = data[i];
     if (b == 28) {
+      if (i + 2 >= data.length) {
+        throw FontParseException(
+          'CFF FD DICT truncated: shortint (byte 28) at position $i '
+          'needs 2 more bytes but data ends at ${data.length - 1}.',
+        );
+      }
       stack.add(((data[i + 1] << 8) | data[i + 2]).toSigned(16));
       i += 3;
     } else if (b == 29) {
+      if (i + 4 >= data.length) {
+        throw FontParseException(
+          'CFF FD DICT truncated: longint (byte 29) at position $i '
+          'needs 4 more bytes but data ends at ${data.length - 1}.',
+        );
+      }
       final int v =
           ((data[i + 1] << 24) |
                   (data[i + 2] << 16) |
@@ -258,11 +270,18 @@ CffFont _parseCidFont({
     } else if (b >= 32 && b <= 246) {
       stack.add(b - 139);
       i++;
-    } else if (b >= 247 && b <= 250) {
-      stack.add((b - 247) * 256 + data[i + 1] + 108);
-      i += 2;
-    } else if (b >= 251 && b <= 254) {
-      stack.add(-(b - 251) * 256 - data[i + 1] - 108);
+    } else if (b >= 247 && b <= 254) {
+      if (i + 1 >= data.length) {
+        throw FontParseException(
+          'CFF FD DICT truncated: 2-byte int (byte $b) at position $i '
+          'needs 1 more byte but data ends at ${data.length - 1}.',
+        );
+      }
+      if (b <= 250) {
+        stack.add((b - 247) * 256 + data[i + 1] + 108);
+      } else {
+        stack.add(-(b - 251) * 256 - data[i + 1] - 108);
+      }
       i += 2;
     } else if (b == 12) {
       // Escape: two-byte operator — skip
@@ -422,12 +441,24 @@ _TopDict _parseTopDict(List<int> data) {
   while (i < data.length) {
     final int b = data[i];
     if (b == 28) {
-      // 2-byte signed int
+      // 2-byte signed int: needs 2 more bytes
+      if (i + 2 >= data.length) {
+        throw FontParseException(
+          'CFF Top DICT truncated: shortint (byte 28) at position $i '
+          'needs 2 more bytes but data ends at ${data.length - 1}.',
+        );
+      }
       final int v = ((data[i + 1] << 8) | data[i + 2]).toSigned(16);
       stack.add(v);
       i += 3;
     } else if (b == 29) {
-      // 4-byte signed int
+      // 4-byte signed int: needs 4 more bytes
+      if (i + 4 >= data.length) {
+        throw FontParseException(
+          'CFF Top DICT truncated: longint (byte 29) at position $i '
+          'needs 4 more bytes but data ends at ${data.length - 1}.',
+        );
+      }
       final int v =
           ((data[i + 1] << 24) |
                   (data[i + 2] << 16) |
@@ -447,11 +478,19 @@ _TopDict _parseTopDict(List<int> data) {
     } else if (b >= 32 && b <= 246) {
       stack.add(b - 139);
       i++;
-    } else if (b >= 247 && b <= 250) {
-      stack.add((b - 247) * 256 + data[i + 1] + 108);
-      i += 2;
-    } else if (b >= 251 && b <= 254) {
-      stack.add(-(b - 251) * 256 - data[i + 1] - 108);
+    } else if (b >= 247 && b <= 254) {
+      // 2-byte integer: needs 1 more byte
+      if (i + 1 >= data.length) {
+        throw FontParseException(
+          'CFF Top DICT truncated: 2-byte int (byte $b) at position $i '
+          'needs 1 more byte but data ends at ${data.length - 1}.',
+        );
+      }
+      if (b <= 250) {
+        stack.add((b - 247) * 256 + data[i + 1] + 108);
+      } else {
+        stack.add(-(b - 251) * 256 - data[i + 1] - 108);
+      }
       i += 2;
     } else if (b == 12) {
       // Escape: two-byte operator
@@ -518,9 +557,21 @@ _PrivateDict _parsePrivateDict(BinaryReader reader, int start, int size) {
   while (i < data.length) {
     final int b = data[i];
     if (b == 28) {
+      if (i + 2 >= data.length) {
+        throw FontParseException(
+          'CFF Private DICT truncated: shortint (byte 28) at position $i '
+          'needs 2 more bytes but data ends at ${data.length - 1}.',
+        );
+      }
       stack.add(((data[i + 1] << 8) | data[i + 2]).toSigned(16));
       i += 3;
     } else if (b == 29) {
+      if (i + 4 >= data.length) {
+        throw FontParseException(
+          'CFF Private DICT truncated: longint (byte 29) at position $i '
+          'needs 4 more bytes but data ends at ${data.length - 1}.',
+        );
+      }
       final int v =
           ((data[i + 1] << 24) |
                   (data[i + 2] << 16) |
@@ -532,11 +583,18 @@ _PrivateDict _parsePrivateDict(BinaryReader reader, int start, int size) {
     } else if (b >= 32 && b <= 246) {
       stack.add(b - 139);
       i++;
-    } else if (b >= 247 && b <= 250) {
-      stack.add((b - 247) * 256 + data[i + 1] + 108);
-      i += 2;
-    } else if (b >= 251 && b <= 254) {
-      stack.add(-(b - 251) * 256 - data[i + 1] - 108);
+    } else if (b >= 247 && b <= 254) {
+      if (i + 1 >= data.length) {
+        throw FontParseException(
+          'CFF Private DICT truncated: 2-byte int (byte $b) at position $i '
+          'needs 1 more byte but data ends at ${data.length - 1}.',
+        );
+      }
+      if (b <= 250) {
+        stack.add((b - 247) * 256 + data[i + 1] + 108);
+      } else {
+        stack.add(-(b - 251) * 256 - data[i + 1] - 108);
+      }
       i += 2;
     } else if (b == 12) {
       // Escape: two-byte operator — skip

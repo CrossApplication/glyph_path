@@ -207,4 +207,55 @@ void main() {
       expect(() => parseCff(BinaryReader(bytes)), returnsNormally);
     });
   });
+
+  group('_parseFontDictPrivate truncated multi-byte integer', () {
+    // Each test builds a CID CFF where the FDArray contains one FD DICT
+    // that is exactly 1 byte long.  When that byte is 28, 29, or 247–254,
+    // [_parseFontDictPrivate] must read one or more following bytes that
+    // don't exist → currently throws RangeError (implicit), should throw
+    // FontParseException (explicit, after the fix).
+
+    // FDSelect format 3: 2 ranges, sentinel=3 (11 bytes).
+    // range0: first=0, range1: first=1 — both < sentinel=3, passes validation.
+    const List<int> _fdSelectValid = <int>[
+      3, 0, 2, // format=3, nRanges=2
+      0, 0, 0, // range0: first=0, fd=0
+      0, 1, 0, // range1: first=1, fd=0 (< sentinel=3, passes validation)
+      0, 3, // sentinel=3 (== glyphCount)
+    ];
+
+    Uint8List _buildCidCffTruncatedFdDict(int lastByte) {
+      // FDArray at offset 44 (= 33 + 11): 1 FD with 1-byte FD DICT = [lastByte]
+      return Uint8List.fromList(<int>[
+        ..._fdSelectBase, // 33 bytes
+        ..._fdSelectValid, // 11 bytes → FDArray lands at offset 44
+        // FDArray INDEX: count=1, offSize=1, offsets=[1,2], data=[lastByte]
+        0, 1, 1, 1, 2, lastByte,
+      ]);
+    }
+
+    test('byte 28 (shortint) at end of FD DICT throws FontParseException', () {
+      expect(
+        () => parseCff(BinaryReader(_buildCidCffTruncatedFdDict(0x1C))),
+        throwsA(isA<FontParseException>()),
+      );
+    });
+
+    test('byte 29 (longint) at end of FD DICT throws FontParseException', () {
+      expect(
+        () => parseCff(BinaryReader(_buildCidCffTruncatedFdDict(0x1D))),
+        throwsA(isA<FontParseException>()),
+      );
+    });
+
+    test(
+      'byte 247 (2-byte int) at end of FD DICT throws FontParseException',
+      () {
+        expect(
+          () => parseCff(BinaryReader(_buildCidCffTruncatedFdDict(0xF7))),
+          throwsA(isA<FontParseException>()),
+        );
+      },
+    );
+  });
 }

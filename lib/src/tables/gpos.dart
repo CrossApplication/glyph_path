@@ -266,11 +266,19 @@ List<int> _parseCoverageOrdered(BinaryReader reader, int coverageOffset) {
   } else if (format == 2) {
     final int rangeCount = reader.readUint16();
     final List<int> result = <int>[];
+    int totalCount = 0;
     for (int i = 0; i < rangeCount; i++) {
       final int start = reader.readUint16();
       final int end = reader.readUint16();
       reader.readUint16(); // startCoverageIndex
       for (int g = start; g <= end; g++) {
+        totalCount++;
+        if (totalCount > ResourceLimits.maxCoverageGlyphs) {
+          throw FontParseException(
+            'GPOS Coverage Format 2 expansion exceeds maxCoverageGlyphs '
+            '(${ResourceLimits.maxCoverageGlyphs})',
+          );
+        }
         result.add(g);
       }
     }

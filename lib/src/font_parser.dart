@@ -234,9 +234,16 @@ class FontParser {
     );
 
     final TableEntry? kernEntry = tableDir['kern'];
-    final Map<int, int> kernPairs = kernEntry != null
-        ? parseKern(reader.slice(kernEntry.offset, kernEntry.length))
-        : <int, int>{};
+    Map<int, int> kernPairs = <int, int>{};
+    if (kernEntry != null) {
+      try {
+        kernPairs = parseKern(reader.slice(kernEntry.offset, kernEntry.length));
+      } on FontParseException {
+        // kern is Non-Fatal: a corrupt table silently disables kerning.
+      } on RangeError {
+        // kern is Non-Fatal: a truncated table silently disables kerning.
+      }
+    }
 
     // GPOS PairPos values take precedence over kern table values.
     final TableEntry? gposEntry = tableDir['GPOS'];

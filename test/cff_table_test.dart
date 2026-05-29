@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 import 'package:test/test.dart';
 import 'package:glyph_path/src/binary_reader.dart';
+import 'package:glyph_path/src/font_header.dart';
 import 'package:glyph_path/src/tables/cff.dart';
 import 'package:glyph_path/src/path_commands.dart';
 
@@ -90,6 +91,55 @@ Uint8List buildCffWithPrivateDict() {
     0xF7, 0x5C, 0x14, 0xF7, 0x2A, 0x15,
   ]);
 }
+
+/// Builds a minimal CFF where the Top DICT data is exactly one byte: [lastByte].
+///
+/// When [lastByte] is 28 (0x1C), 29 (0x1D), or in the range 247–254 (0xF7–0xFE),
+/// the DICT parser must read one or more following bytes that don't exist,
+/// triggering a bounds violation.
+Uint8List _buildCffTruncatedTopDict(int lastByte) => Uint8List.fromList(<int>[
+  // Header: major=1, minor=0, hdrSize=4, offSize=1
+  0x01, 0x00, 0x04, 0x01,
+  // Name INDEX: count=1, offSize=1, offsets=[1,5], data="Test"
+  0x00, 0x01, 0x01, 0x01, 0x05, 0x54, 0x65, 0x73, 0x74,
+  // Top DICT INDEX: count=1, offSize=1, offsets=[1,2], data=[lastByte]
+  0x00, 0x01, 0x01, 0x01, 0x02, lastByte,
+]);
+
+/// Builds a CFF where the Private DICT referenced by the Top DICT is exactly
+/// one byte: [lastByte].
+///
+/// The Top DICT declares Private=(size=1, offset=53). The byte at offset 53 is
+/// [lastByte]. If [lastByte] is 28, 29, or 247–254, [_parsePrivateDict]
+/// attempts to read past the end of the 1-byte data slice.
+Uint8List _buildCffTruncatedPrivateDict(int lastByte) => Uint8List.fromList(
+  <int>[
+    // Header
+    0x01, 0x00, 0x04, 0x01,
+    // Name INDEX: count=1, offSize=1, offsets=[1,5], data="Test"
+    0x00, 0x01, 0x01, 0x01, 0x05, 0x54, 0x65, 0x73, 0x74,
+    // Top DICT INDEX: count=1, offSize=1, offsets=[1,12] (11-byte data)
+    0x00, 0x01, 0x01, 0x01, 0x0C,
+    //   charset=33 (0x21), key 0x0F
+    0x1C, 0x00, 0x21, 0x0F,
+    //   CharStrings=36 (0x24), key 0x11
+    0x1C, 0x00, 0x24, 0x11,
+    //   Private: size=1 (0x8C=140=1+139), offset=53 (0xC0=192=53+139), key 0x12
+    0x8C, 0xC0, 0x12,
+    // String INDEX (empty)
+    0x00, 0x00,
+    // Global Subr INDEX (empty)
+    0x00, 0x00,
+    // charset: format=0, 1 SID (glyph1 → SID 36)
+    0x00, 0x00, 0x24,
+    // CharStrings INDEX: count=2, offSize=1, offsets=[1,2,12]
+    0x00, 0x02, 0x01, 0x01, 0x02, 0x0C,
+    0x0E, // glyph0: endchar
+    0x8B, 0x8B, 0x15, 0xEF, 0x8B, 0x05, 0x8B, 0xEF, 0x05, 0x0E, // glyph1
+    // Private DICT at offset 53: exactly 1 byte
+    lastByte,
+  ],
+);
 
 void main() {
   group('parseCff', () {
@@ -453,6 +503,72 @@ void main() {
         localSubrs: localSubrs,
       );
       expect(cmds.whereType<LineTo>(), isNotEmpty);
+    });
+  });
+
+  group('CFF DICT explicit bounds checks', () {
+    group('_parseTopDict truncated multi-byte integer', () {
+      test(
+        'byte 28 (shortint) at end of Top DICT throws FontParseException',
+        () {
+          expect(
+            () => parseCff(BinaryReader(_buildCffTruncatedTopDict(0x1C))),
+            throwsA(isA<FontParseException>()),
+          );
+        },
+      );
+
+      test(
+        'byte 29 (longint) at end of Top DICT throws FontParseException',
+        () {
+          expect(
+            () => parseCff(BinaryReader(_buildCffTruncatedTopDict(0x1D))),
+            throwsA(isA<FontParseException>()),
+          );
+        },
+      );
+
+      test(
+        'byte 247 (2-byte int) at end of Top DICT throws FontParseException',
+        () {
+          expect(
+            () => parseCff(BinaryReader(_buildCffTruncatedTopDict(0xF7))),
+            throwsA(isA<FontParseException>()),
+          );
+        },
+      );
+    });
+
+    group('_parsePrivateDict truncated multi-byte integer', () {
+      test(
+        'byte 28 (shortint) at end of Private DICT throws FontParseException',
+        () {
+          expect(
+            () => parseCff(BinaryReader(_buildCffTruncatedPrivateDict(0x1C))),
+            throwsA(isA<FontParseException>()),
+          );
+        },
+      );
+
+      test(
+        'byte 29 (longint) at end of Private DICT throws FontParseException',
+        () {
+          expect(
+            () => parseCff(BinaryReader(_buildCffTruncatedPrivateDict(0x1D))),
+            throwsA(isA<FontParseException>()),
+          );
+        },
+      );
+
+      test(
+        'byte 247 (2-byte int) at end of Private DICT throws FontParseException',
+        () {
+          expect(
+            () => parseCff(BinaryReader(_buildCffTruncatedPrivateDict(0xF7))),
+            throwsA(isA<FontParseException>()),
+          );
+        },
+      );
     });
   });
 }

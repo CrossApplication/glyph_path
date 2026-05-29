@@ -1003,6 +1003,134 @@ Uint8List _buildFontWithLigature() {
   return _assembleFont(tables: tables, sfVersion: 0x00010000);
 }
 
+/// Builds a GSUB binary for firstGlyph=1 with [ligCount] total rules.
+///
+/// Rule 0 is a real 'fi' ligature: components=[2], ligGlyph=3.
+/// Rules 1..[ligCount-1] are padding: components=[], ligGlyph=999.
+/// All padding rules share a single LigatureRecord, keeping binary size ~20 KB
+/// for 10001 rules. Used to verify the [maxLigaRules] guard fires before the
+/// totalRules counter reaches 10001.
+Uint8List _buildGsubBytesWithFiLigatureAndPadding({required int ligCount}) {
+  // Fixed header/list structure (same as _buildGsubBytes)
+  const int headerSize = 10;
+  const int scriptListSize = 2;
+  const int featureListSize = 8;
+  const int featureTableSize = 6;
+  const int lookupListSize = 4;
+  const int lookupTableSize = 8;
+  const int subtableHeaderSize =
+      8; // format(2)+covOff(2)+ligSetCount(2)+ligSetOff(2)
+  const int coverageSize = 6; // Format 1: format(2)+count(2)+glyph(2)
+  // LigatureSet: count(2) + ligCount×offset(2) + realRec(6) + sharedPadRec(4)
+  final int ligSetSize = 2 + ligCount * 2 + 6 + 4;
+
+  const int scriptListAbs = headerSize;
+  const int featureListAbs = scriptListAbs + scriptListSize;
+  const int featureTableAbs = featureListAbs + featureListSize;
+  const int lookupListAbs = featureTableAbs + featureTableSize;
+  const int lookupTableAbs = lookupListAbs + lookupListSize;
+  const int subtableAbs = lookupTableAbs + lookupTableSize;
+  const int coverageAbs = subtableAbs + subtableHeaderSize;
+  const int ligSetAbs = coverageAbs + coverageSize;
+  final int totalSize = ligSetAbs + ligSetSize;
+
+  // Offsets within LigatureSet (relative to ligSetAbs):
+  // [0..1] count
+  // [2..2+ligCount*2-1] offsets
+  // [2+ligCount*2..] realRec then sharedPadRec
+  final int realRecRelOff = 2 + ligCount * 2;
+  final int padRecRelOff =
+      realRecRelOff + 6; // realRec is 6 bytes (ligGlyph+compCount+component)
+
+  final Uint8List bytes = Uint8List(totalSize);
+  final ByteData v = ByteData.sublistView(bytes);
+
+  // GSUB header
+  v.setUint16(0, 1, Endian.big);
+  v.setUint16(2, 0, Endian.big);
+  v.setUint16(4, scriptListAbs, Endian.big);
+  v.setUint16(6, featureListAbs, Endian.big);
+  v.setUint16(8, lookupListAbs, Endian.big);
+  // ScriptList
+  v.setUint16(scriptListAbs, 0, Endian.big);
+  // FeatureList: 'liga'
+  v.setUint16(featureListAbs, 1, Endian.big);
+  bytes[featureListAbs + 2] = 0x6c;
+  bytes[featureListAbs + 3] = 0x69;
+  bytes[featureListAbs + 4] = 0x67;
+  bytes[featureListAbs + 5] = 0x61;
+  v.setUint16(featureListAbs + 6, featureTableAbs - featureListAbs, Endian.big);
+  // FeatureTable
+  v.setUint16(featureTableAbs, 0, Endian.big);
+  v.setUint16(featureTableAbs + 2, 1, Endian.big);
+  v.setUint16(featureTableAbs + 4, 0, Endian.big);
+  // LookupList
+  v.setUint16(lookupListAbs, 1, Endian.big);
+  v.setUint16(lookupListAbs + 2, lookupTableAbs - lookupListAbs, Endian.big);
+  // LookupTable: type=4
+  v.setUint16(lookupTableAbs, 4, Endian.big);
+  v.setUint16(lookupTableAbs + 2, 0, Endian.big);
+  v.setUint16(lookupTableAbs + 4, 1, Endian.big);
+  v.setUint16(lookupTableAbs + 6, subtableAbs - lookupTableAbs, Endian.big);
+  // LigatureSubst Format 1
+  v.setUint16(subtableAbs, 1, Endian.big);
+  v.setUint16(subtableAbs + 2, coverageAbs - subtableAbs, Endian.big);
+  v.setUint16(subtableAbs + 4, 1, Endian.big); // ligSetCount = 1
+  v.setUint16(subtableAbs + 6, ligSetAbs - subtableAbs, Endian.big);
+  // Coverage Format 1: glyph 1 ('f')
+  v.setUint16(coverageAbs, 1, Endian.big);
+  v.setUint16(coverageAbs + 2, 1, Endian.big);
+  v.setUint16(coverageAbs + 4, 1, Endian.big);
+  // LigatureSet: count + offsets
+  v.setUint16(ligSetAbs, ligCount, Endian.big);
+  // Rule 0 → realRec (the actual 'fi' ligature)
+  v.setUint16(ligSetAbs + 2, realRecRelOff, Endian.big);
+  // Rules 1..ligCount-1 → sharedPadRec
+  for (int i = 1; i < ligCount; i++) {
+    v.setUint16(ligSetAbs + 2 + i * 2, padRecRelOff, Endian.big);
+  }
+  // Real LigatureRecord: ligGlyph=3, compCount=2, component=2
+  v.setUint16(ligSetAbs + realRecRelOff, 3, Endian.big); // ligGlyph
+  v.setUint16(ligSetAbs + realRecRelOff + 2, 2, Endian.big); // compCount
+  v.setUint16(ligSetAbs + realRecRelOff + 4, 2, Endian.big); // component[0]
+  // Shared padding LigatureRecord: ligGlyph=999, compCount=1 (0 extra components)
+  v.setUint16(ligSetAbs + padRecRelOff, 999, Endian.big);
+  v.setUint16(ligSetAbs + padRecRelOff + 2, 1, Endian.big);
+
+  return bytes;
+}
+
+/// Builds a 4-glyph font (0=notdef, 1='f', 2='i', 3=ligature) with a GSUB
+/// table that has [ligCount] total rules for firstGlyph=1.
+///
+/// The first rule is the real 'f'+'i'→glyph-3 ligature. The remaining
+/// [ligCount-1] rules are padding that push the cumulative totalRules count
+/// above [ResourceLimits.maxLigaRules] (10000). With the guard in place,
+/// [parseGsub] throws and GSUB is silently disabled.
+Uint8List _buildFontWithManyGsubRules({required int ligCount}) {
+  final Uint8List glyphBlock = Uint8List.fromList(
+    List<List<int>>.generate(
+      4,
+      (_) => _simpleGlyphBytes.toList(),
+    ).expand((List<int> x) => x).toList(),
+  );
+  final Uint8List loca = Uint8List(10); // 5 entries for 4 glyphs
+  final ByteData lv = ByteData.sublistView(loca);
+  lv.setUint16(0, 0, Endian.big);
+  lv.setUint16(2, 0, Endian.big);
+  lv.setUint16(4, _simpleGlyphBytes.length ~/ 2, Endian.big);
+  lv.setUint16(6, (_simpleGlyphBytes.length * 2) ~/ 2, Endian.big);
+  lv.setUint16(8, (_simpleGlyphBytes.length * 3) ~/ 2, Endian.big);
+  final Map<String, Uint8List> tables = _buildCommonTables(
+    numGlyphs: 4,
+    charMappings: <(int, int)>[(0x66, 1), (0x69, 2)], // 'f'→1, 'i'→2
+  );
+  tables['glyf'] = glyphBlock;
+  tables['loca'] = loca;
+  tables['GSUB'] = _buildGsubBytesWithFiLigatureAndPadding(ligCount: ligCount);
+  return _assembleFont(tables: tables, sfVersion: 0x00010000);
+}
+
 /// Builds raw kern table bytes for a format 0 subtable with [pairs].
 Uint8List _buildKernTableBytes(List<(int left, int right, int value)> pairs) {
   final int subtableLength = 6 + 8 + pairs.length * 6;
@@ -1198,6 +1326,24 @@ Uint8List _buildFontWithKern(List<(int left, int right, int value)> kernPairs) {
   lv.setUint16(4, _simpleGlyphBytes.length ~/ 2, Endian.big);
   tables['loca'] = loca;
   tables['kern'] = _buildKernTableBytes(kernPairs);
+  return _assembleFont(tables: tables, sfVersion: 0x00010000);
+}
+
+/// Builds a font whose kern table is truncated to [truncateToBytes] bytes,
+/// causing [parseKern] to throw when it tries to read the nTables field.
+Uint8List _buildFontWithCorruptKern({int truncateToBytes = 3}) {
+  final Map<String, Uint8List> tables = _buildCommonTables(
+    numGlyphs: 2,
+    charMappings: <(int, int)>[(0x41, 1)],
+  );
+  tables['glyf'] = _simpleGlyphBytes;
+  final Uint8List loca = Uint8List(6);
+  final ByteData lv = ByteData.sublistView(loca);
+  lv.setUint16(0, 0, Endian.big);
+  lv.setUint16(2, 0, Endian.big);
+  lv.setUint16(4, _simpleGlyphBytes.length ~/ 2, Endian.big);
+  tables['loca'] = loca;
+  tables['kern'] = Uint8List(truncateToBytes); // too short to parse
   return _assembleFont(tables: tables, sfVersion: 0x00010000);
 }
 
@@ -1488,6 +1634,25 @@ void main() {
       expect(moveTos.length, greaterThanOrEqualTo(2));
       expect(moveTos[1].x, closeTo(600.0, 0.001));
     });
+
+    test('corrupt kern table does not throw during FontParser.parse', () {
+      expect(
+        () => FontParser.parse(_buildFontWithCorruptKern()),
+        returnsNormally,
+      );
+    });
+
+    test('corrupt kern table disables kerning (empty kerning map)', () {
+      final FontParser font = FontParser.parse(_buildFontWithCorruptKern());
+      // glyph 1 ('A') advance = 600; with no kerning second 'A' starts at 600.
+      final TextPathResult result = font.generateGlyphPaths(
+        'AA',
+        fontSize: 1000.0,
+      );
+      final List<MoveTo> moveTos = result.commands.whereType<MoveTo>().toList();
+      expect(moveTos.length, greaterThanOrEqualTo(2));
+      expect(moveTos[1].x, closeTo(600.0, 0.001));
+    });
   });
 
   group('FontParser ligature substitution', () {
@@ -1557,6 +1722,37 @@ void main() {
         expect(withLig.commands.length, equals(withoutLig.commands.length));
       },
     );
+
+    test(
+      'GSUB with more than maxLigaRules rules does not throw during FontParser.parse',
+      () {
+        // 10001 ligature rules > maxLigaRules (10000); GSUB is Non-Fatal so
+        // FontParser.parse must succeed with ligatures silently disabled.
+        expect(
+          () => FontParser.parse(_buildFontWithManyGsubRules(ligCount: 10001)),
+          returnsNormally,
+        );
+      },
+    );
+
+    test('GSUB with more than maxLigaRules rules disables the fi ligature', () {
+      // Font has 4 glyphs, cmap: f→1, i→2.  GSUB has a valid fi→3 ligature
+      // as rule 0, then 10000 padding rules (totalRules = 10001 > 10000).
+      //
+      // Without the maxLigaRules guard: parseGsub succeeds, the fi ligature
+      // fires, 'fi' renders as glyph 3 → 1 ClosePath.
+      // With the guard: parseGsub throws at rule 10001 (caught by
+      // FontParser.parse's catch (_)), gsubTable = null, 'fi' renders as
+      // two separate glyphs → 2 ClosePath.
+      final FontParser font = FontParser.parse(
+        _buildFontWithManyGsubRules(ligCount: 10001),
+      );
+      final TextPathResult result = font.generateGlyphPaths(
+        'fi',
+        fontSize: 24.0,
+      );
+      expect(result.commands.whereType<ClosePath>().length, equals(2));
+    });
   });
 
   group('FontParser metric getters', () {

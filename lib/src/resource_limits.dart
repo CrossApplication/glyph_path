@@ -76,4 +76,25 @@ abstract final class ResourceLimits {
   /// Equals [maxGlyphs] because no valid font can have more glyph→class
   /// mappings than it has glyphs.
   static const int maxClassDefEntries = maxGlyphs;
+
+  /// Maximum number of glyph ID entries expanded from a single GPOS Coverage
+  /// Format 2 table.
+  ///
+  /// Coverage Format 2 encodes ranges; a crafted table can declare thousands of
+  /// ranges spanning the full BMP, producing hundreds of millions of entries
+  /// from a tiny buffer. This cap bounds allocation to the maximum number of
+  /// distinct glyph IDs in any valid font. Exceeding this limit throws
+  /// [FontParseException] (Fatal: GPOS is Non-Fatal overall, but an unbounded
+  /// expansion inside it is treated as a structural error).
+  static const int maxCoverageGlyphs = 65535;
+
+  /// Maximum total ligature rules accumulated across all LigatureSet lookups
+  /// during GSUB table parsing.
+  ///
+  /// Real-world fonts typically have fewer than 200 ligature rules. This limit
+  /// prevents O(N²) CPU exhaustion caused by crafted GSUB tables with large
+  /// LigatureSet × Coverage cross-products. Exceeding the limit throws inside
+  /// [_parseLookupList]; since [parseGsub] is wrapped in [catch (_)], the
+  /// exception disables ligatures without propagating to the caller (Non-Fatal).
+  static const int maxLigaRules = 10000;
 }

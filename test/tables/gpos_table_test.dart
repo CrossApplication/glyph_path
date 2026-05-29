@@ -617,6 +617,41 @@ void main() {
 
   group('parseGpos security limits', () {
     test(
+      'throws FontParseException when Coverage Format 2 expansion exceeds maxCoverageGlyphs',
+      () {
+        // Build a PairPosFormat 1 subtable whose Coverage table is Format 2.
+        // Two ranges: 0..65534 (65535 entries) + 65535..65535 (1 entry) = 65536
+        // total, which exceeds maxCoverageGlyphs (65535).
+        // PairSetCount = 0 so no pair data is needed; the exception fires during
+        // coverage expansion before any pair sets are accessed.
+        final Uint8List subtable = Uint8List(26);
+        final ByteData v = ByteData.sublistView(subtable);
+        v.setUint16(0, 1, Endian.big); // PosFormat = 1
+        v.setUint16(2, 10, Endian.big); // CoverageOffset (relative to subtable)
+        v.setUint16(4, 0x0004, Endian.big); // ValueFormat1 = XAdvance
+        v.setUint16(6, 0, Endian.big); // ValueFormat2
+        v.setUint16(8, 0, Endian.big); // PairSetCount = 0
+        // Coverage Format 2 at offset 10
+        v.setUint16(10, 2, Endian.big); // CoverageFormat = 2
+        v.setUint16(12, 2, Endian.big); // RangeCount = 2
+        // Range 1: start=0, end=65534 → 65535 entries
+        v.setUint16(14, 0, Endian.big);
+        v.setUint16(16, 65534, Endian.big);
+        v.setUint16(18, 0, Endian.big); // startCoverageIndex
+        // Range 2: start=65535, end=65535 → 1 more entry → total = 65536
+        v.setUint16(20, 65535, Endian.big);
+        v.setUint16(22, 65535, Endian.big);
+        v.setUint16(24, 65535, Endian.big); // startCoverageIndex
+
+        final Uint8List gposBytes = _buildGposTable(subtable: subtable);
+        expect(
+          () => parseGpos(BinaryReader(gposBytes)),
+          throwsA(isA<FontParseException>()),
+        );
+      },
+    );
+
+    test(
       'throws FontParseException when Format 1 pair count exceeds maxGposPairs',
       () {
         // 256 left glyphs all pointing to one shared PairSet of 256 pairs.

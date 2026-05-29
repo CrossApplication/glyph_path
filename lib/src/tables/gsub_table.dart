@@ -4,6 +4,7 @@
 /// Lookups are filtered to those referenced by the `liga` (Standard Ligatures) feature.
 import '../binary_reader.dart';
 import '../font_header.dart';
+import '../resource_limits.dart';
 
 /// A single ligature substitution rule.
 ///
@@ -166,6 +167,7 @@ List<GsubLookup> _parseLookupList(
 ) {
   final int lookupCount = reader.readUint16At(lookupListOffset);
   final List<GsubLookup> result = <GsubLookup>[];
+  int totalRules = 0;
 
   for (final int idx in ligaIndices) {
     if (idx >= lookupCount) continue;
@@ -207,6 +209,13 @@ List<GsubLookup> _parseLookupList(
 
         final List<LigatureRule> rules = <LigatureRule>[];
         for (int li = 0; li < ligCount; li++) {
+          totalRules++;
+          if (totalRules > ResourceLimits.maxLigaRules) {
+            throw FontParseException(
+              'GSUB ligature rule count limit '
+              '(${ResourceLimits.maxLigaRules}) exceeded',
+            );
+          }
           final int ligRelOffset = reader.readUint16At(
             ligSetOffset + 2 + li * 2,
           );
