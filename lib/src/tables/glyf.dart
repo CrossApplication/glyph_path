@@ -211,6 +211,7 @@ SimpleGlyph _parseSimpleGlyph(BinaryReader reader, int numberOfContours) {
   // Read flags with repeat expansion
   final List<int> flags = <int>[];
   while (flags.length < numPoints) {
+    if (reader.position >= reader.length) break;
     final int flag = reader.readUint8();
     flags.add(flag);
     if (flag & 0x08 != 0) {
@@ -220,6 +221,12 @@ SimpleGlyph _parseSimpleGlyph(BinaryReader reader, int numberOfContours) {
         flags.add(flag & ~0x08); // add the flag without repeat bit
       }
     }
+  }
+  if (flags.length != numPoints) {
+    throw FontParseException(
+      'SimpleGlyph flag count mismatch: '
+      'flags.length (${flags.length}) != numPoints ($numPoints).',
+    );
   }
 
   // Read x-coordinates (delta encoded)

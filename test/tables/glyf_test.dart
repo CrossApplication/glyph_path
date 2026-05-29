@@ -55,6 +55,59 @@ void main() {
     );
   });
 
+  group('SimpleGlyph flag/coordinate consistency', () {
+    // Header shared by all SimpleGlyph tests:
+    //   numberOfContours=1, bbox zeros (8 bytes), endPtsOfContours[0]=4
+    //   (→ numPoints=5), instructionLength=0.
+    // Flags start at byte 14.
+    const List<int> _simpleHeader = <int>[
+      0, 1, // numberOfContours = 1
+      0, 0, 0, 0, 0, 0, 0, 0, // bbox (xMin yMin xMax yMax)
+      0, 4, // endPtsOfContours[0] = 4  →  numPoints = 5
+      0, 0, // instructionLength = 0
+    ];
+
+    test(
+      'throws FontParseException when flags.length < numPoints (truncated buffer)',
+      () {
+        // Only 2 flag bytes provided; 5 are required.
+        final Uint8List bytes = Uint8List.fromList(<int>[
+          ..._simpleHeader,
+          0x00, 0x00, // 2 flags (no repeat bit), buffer ends here
+        ]);
+        final BinaryReader reader = BinaryReader(bytes);
+        expect(() => parseGlyph(reader), throwsA(isA<FontParseException>()));
+      },
+    );
+
+    test(
+      'throws FontParseException when flags.length > numPoints (repeat over-expansion)',
+      () {
+        // One flag byte with repeat bit + repeatCount=255 → 256 flags > 5.
+        final Uint8List bytes = Uint8List.fromList(<int>[
+          ..._simpleHeader,
+          0x08, // flag with repeat bit set
+          0xFF, // repeatCount = 255  →  total flags = 1 + 255 = 256
+        ]);
+        final BinaryReader reader = BinaryReader(bytes);
+        expect(() => parseGlyph(reader), throwsA(isA<FontParseException>()));
+      },
+    );
+
+    test(
+      'does not throw when flags.length == numPoints (valid SimpleGlyph)',
+      () {
+        // 5 flags with both "same" bits set (0x30) → no coordinate bytes needed.
+        final Uint8List bytes = Uint8List.fromList(<int>[
+          ..._simpleHeader,
+          0x30, 0x30, 0x30, 0x30, 0x30, // 5 flags, delta_x=0 delta_y=0
+        ]);
+        final BinaryReader reader = BinaryReader(bytes);
+        expect(() => parseGlyph(reader), returnsNormally);
+      },
+    );
+  });
+
   group('composite glyph point-index argument mode', () {
     test(
       'throws FontParseException for 16-bit point-index mode (ARG_1_AND_2_ARE_WORDS set, ARGS_ARE_XY_VALUES not set)',

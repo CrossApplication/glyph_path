@@ -305,7 +305,19 @@ List<int> _parseFdSelect(
       rangeFds.add(reader.readUint8());
     }
     final int sentinel = reader.readUint16();
+    if (nRanges > 0 && rangeStarts[0] != 0) {
+      throw FontParseException(
+        'FDSelect format 3: first range must start at glyph 0 '
+        '(got ${rangeStarts[0]}).',
+      );
+    }
     for (int i = 0; i < nRanges; i++) {
+      if (rangeStarts[i] >= sentinel) {
+        throw FontParseException(
+          'FDSelect format 3: range[$i].first (${rangeStarts[i]}) '
+          '>= sentinel ($sentinel).',
+        );
+      }
       final int start = rangeStarts[i];
       final int end = i + 1 < nRanges ? rangeStarts[i + 1] : sentinel;
       final int fd = rangeFds[i];
@@ -330,6 +342,11 @@ List<List<int>> _readIndexEntries(BinaryReader reader) {
   if (count == 0) return <List<int>>[];
 
   final int offSize = reader.readUint8();
+  if (offSize < 1 || offSize > 4) {
+    throw FontParseException(
+      'CFF INDEX offSize $offSize is outside the valid range 1–4.',
+    );
+  }
   final List<int> offsets = List<int>.generate(
     count + 1,
     (_) => _readOffset(reader, offSize),
