@@ -267,8 +267,10 @@ class FontParser {
     if (gsubEntry != null) {
       try {
         gsubTable = parseGsub(reader.slice(gsubEntry.offset, gsubEntry.length));
-      } catch (_) {
-        // Best-effort: malformed GSUB silently disables ligatures (mirrors GPOS behavior).
+      } on FontParseException catch (_) {
+        // Best-effort: malformed GSUB silently disables ligatures (mirrors kern pattern).
+      } on RangeError catch (_) {
+        // Best-effort: out-of-bounds read in truncated GSUB silently disables ligatures.
       }
     }
 
@@ -500,6 +502,13 @@ class FontParser {
     bool kerning = true,
     bool ligatures = true,
   }) {
+    if (!fontSize.isFinite || fontSize <= 0.0) {
+      throw ArgumentError.value(
+        fontSize,
+        'fontSize',
+        'must be finite and positive',
+      );
+    }
     if (text.isEmpty) return 0.0;
     final double scale = fontSize / _head.unitsPerEm.toDouble();
     double totalWidth = 0.0;
@@ -552,6 +561,13 @@ class FontParser {
     bool ligatures = true,
     bool normalizeToCubic = true,
   }) {
+    if (fontSize != null && (!fontSize.isFinite || fontSize <= 0.0)) {
+      throw ArgumentError.value(
+        fontSize,
+        'fontSize',
+        'must be finite and positive',
+      );
+    }
     if (text.isEmpty) {
       return TextPathResult(
         glyphs: const <GlyphPathResult>[],

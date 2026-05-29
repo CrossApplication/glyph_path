@@ -2223,5 +2223,75 @@ void main() {
         );
       },
     );
+
+    test(
+      'FontParseException from GSUB does not propagate: parse completes normally',
+      () {
+        // 9-byte GSUB triggers FontParseException('GSUB table too short') in parseGsub.
+        // FontParser.parse must absorb it and return a valid instance (ligatures off).
+        final Map<String, Uint8List> tables = _buildCommonTables(
+          numGlyphs: 2,
+          charMappings: <(int, int)>[(0x41, 1)],
+        );
+        tables['glyf'] = _simpleGlyphBytes;
+        final Uint8List loca = Uint8List(6);
+        final ByteData lv = ByteData.sublistView(loca);
+        lv.setUint16(0, 0, Endian.big);
+        lv.setUint16(2, 0, Endian.big);
+        lv.setUint16(4, _simpleGlyphBytes.length ~/ 2, Endian.big);
+        tables['loca'] = loca;
+        tables['GSUB'] = Uint8List(
+          9,
+        ); // triggers FontParseException in parseGsub
+        final Uint8List fontBytes = _assembleFont(
+          tables: tables,
+          sfVersion: 0x00010000,
+        );
+        expect(() => FontParser.parse(fontBytes), returnsNormally);
+        final FontParser font = FontParser.parse(fontBytes);
+        expect(
+          () => font.generateGlyphPaths('A', fontSize: 24.0),
+          returnsNormally,
+        );
+      },
+    );
+
+    test(
+      'RangeError from truncated GSUB does not propagate: parse completes normally',
+      () {
+        // 10-byte GSUB with majorVersion=1 and featureListOffset=100 (past buffer end).
+        // readUint16At(100) throws RangeError; FontParser.parse must absorb it (ligatures off).
+        final Map<String, Uint8List> tables = _buildCommonTables(
+          numGlyphs: 2,
+          charMappings: <(int, int)>[(0x41, 1)],
+        );
+        tables['glyf'] = _simpleGlyphBytes;
+        final Uint8List loca = Uint8List(6);
+        final ByteData lv = ByteData.sublistView(loca);
+        lv.setUint16(0, 0, Endian.big);
+        lv.setUint16(2, 0, Endian.big);
+        lv.setUint16(4, _simpleGlyphBytes.length ~/ 2, Endian.big);
+        tables['loca'] = loca;
+        final Uint8List gsub = Uint8List(10);
+        ByteData.sublistView(gsub)
+          ..setUint16(0, 1, Endian.big) // majorVersion = 1
+          ..setUint16(
+            6,
+            100,
+            Endian.big,
+          ); // featureListOffset = 100 → out of bounds
+        tables['GSUB'] = gsub;
+        final Uint8List fontBytes = _assembleFont(
+          tables: tables,
+          sfVersion: 0x00010000,
+        );
+        expect(() => FontParser.parse(fontBytes), returnsNormally);
+        final FontParser font = FontParser.parse(fontBytes);
+        expect(
+          () => font.generateGlyphPaths('A', fontSize: 24.0),
+          returnsNormally,
+        );
+      },
+    );
   });
 }

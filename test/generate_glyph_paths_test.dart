@@ -990,4 +990,117 @@ void main() {
       expect(results[1].sourceText, equals('i'));
     });
   });
+
+  // -------------------------------------------------------------------------
+  // Group 6: fontSize validation
+  // -------------------------------------------------------------------------
+  group('generateGlyphPaths fontSize validation', () {
+    late FontParser font;
+
+    setUp(() {
+      font = FontParser.parse(_buildCurvedFont());
+    });
+
+    test('fontSize: double.nan throws ArgumentError', () {
+      expect(
+        () => font.generateGlyphPaths('A', fontSize: double.nan),
+        throwsA(isA<ArgumentError>()),
+      );
+    });
+
+    test('fontSize: double.infinity throws ArgumentError', () {
+      expect(
+        () => font.generateGlyphPaths('A', fontSize: double.infinity),
+        throwsA(isA<ArgumentError>()),
+      );
+    });
+
+    test('fontSize: double.negativeInfinity throws ArgumentError', () {
+      expect(
+        () => font.generateGlyphPaths('A', fontSize: double.negativeInfinity),
+        throwsA(isA<ArgumentError>()),
+      );
+    });
+
+    test('fontSize: 0.0 throws ArgumentError', () {
+      expect(
+        () => font.generateGlyphPaths('A', fontSize: 0.0),
+        throwsA(isA<ArgumentError>()),
+      );
+    });
+
+    test('fontSize: -1.0 throws ArgumentError', () {
+      expect(
+        () => font.generateGlyphPaths('A', fontSize: -1.0),
+        throwsA(isA<ArgumentError>()),
+      );
+    });
+
+    test('fontSize: 24.0 returns valid TextPathResult without throwing', () {
+      expect(
+        () => font.generateGlyphPaths('A', fontSize: 24.0),
+        returnsNormally,
+      );
+      final TextPathResult result = font.generateGlyphPaths(
+        'A',
+        fontSize: 24.0,
+      );
+      expect(result.glyphs, isNotEmpty);
+    });
+
+    test(
+      'fontSize: null returns raw design-unit TextPathResult without throwing',
+      () {
+        expect(() => font.generateGlyphPaths('A'), returnsNormally);
+        final TextPathResult result = font.generateGlyphPaths('A');
+        expect(result.glyphs, isNotEmpty);
+      },
+    );
+  });
+
+  // -------------------------------------------------------------------------
+  // Group 7: measureText fontSize validation
+  // -------------------------------------------------------------------------
+  group('measureText fontSize validation', () {
+    late FontParser font;
+
+    setUp(() {
+      font = FontParser.parse(_buildCurvedFont());
+    });
+
+    test('fontSize: double.nan throws ArgumentError', () {
+      expect(
+        () => font.measureText('A', fontSize: double.nan),
+        throwsA(isA<ArgumentError>()),
+      );
+    });
+
+    test('fontSize: double.infinity throws ArgumentError', () {
+      expect(
+        () => font.measureText('A', fontSize: double.infinity),
+        throwsA(isA<ArgumentError>()),
+      );
+    });
+
+    test('fontSize: 0.0 throws ArgumentError', () {
+      expect(
+        () => font.measureText('A', fontSize: 0.0),
+        throwsA(isA<ArgumentError>()),
+      );
+    });
+
+    test('fontSize: -1.0 throws ArgumentError', () {
+      expect(
+        () => font.measureText('A', fontSize: -1.0),
+        throwsA(isA<ArgumentError>()),
+      );
+    });
+
+    test('fontSize: 24.0 returns valid width without throwing', () {
+      expect(() => font.measureText('A', fontSize: 24.0), returnsNormally);
+      final double width = font.measureText('A', fontSize: 24.0);
+      expect(width, greaterThan(0.0));
+      expect(width.isFinite, isTrue);
+    });
+  });
 }
