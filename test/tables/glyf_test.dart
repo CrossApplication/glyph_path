@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:test/test.dart';
 import 'package:glyph_path/src/binary_reader.dart';
 import 'package:glyph_path/src/font_header.dart';
+import 'package:glyph_path/src/resource_limits.dart';
 import 'package:glyph_path/src/tables/glyf.dart';
 
 /// Builds a minimal composite glyph byte buffer.
@@ -104,6 +105,46 @@ void main() {
         ]);
         final BinaryReader reader = BinaryReader(bytes);
         expect(() => parseGlyph(reader), returnsNormally);
+      },
+    );
+  });
+
+  group('composite glyph component count limit', () {
+    // Builds a composite glyph with [count] components, each using 8-bit XY
+    // arguments (smallest valid format: ARGS_ARE_XY_VALUES, no scale).
+    // Component layout: flags(2) + glyphIndex(2) + dx(1) + dy(1) = 6 bytes.
+    Uint8List _buildCompositeGlyph(int count) {
+      const int argsAreXY = 0x0002;
+      const int moreComponents = 0x0020;
+      final Uint8List bytes = Uint8List(10 + count * 6);
+      final ByteData bd = ByteData.sublistView(bytes);
+      bd.setInt16(0, -1, Endian.big); // numberOfContours = -1 → composite
+      for (int i = 0; i < count; i++) {
+        final int pos = 10 + i * 6;
+        final int flags = argsAreXY | (i < count - 1 ? moreComponents : 0);
+        bd.setUint16(pos, flags, Endian.big);
+        bd.setUint16(pos + 2, 0, Endian.big); // glyphIndex = 0
+        // dx=0, dy=0 (already zero)
+      }
+      return bytes;
+    }
+
+    test('componentCount <= maxCompositeComponents parses successfully', () {
+      final Uint8List bytes = _buildCompositeGlyph(
+        ResourceLimits.maxCompositeComponents,
+      );
+      final BinaryReader reader = BinaryReader(bytes);
+      expect(() => parseGlyph(reader), returnsNormally);
+    });
+
+    test(
+      'componentCount > maxCompositeComponents throws FontParseException',
+      () {
+        final Uint8List bytes = _buildCompositeGlyph(
+          ResourceLimits.maxCompositeComponents + 1,
+        );
+        final BinaryReader reader = BinaryReader(bytes);
+        expect(() => parseGlyph(reader), throwsA(isA<FontParseException>()));
       },
     );
   });

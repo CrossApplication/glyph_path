@@ -162,6 +162,12 @@ CompositeGlyph _parseCompositeGlyph(BinaryReader reader) {
       d = reader.readF2Dot14();
     }
 
+    if (components.length >= ResourceLimits.maxCompositeComponents) {
+      throw FontParseException(
+        'Composite glyph exceeds maxCompositeComponents limit '
+        '(${ResourceLimits.maxCompositeComponents})',
+      );
+    }
     components.add(
       CompositeComponent(
         glyphIndex: glyphIndex,
