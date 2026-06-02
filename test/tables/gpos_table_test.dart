@@ -162,6 +162,66 @@ Uint8List _buildFormat1Subtable(
   return bytes;
 }
 
+/// Builds a PairPosFormat 2 subtable where valueFormat1=0 and valueFormat2=0
+/// (cellSize=0). The specified class counts are encoded in the header but no
+/// matrix bytes are needed because each value record is 0 bytes wide.
+Uint8List _buildFormat2SubtableZeroValueFormat({
+  required int class1Count,
+  required int class2Count,
+}) {
+  // Layout (relative to subtable start):
+  //   0  header (16 bytes)
+  //  16  Coverage: Format 1, glyphCount=0
+  //  20  ClassDef1: Format 2, rangeCount=0
+  //  24  ClassDef2: Format 2, rangeCount=0
+  const int covOff = 16;
+  const int cd1Off = 20;
+  const int cd2Off = 24;
+  final Uint8List bytes = Uint8List(28);
+  final ByteData v = ByteData.sublistView(bytes);
+  v.setUint16(0, 2, Endian.big);
+  v.setUint16(2, covOff, Endian.big);
+  v.setUint16(4, 0, Endian.big); // valueFormat1=0
+  v.setUint16(6, 0, Endian.big); // valueFormat2=0
+  v.setUint16(8, cd1Off, Endian.big);
+  v.setUint16(10, cd2Off, Endian.big);
+  v.setUint16(12, class1Count, Endian.big);
+  v.setUint16(14, class2Count, Endian.big);
+  v.setUint16(16, 1, Endian.big); // Coverage Format 1
+  v.setUint16(18, 0, Endian.big); // glyphCount=0
+  v.setUint16(20, 2, Endian.big); // ClassDef Format 2
+  v.setUint16(22, 0, Endian.big); // rangeCount=0
+  v.setUint16(24, 2, Endian.big); // ClassDef Format 2
+  v.setUint16(26, 0, Endian.big); // rangeCount=0
+  return bytes;
+}
+
+/// Builds a PairPosFormat 2 subtable with class1Count=256, class2Count=256
+/// (product=65536 > maxGposMatrixCells=65535) and a full zero matrix.
+///
+/// Coverage and ClassDef offsets are set to 0, which points them at the
+/// posFormat=2 header byte. _parseClassDef reads format=2, rangeCount=0 →
+/// empty map. _parseCoverageOrdered reads coverageFormat=2, rangeCount=0 →
+/// empty list. This lets the current code (without the matrix cell pre-check)
+/// complete the 256×256 loop without error — no FontParseException is thrown
+/// (Red). After the pre-check is added, the exception fires before the loop.
+Uint8List _buildFormat2SubtableOverflowMatrix() {
+  const int class1Count = 256;
+  const int class2Count = 256;
+  const int matrixSize = class1Count * class2Count * 2; // XAdvance only, vf1=4
+  final Uint8List bytes = Uint8List(16 + matrixSize);
+  final ByteData v = ByteData.sublistView(bytes);
+  v.setUint16(0, 2, Endian.big); // posFormat=2
+  v.setUint16(2, 0, Endian.big); // coverageOffset=0 (re-uses posFormat bytes)
+  v.setUint16(4, 0x0004, Endian.big); // valueFormat1=4 (XAdvance)
+  v.setUint16(8, 0, Endian.big); // classDef1Offset=0
+  v.setUint16(10, 0, Endian.big); // classDef2Offset=0
+  v.setUint16(12, class1Count, Endian.big);
+  v.setUint16(14, class2Count, Endian.big);
+  // matrix: 131072 zero bytes (all XAdvances = 0)
+  return bytes;
+}
+
 int _valueRecordSize(int valueFormat) {
   int count = 0;
   for (int bit = 0; bit < 8; bit++) {
@@ -708,6 +768,54 @@ void main() {
         final Uint8List gposBytes = _buildGposTable(subtable: subtable);
         expect(
           () => parseGpos(BinaryReader(gposBytes)),
+          throwsA(isA<FontParseException>()),
+        );
+      },
+    );
+  });
+
+  group('parseGpos Format 2 matrix guards', () {
+    test(
+      'cellSize=0 subtable with maximum class counts completes in under 100ms',
+      () {
+        // When valueFormat1=0 and valueFormat2=0, each value record is 0 bytes
+        // wide. Without an early return the nested loop spins class1Count ×
+        // class2Count times consuming no bytes. With class1Count=class2Count=65535
+        // that is ~4 billion no-op iterations — a CPU-exhaustion DoS. The early
+        // return must fire before the loop to keep parsing under 100ms.
+        //
+        // Note: Dart's async timeout cannot interrupt a synchronous loop, so
+        // this test asserts elapsed time via Stopwatch. In Red state the loop
+        // runs to completion (~20+ seconds) and the elapsed assertion fails.
+        // After the cellSize==0 early return is added the test completes in
+        // microseconds.
+        final Uint8List subtable = _buildFormat2SubtableZeroValueFormat(
+          class1Count: 65535,
+          class2Count: 65535,
+        );
+        final Uint8List gposBytes = _buildGposTable(subtable: subtable);
+        final Stopwatch sw = Stopwatch()..start();
+        final Map<int, int> result = parseGpos(
+          BinaryReader(gposBytes),
+          numGlyphs: 0,
+        );
+        sw.stop();
+        expect(result, isEmpty);
+        expect(sw.elapsed.inMilliseconds, lessThan(100));
+      },
+      timeout: const Timeout(Duration(minutes: 1)),
+    );
+
+    test(
+      'class1Count × class2Count > maxGposMatrixCells throws FontParseException',
+      () {
+        // 256 × 256 = 65536 > ResourceLimits.maxGposMatrixCells (65535).
+        // Without the pre-check the loop completes with an empty result
+        // (no exception). After the pre-check is added the exception is thrown.
+        final Uint8List subtable = _buildFormat2SubtableOverflowMatrix();
+        final Uint8List gposBytes = _buildGposTable(subtable: subtable);
+        expect(
+          () => parseGpos(BinaryReader(gposBytes), numGlyphs: 0),
           throwsA(isA<FontParseException>()),
         );
       },

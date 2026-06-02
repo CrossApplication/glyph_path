@@ -176,6 +176,21 @@ void _parsePairPosFormat2(
   // reader is now at subtableBase + 16: the start of the Class1 × Class2 matrix.
   final int matrixBase = subtableBase + 16;
 
+  final int cellSize =
+      _valueRecordSize(valueFormat1) + _valueRecordSize(valueFormat2);
+  if (cellSize == 0) {
+    // Both value formats are zero: no XAdvance fields exist in the matrix.
+    // Skip immediately — the subtable carries no kerning information.
+    return;
+  }
+
+  if (class1Count * class2Count > ResourceLimits.maxGposMatrixCells) {
+    throw FontParseException(
+      'GPOS PairPos Format 2 matrix size ($class1Count × $class2Count) '
+      'exceeds limit (${ResourceLimits.maxGposMatrixCells})',
+    );
+  }
+
   final Map<int, int> classDef1 = _parseClassDef(
     reader,
     subtableBase + classDef1Offset,
@@ -213,8 +228,6 @@ void _parsePairPosFormat2(
   // class2=0: glyphs 0..numGlyphs-1 not explicitly in classDef2.
   // Pre-scan column 0 of the matrix to skip this when all class2=0 XAdvances are zero.
   if (numGlyphs > 0) {
-    final int cellSize =
-        _valueRecordSize(valueFormat1) + _valueRecordSize(valueFormat2);
     bool hasNonZeroClass2Zero = false;
     for (int c1 = 0; c1 < class1Count && !hasNonZeroClass2Zero; c1++) {
       reader.seek(matrixBase + c1 * class2Count * cellSize);
