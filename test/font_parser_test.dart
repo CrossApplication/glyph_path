@@ -2129,61 +2129,125 @@ void main() {
   });
 
   group('FontParser GPOS malformed', () {
+    // Builds a font with a malformed GPOS table that will raise a RangeError
+    // during parseGpos (truncated buffer).
+    Uint8List _buildFontWithMalformedGpos() {
+      final Map<String, Uint8List> tables = _buildCommonTables(
+        numGlyphs: 3,
+        charMappings: <(int, int)>[(0x41, 1), (0x56, 2)],
+      );
+      final Uint8List glyfData = Uint8List.fromList(<int>[
+        ..._simpleGlyphBytes,
+        ..._simpleGlyphBytes,
+      ]);
+      tables['glyf'] = glyfData;
+      final Uint8List loca = Uint8List(8);
+      final ByteData lv = ByteData.sublistView(loca);
+      lv.setUint16(0, 0, Endian.big);
+      lv.setUint16(2, 0, Endian.big);
+      lv.setUint16(4, _simpleGlyphBytes.length ~/ 2, Endian.big);
+      lv.setUint16(6, _simpleGlyphBytes.length, Endian.big);
+      tables['loca'] = loca;
+      // Malformed GPOS: header claims featureListOffset=10 and lookupListOffset=26,
+      // but the buffer ends at 40, so the PairPos subtable read is truncated and
+      // raises a RangeError.
+      final Uint8List malformedGpos = Uint8List(40);
+      final ByteData gv = ByteData.sublistView(malformedGpos);
+      gv.setUint16(0, 1, Endian.big); // majorVersion
+      gv.setUint16(6, 10, Endian.big); // featureListOffset = 10
+      gv.setUint16(8, 26, Endian.big); // lookupListOffset = 26
+      gv.setUint16(10, 1, Endian.big); // featureCount = 1
+      malformedGpos[12] = 0x6B;
+      malformedGpos[13] = 0x65;
+      malformedGpos[14] = 0x72;
+      malformedGpos[15] = 0x6E; // 'kern'
+      gv.setUint16(16, 8, Endian.big); // featureDataOffset
+      gv.setUint16(20, 1, Endian.big); // lookupIndexCount = 1
+      gv.setUint16(26, 1, Endian.big); // lookupCount = 1
+      gv.setUint16(28, 4, Endian.big); // lookupRelOffset[0] → lookup at 30
+      gv.setUint16(30, 2, Endian.big); // lookupType = 2 (PairPos)
+      gv.setUint16(34, 1, Endian.big); // subTableCount = 1
+      gv.setUint16(36, 8, Endian.big); // subtableRelOffset[0] → subtable at 38
+      gv.setUint16(38, 1, Endian.big); // posFormat = 1 (then truncated)
+      tables['GPOS'] = malformedGpos;
+      return _assembleFont(tables: tables, sfVersion: 0x00010000);
+    }
+
+    // Builds a font with GPOS PairPos Format 2 where class1Count × class2Count = 65536,
+    // exceeding maxGposMatrixCells and triggering FontParseException inside parseGpos.
+    //
+    // Buffer layout (54 bytes total):
+    //   0  GPOS header: featureListOffset=10, lookupListOffset=24
+    //  10  FeatureList: featureCount=1, tag='kern', featureRelOffset=8 → feature at 18
+    //  18  Feature: featureParamsOffset=0, lookupIndexCount=1, lookupIndex[0]=0
+    //  24  LookupList: lookupCount=1, lookupRelOffset[0]=6 → lookup at 30
+    //  30  Lookup: type=2, flag=0, subTableCount=1, subtableRelOffset[0]=8 → subtable at 38
+    //  38  PairPos Format 2 header: vf1=4, vf2=0, class1Count=256, class2Count=256
+    Uint8List _buildFontWithGposMatrixOverflow() {
+      final Map<String, Uint8List> tables = _buildCommonTables(
+        numGlyphs: 2,
+        charMappings: <(int, int)>[(0x41, 1)],
+      );
+      tables['glyf'] = _simpleGlyphBytes;
+      final Uint8List loca = Uint8List(6);
+      final ByteData lv = ByteData.sublistView(loca);
+      lv.setUint16(0, 0, Endian.big);
+      lv.setUint16(2, 0, Endian.big);
+      lv.setUint16(4, _simpleGlyphBytes.length ~/ 2, Endian.big);
+      tables['loca'] = loca;
+      final Uint8List gpos = Uint8List(54);
+      final ByteData d = ByteData.sublistView(gpos);
+      d.setUint16(0, 1, Endian.big); // majorVersion
+      d.setUint16(6, 10, Endian.big); // featureListOffset
+      d.setUint16(8, 24, Endian.big); // lookupListOffset
+      d.setUint16(10, 1, Endian.big); // featureCount
+      gpos[12] = 0x6B;
+      gpos[13] = 0x65;
+      gpos[14] = 0x72;
+      gpos[15] = 0x6E; // 'kern'
+      d.setUint16(16, 8, Endian.big); // featureRelOffset → feature at 10+8=18
+      d.setUint16(20, 1, Endian.big); // lookupIndexCount
+      // lookupIndex[0]=0 (default)
+      d.setUint16(24, 1, Endian.big); // lookupCount
+      d.setUint16(26, 6, Endian.big); // lookupRelOffset[0] → lookup at 24+6=30
+      d.setUint16(30, 2, Endian.big); // lookupType=2 (PairPos)
+      d.setUint16(34, 1, Endian.big); // subTableCount
+      d.setUint16(
+        36,
+        8,
+        Endian.big,
+      ); // subtableRelOffset[0] → subtable at 30+8=38
+      d.setUint16(38, 2, Endian.big); // posFormat=2
+      d.setUint16(42, 4, Endian.big); // valueFormat1=4 (XAdvance)
+      // valueFormat2=0 (default)
+      d.setUint16(50, 256, Endian.big); // class1Count=256
+      d.setUint16(
+        52,
+        256,
+        Endian.big,
+      ); // class2Count=256 → 256*256=65536 > maxGposMatrixCells
+      tables['GPOS'] = gpos;
+      return _assembleFont(tables: tables, sfVersion: 0x00010000);
+    }
+
     test(
-      'FontParser.parse throws FontParseException when GPOS table is malformed',
+      'RangeError from GPOS does not propagate: parse completes normally',
       () {
-        // Build a valid font and replace the GPOS table with a truncated buffer.
-        // parseGpos propagates RangeError which font_parser converts to FontParseException.
-        final Map<String, Uint8List> tables = _buildCommonTables(
-          numGlyphs: 3,
-          charMappings: <(int, int)>[(0x41, 1), (0x56, 2)],
-        );
-        final Uint8List glyfData = Uint8List.fromList(<int>[
-          ..._simpleGlyphBytes,
-          ..._simpleGlyphBytes,
-        ]);
-        tables['glyf'] = glyfData;
-        final Uint8List loca = Uint8List(8);
-        final ByteData lv = ByteData.sublistView(loca);
-        lv.setUint16(0, 0, Endian.big);
-        lv.setUint16(2, 0, Endian.big);
-        lv.setUint16(4, _simpleGlyphBytes.length ~/ 2, Endian.big);
-        lv.setUint16(6, _simpleGlyphBytes.length, Endian.big);
-        tables['loca'] = loca;
-        // Malformed GPOS: a header claiming featureListOffset=10 and
-        // lookupListOffset=26, but the buffer ends at 40 so the PairPos
-        // subtable read is truncated and raises a RangeError → FontParseException.
-        final Uint8List malformedGpos = Uint8List(40);
-        final ByteData gv = ByteData.sublistView(malformedGpos);
-        gv.setUint16(0, 1, Endian.big); // majorVersion
-        gv.setUint16(6, 10, Endian.big); // featureListOffset = 10
-        gv.setUint16(8, 26, Endian.big); // lookupListOffset = 26
-        gv.setUint16(10, 1, Endian.big); // featureCount = 1
-        malformedGpos[12] = 0x6B;
-        malformedGpos[13] = 0x65;
-        malformedGpos[14] = 0x72;
-        malformedGpos[15] = 0x6E; // 'kern'
-        gv.setUint16(16, 8, Endian.big); // featureDataOffset
-        gv.setUint16(20, 1, Endian.big); // lookupIndexCount = 1
-        gv.setUint16(26, 1, Endian.big); // lookupCount = 1
-        gv.setUint16(28, 4, Endian.big); // lookupRelOffset[0] → lookup at 30
-        gv.setUint16(30, 2, Endian.big); // lookupType = 2 (PairPos)
-        gv.setUint16(34, 1, Endian.big); // subTableCount = 1
-        gv.setUint16(
-          36,
-          8,
-          Endian.big,
-        ); // subtableRelOffset[0] → subtable at 38
-        gv.setUint16(38, 1, Endian.big); // posFormat = 1 (then truncated)
-        tables['GPOS'] = malformedGpos;
-        final Uint8List fontBytes = _assembleFont(
-          tables: tables,
-          sfVersion: 0x00010000,
-        );
+        final Uint8List fontBytes = _buildFontWithMalformedGpos();
+        expect(() => FontParser.parse(fontBytes), returnsNormally);
+        final FontParser font = FontParser.parse(fontBytes);
         expect(
-          () => FontParser.parse(fontBytes),
-          throwsA(isA<FontParseException>()),
+          () => font.generateGlyphPaths('A', fontSize: 24.0),
+          returnsNormally,
         );
+      },
+    );
+
+    test(
+      'FontParseException from GPOS does not propagate: parse completes normally',
+      () {
+        final Uint8List fontBytes = _buildFontWithGposMatrixOverflow();
+        expect(() => FontParser.parse(fontBytes), returnsNormally);
       },
     );
   });

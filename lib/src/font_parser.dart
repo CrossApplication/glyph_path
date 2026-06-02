@@ -255,10 +255,12 @@ class FontParser {
             numGlyphs: numGlyphs,
           ),
         );
-      } on RangeError catch (e) {
-        throw FontParseException('GPOS parse error: $e');
-      } on ArgumentError catch (e) {
-        throw FontParseException('GPOS parse error: $e');
+      } on FontParseException {
+        // GPOS is Non-Fatal: corrupt table silently disables GPOS kerning.
+      } on RangeError {
+        // GPOS is Non-Fatal: truncated table silently disables GPOS kerning.
+      } on ArgumentError {
+        // GPOS is Non-Fatal: discard.
       }
     }
 
