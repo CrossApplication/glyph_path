@@ -46,5 +46,13 @@ void main() {
     test('maxClassDefEntries is 65535', () {
       expect(ResourceLimits.maxClassDefEntries, equals(65535));
     });
+
+    test('maxGposMatrixCells is 65535', () {
+      expect(ResourceLimits.maxGposMatrixCells, equals(65535));
+    });
+
+    test('maxCompositeComponents is 64', () {
+      expect(ResourceLimits.maxCompositeComponents, equals(64));
+    });
   });
 }

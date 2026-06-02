@@ -44,6 +44,24 @@ abstract final class ResourceLimits {
   /// fonts that abuse the class-0 expansion in PairPosFormat 2.
   static const int maxGposPairs = 65535;
 
+  /// Maximum number of matrix cells (`class1Count × class2Count`) allowed in a
+  /// single GPOS PairPos Format 2 subtable before the nested loop is entered.
+  ///
+  /// Equals [maxGlyphs] because no valid font can have more meaningful kerning
+  /// cell combinations than it has glyph pairs. A subtable whose product
+  /// exceeds this limit throws [FontParseException], which the GPOS Non-Fatal
+  /// boundary then swallows.
+  static const int maxGposMatrixCells = 65535;
+
+  /// Maximum number of components allowed in a single composite glyph.
+  ///
+  /// Real-world fonts with complex flag emoji peak at 20–30 components; 64
+  /// provides 2× headroom while keeping the cap well below the thousands that
+  /// would exhaust memory. Exceeding this limit inside `_parseCompositeGlyph`
+  /// throws [FontParseException] (Fatal: composite parsing is part of the
+  /// `glyf` table).
+  static const int maxCompositeComponents = 64;
+
   /// Maximum valid Unicode scalar value (U+10FFFF).
   ///
   /// Used to clamp cmap format-12 group end codes so that code points outside
