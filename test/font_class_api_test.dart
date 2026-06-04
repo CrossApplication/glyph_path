@@ -28,8 +28,8 @@ void main() {
       expect(result.commands, isNotEmpty);
     });
 
-    test('measureText returns a positive double', () {
-      final double width = font.measureText('A', fontSize: 24.0);
+    test('measureText returns a positive width', () {
+      final double width = font.measureText('A', fontSize: 24.0).width;
       expect(width, isA<double>());
       expect(width, greaterThan(0.0));
     });

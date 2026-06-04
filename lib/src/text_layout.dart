@@ -334,12 +334,14 @@ class TextLayout {
     required bool ligatures,
   }) {
     debugMeasureHook?.call(text);
-    return _font.measureText(
-      text,
-      fontSize: fontSize,
-      kerning: kerning,
-      ligatures: ligatures,
-    );
+    return _font
+        .measureText(
+          text,
+          fontSize: fontSize,
+          kerning: kerning,
+          ligatures: ligatures,
+        )
+        .width;
   }
 
   // Computes kern(a, b) = measure(ab) - measure(a) - measure(b).

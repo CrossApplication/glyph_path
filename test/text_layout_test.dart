@@ -1062,7 +1062,7 @@ void main() {
     test(
       'measureText matches generateGlyphPaths total advance for single glyph',
       () {
-        final double measured = font.measureText('A', fontSize: 1000.0);
+        final double measured = font.measureText('A', fontSize: 1000.0).width;
         final TextPathResult result = font.generateGlyphPaths(
           'A',
           fontSize: 1000.0,
@@ -1077,7 +1077,7 @@ void main() {
       'measureText matches generateGlyphPaths total advance for multi-char string',
       () {
         const String text = 'AA';
-        final double measured = font.measureText(text, fontSize: 1000.0);
+        final double measured = font.measureText(text, fontSize: 1000.0).width;
         final TextPathResult result = font.generateGlyphPaths(
           text,
           fontSize: 1000.0,
@@ -1274,7 +1274,7 @@ void main() {
     );
 
     test('lineWidth of second line excludes discarded separator', () {
-      final double wordWidth = font.measureText('A', fontSize: 1000.0);
+      final double wordWidth = font.measureText('A', fontSize: 1000.0).width;
       final TextLayoutResult result = layout.layout(
         'A  A',
         fontSize: 1000.0,
@@ -1299,7 +1299,9 @@ void main() {
       // Separator whitespace is discarded at wrap boundaries, so this invariant
       // only holds when the paragraph fits on a single line without wrapping.
       const String para = 'A  A';
-      final double originalWidth = font.measureText(para, fontSize: 1000.0);
+      final double originalWidth = font
+          .measureText(para, fontSize: 1000.0)
+          .width;
       final TextLayoutResult result = layout.layout(
         para,
         fontSize: 1000.0,

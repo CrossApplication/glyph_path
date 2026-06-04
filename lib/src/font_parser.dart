@@ -26,6 +26,27 @@ export 'font_header.dart' show FontParseException;
 // Pre-computed shape data for a single glyph at one (scale, normalizeToCubic) pair.
 typedef _GlyphShape = ({List<Contour> contours, GlyphBounds bounds});
 
+/// Scaled typographic metrics for a measured text string.
+///
+/// All values are in scaled pixels at the requested font size.
+class TextMeasurement {
+  /// Creates a [TextMeasurement] with the given scaled metric values.
+  const TextMeasurement({
+    required this.width,
+    required this.ascent,
+    required this.descent,
+  });
+
+  /// Total advance width of the measured text in scaled pixels.
+  final double width;
+
+  /// Typographic ascender height in scaled pixels (positive value).
+  final double ascent;
+
+  /// Typographic descender depth in scaled pixels (typically negative value).
+  final double descent;
+}
+
 /// Typographic metric values for a parsed font.
 class FontMetrics {
   /// Creates a [FontMetrics] with the given typographic values.
@@ -502,12 +523,13 @@ class Font {
     descender: _hhea.descender.toDouble(),
   );
 
-  /// Returns the total advance width of [text] at [fontSize] points without emitting path commands.
+  /// Returns the advance width and typographic metrics of [text] at [fontSize] points
+  /// without emitting path commands.
   ///
   /// Useful for layout calculations such as line-width measurement before word-wrap.
   /// When [kerning] is `true` (the default), kern pair adjustments are included.
   /// When [ligatures] is `true` (the default), GSUB substitutions are applied before measuring.
-  double measureText(
+  TextMeasurement measureText(
     String text, {
     required double fontSize,
     bool kerning = true,
@@ -520,8 +542,12 @@ class Font {
         'must be finite and positive',
       );
     }
-    if (text.isEmpty) return 0.0;
     final double scale = fontSize / _head.unitsPerEm.toDouble();
+    final double ascent = _hhea.ascender * scale;
+    final double descent = _hhea.descender * scale;
+    if (text.isEmpty) {
+      return TextMeasurement(width: 0.0, ascent: ascent, descent: descent);
+    }
     double totalWidth = 0.0;
 
     final List<int> glyphIds = _resolveGlyphIds(text, ligatures: ligatures);
@@ -535,7 +561,7 @@ class Font {
       totalWidth += _hmtx.advanceWidthForGlyph(glyphId) * scale;
     }
 
-    return totalWidth;
+    return TextMeasurement(width: totalWidth, ascent: ascent, descent: descent);
   }
 
   /// Generates per-glyph path data for [text] at [fontSize] points.

@@ -1098,7 +1098,7 @@ void main() {
 
     test('fontSize: 24.0 returns valid width without throwing', () {
       expect(() => font.measureText('A', fontSize: 24.0), returnsNormally);
-      final double width = font.measureText('A', fontSize: 24.0);
+      final double width = font.measureText('A', fontSize: 24.0).width;
       expect(width, greaterThan(0.0));
       expect(width.isFinite, isTrue);
     });

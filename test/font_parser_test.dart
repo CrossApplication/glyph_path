@@ -1768,11 +1768,11 @@ void main() {
     });
 
     test('returns 0.0 for empty string', () {
-      expect(font.measureText('', fontSize: 16.0), equals(0.0));
+      expect(font.measureText('', fontSize: 16.0).width, equals(0.0));
     });
 
     test('returns positive value for non-empty ASCII text', () {
-      expect(font.measureText('A', fontSize: 16.0), greaterThan(0.0));
+      expect(font.measureText('A', fontSize: 16.0).width, greaterThan(0.0));
     });
 
     test(
@@ -1781,19 +1781,86 @@ void main() {
         final Font kernFont = Font.parse(
           _buildFontWithKern(<(int, int, int)>[(1, 1, -80)]),
         );
-        final double withKern = kernFont.measureText(
-          'AA',
-          fontSize: 1000.0,
-          kerning: true,
-        );
-        final double withoutKern = kernFont.measureText(
-          'AA',
-          fontSize: 1000.0,
-          kerning: false,
-        );
+        final double withKern = kernFont
+            .measureText('AA', fontSize: 1000.0, kerning: true)
+            .width;
+        final double withoutKern = kernFont
+            .measureText('AA', fontSize: 1000.0, kerning: false)
+            .width;
         expect(withoutKern, greaterThan(withKern));
       },
     );
+  });
+
+  group('Font.measureText returns TextMeasurement', () {
+    late Font font;
+
+    setUp(() {
+      font = Font.parse(_buildMinimalFont(unitsPerEm: 1000));
+    });
+
+    test('1.1 measureText returns TextMeasurement', () {
+      final dynamic result = font.measureText('A', fontSize: 16.0);
+      expect(result, isA<TextMeasurement>());
+    });
+
+    test('1.2 result.width matches previous double return value', () {
+      final TextMeasurement result = font.measureText('A', fontSize: 16.0);
+      expect(result.width, closeTo(600 * (16.0 / 1000.0), 0.001));
+    });
+
+    test('1.3 result.ascent is positive', () {
+      final TextMeasurement result = font.measureText('A', fontSize: 16.0);
+      expect(result.ascent, greaterThan(0.0));
+    });
+
+    test('1.4 result.descent is non-positive', () {
+      final TextMeasurement result = font.measureText('A', fontSize: 16.0);
+      expect(result.descent, lessThanOrEqualTo(0.0));
+    });
+
+    test(
+      '1.5 result.ascent equals metrics.ascender * (fontSize / unitsPerEm)',
+      () {
+        const double fontSize = 16.0;
+        final TextMeasurement result = font.measureText(
+          'A',
+          fontSize: fontSize,
+        );
+        final double expected =
+            font.metrics.ascender * (fontSize / font.metrics.unitsPerEm);
+        expect(result.ascent, closeTo(expected, 0.0001));
+      },
+    );
+
+    test(
+      '1.6 result.descent equals metrics.descender * (fontSize / unitsPerEm)',
+      () {
+        const double fontSize = 16.0;
+        final TextMeasurement result = font.measureText(
+          'A',
+          fontSize: fontSize,
+        );
+        final double expected =
+            font.metrics.descender * (fontSize / font.metrics.unitsPerEm);
+        expect(result.descent, closeTo(expected, 0.0001));
+      },
+    );
+
+    test('1.7 empty string returns TextMeasurement with width == 0.0', () {
+      final TextMeasurement result = font.measureText('', fontSize: 16.0);
+      expect(result, isA<TextMeasurement>());
+      expect(result.width, equals(0.0));
+      expect(result.ascent, greaterThanOrEqualTo(0.0));
+      expect(result.descent, lessThanOrEqualTo(0.0));
+    });
+
+    test('1.8 doubling fontSize doubles ascent and descent', () {
+      final TextMeasurement result16 = font.measureText('A', fontSize: 16.0);
+      final TextMeasurement result32 = font.measureText('A', fontSize: 32.0);
+      expect(result32.ascent, closeTo(result16.ascent * 2, 0.0001));
+      expect(result32.descent, closeTo(result16.descent * 2, 0.0001));
+    });
   });
 
   group('PathCommand sealed hierarchy', () {
@@ -1978,11 +2045,9 @@ void main() {
       final Font font = Font.parse(
         _buildFontWithGpos(<(int, int, int)>[(1, 2, -80)]),
       );
-      final double measured = font.measureText(
-        'AV',
-        fontSize: 1000.0,
-        kerning: true,
-      );
+      final double measured = font
+          .measureText('AV', fontSize: 1000.0, kerning: true)
+          .width;
       final TextPathResult result = font.generateGlyphPaths(
         'AV',
         fontSize: 1000.0,
@@ -2000,11 +2065,9 @@ void main() {
       final Font font = Font.parse(
         _buildFontWithGpos(<(int, int, int)>[(1, 2, -80)]),
       );
-      final double measured = font.measureText(
-        'AV',
-        fontSize: 1000.0,
-        kerning: false,
-      );
+      final double measured = font
+          .measureText('AV', fontSize: 1000.0, kerning: false)
+          .width;
       final TextPathResult result = font.generateGlyphPaths(
         'AV',
         fontSize: 1000.0,
