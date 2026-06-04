@@ -1,6 +1,8 @@
 /// Parser for the OpenType `cmap` format 4 and format 12 character-to-glyph mapping subtables.
 import 'dart:math' show min;
 
+import 'package:meta/meta.dart';
+
 import '../binary_reader.dart';
 import '../font_header.dart';
 import '../resource_limits.dart';
@@ -233,4 +235,76 @@ Map<int, int> parseCmapFormat12(BinaryReader reader) {
   }
 
   return result;
+}
+
+// Selects and parses the best available cmap subtable.
+//
+// Priority: platform 3/enc 10/fmt 12 > platform 0/fmt 12
+//         > platform 3/enc 1/fmt 4  > platform 0/fmt 4
+@internal
+Map<int, int> parseCmapTable(BinaryReader reader) {
+  if (reader.length < 4) {
+    throw FontParseException(
+      'cmap table too short: need 4 bytes for version and numSubtables, '
+      'got ${reader.length}.',
+    );
+  }
+  reader.readUint16(); // version
+  final int numSubtables = reader.readUint16();
+
+  if (reader.length < 4 + numSubtables * 8) {
+    throw FontParseException(
+      'cmap table too short for $numSubtables encoding records: '
+      'need ${4 + numSubtables * 8} bytes, have ${reader.length}.',
+    );
+  }
+
+  // Priority slots: index 0 = highest priority, 3 = lowest.
+  final List<int?> best = <int?>[null, null, null, null];
+
+  for (int i = 0; i < numSubtables; i++) {
+    final int platformId = reader.readUint16();
+    final int encodingId = reader.readUint16();
+    final int subtableOffset = reader.readUint32();
+
+    if (subtableOffset + 2 > reader.length) continue;
+
+    final int format = reader.readUint16At(subtableOffset);
+    if (format != 4 && format != 12) continue;
+
+    if (platformId == 3 && encodingId == 10 && format == 12) {
+      best[0] ??= subtableOffset;
+    } else if (platformId == 0 && format == 12) {
+      best[1] ??= subtableOffset;
+    } else if (platformId == 3 && encodingId == 1 && format == 4) {
+      best[2] ??= subtableOffset;
+    } else if (platformId == 0 && format == 4) {
+      best[3] ??= subtableOffset;
+    }
+  }
+
+  int? selectedOffset;
+  int? selectedFormat;
+  for (int slot = 0; slot < best.length; slot++) {
+    if (best[slot] != null) {
+      selectedOffset = best[slot];
+      selectedFormat = slot < 2 ? 12 : 4;
+      break;
+    }
+  }
+
+  if (selectedOffset == null) {
+    if (numSubtables == 0) return <int, int>{};
+    throw FontParseException(
+      'No supported cmap subtable found '
+      '(need format 4 or 12 on platform 0 or 3).',
+    );
+  }
+
+  reader.seek(selectedOffset);
+  if (selectedFormat == 4) {
+    return parseCmapFormat4(reader);
+  } else {
+    return parseCmapFormat12(reader);
+  }
 }

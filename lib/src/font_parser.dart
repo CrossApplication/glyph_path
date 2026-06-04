@@ -19,8 +19,6 @@ import 'tables/cff.dart';
 import 'tables/kern.dart';
 import 'tables/gpos.dart';
 import 'tables/gsub_table.dart';
-import 'ligature_substitution.dart';
-
 export 'font_header.dart' show FontParseException;
 
 // Pre-computed shape data for a single glyph at one (scale, normalizeToCubic) pair.
@@ -253,7 +251,7 @@ class Font {
     );
     final int numGlyphs = maxp.numGlyphs;
 
-    final Map<int, int> charToGlyph = _parseCmapTable(
+    final Map<int, int> charToGlyph = parseCmapTable(
       reader.slice(cmapEntry.offset, cmapEntry.length),
     );
 
@@ -421,89 +419,6 @@ class Font {
     );
   }
 
-  // [reader] must already be sliced to the cmap table's declared length.
-  // All offsets used here are table-relative.
-  // Throws [FontParseException] when reader.length < 4 (preflight), when a
-  // mandatory field cannot be read, or when no supported subtable is found
-  // and numSubtables > 0. Returns an empty map when numSubtables == 0.
-  //
-  // Selection priority (highest first):
-  //   1. platform 3 / encoding 10 / format 12  (Windows Full Unicode)
-  //   2. platform 0               / format 12  (Unicode Full)
-  //   3. platform 3 / encoding 1  / format 4   (Windows BMP Unicode)
-  //   4. platform 0               / format 4   (Unicode BMP)
-  static Map<int, int> _parseCmapTable(BinaryReader reader) {
-    if (reader.length < 4) {
-      throw FontParseException(
-        'cmap table too short: need 4 bytes for version and numSubtables, '
-        'got ${reader.length}.',
-      );
-    }
-    reader.readUint16(); // version
-    final int numSubtables = reader.readUint16();
-
-    if (reader.length < 4 + numSubtables * 8) {
-      throw FontParseException(
-        'cmap table too short for $numSubtables encoding records: '
-        'need ${4 + numSubtables * 8} bytes, have ${reader.length}.',
-      );
-    }
-
-    // Priority slots: index 0 = highest priority, 3 = lowest.
-    // Each slot stores an offset once a candidate is found.
-    final List<int?> best = <int?>[null, null, null, null];
-
-    for (int i = 0; i < numSubtables; i++) {
-      final int platformId = reader.readUint16();
-      final int encodingId = reader.readUint16();
-      final int subtableOffset = reader.readUint32();
-
-      // Skip out-of-bounds offsets — a corrupt record shouldn't abort the scan.
-      if (subtableOffset + 2 > reader.length) continue;
-
-      // Peek at the format number before committing to this subtable.
-      final int format = reader.readUint16At(subtableOffset);
-      if (format != 4 && format != 12) continue;
-
-      // Assign to the appropriate priority slot (keep first match per slot).
-      if (platformId == 3 && encodingId == 10 && format == 12) {
-        best[0] ??= subtableOffset;
-      } else if (platformId == 0 && format == 12) {
-        best[1] ??= subtableOffset;
-      } else if (platformId == 3 && encodingId == 1 && format == 4) {
-        best[2] ??= subtableOffset;
-      } else if (platformId == 0 && format == 4) {
-        best[3] ??= subtableOffset;
-      }
-    }
-
-    // Pick the highest-priority candidate.
-    int? selectedOffset;
-    int? selectedFormat;
-    for (int slot = 0; slot < best.length; slot++) {
-      if (best[slot] != null) {
-        selectedOffset = best[slot];
-        selectedFormat = slot < 2 ? 12 : 4;
-        break;
-      }
-    }
-
-    if (selectedOffset == null) {
-      if (numSubtables == 0) return <int, int>{};
-      throw FontParseException(
-        'No supported cmap subtable found '
-        '(need format 4 or 12 on platform 0 or 3).',
-      );
-    }
-
-    reader.seek(selectedOffset);
-    if (selectedFormat == 4) {
-      return parseCmapFormat4(reader);
-    } else {
-      return parseCmapFormat12(reader);
-    }
-  }
-
   /// Number of design units per em square.
   double get unitsPerEm => _head.unitsPerEm.toDouble();
 
@@ -550,11 +465,12 @@ class Font {
     }
     double totalWidth = 0.0;
 
-    final List<int> glyphIds = _resolveGlyphIds(text, ligatures: ligatures);
-    for (int i = 0; i < glyphIds.length; i++) {
-      final int glyphId = glyphIds[i];
+    final List<({int glyphId, String sourceText})> glyphs =
+        _resolveGlyphIdsWithSource(text, ligatures: ligatures);
+    for (int i = 0; i < glyphs.length; i++) {
+      final int glyphId = glyphs[i].glyphId;
       if (kerning && i > 0) {
-        final int prevGlyphId = glyphIds[i - 1];
+        final int prevGlyphId = glyphs[i - 1].glyphId;
         final int kernValue = _kernPairs[(prevGlyphId << 16) | glyphId] ?? 0;
         totalWidth += kernValue * scale;
       }
@@ -776,52 +692,53 @@ class Font {
     }
 
     for (final PathCommand cmd in rawCommands) {
-      if (cmd is MoveTo) {
-        if (current.isNotEmpty) {
-          flushContour();
-        }
-        current.add(cmd);
-        updateBounds(cmd.x, cmd.y);
-        firstX = cmd.x;
-        firstY = cmd.y;
-        prevX = cmd.x;
-        prevY = cmd.y;
-        curX = cmd.x;
-        curY = cmd.y;
-      } else if (cmd is LineTo) {
-        current.add(cmd);
-        updateBounds(cmd.x, cmd.y);
-        addToShoelace(cmd.x, cmd.y);
-        curX = cmd.x;
-        curY = cmd.y;
-      } else if (cmd is QuadTo) {
-        if (normalizeToCubic) {
-          final double c1x = curX + 2.0 * (cmd.controlX - curX) / 3.0;
-          final double c1y = curY + 2.0 * (cmd.controlY - curY) / 3.0;
-          final double c2x = cmd.x + 2.0 * (cmd.controlX - cmd.x) / 3.0;
-          final double c2y = cmd.y + 2.0 * (cmd.controlY - cmd.y) / 3.0;
-          current.add(CubicTo(c1x, c1y, c2x, c2y, cmd.x, cmd.y));
-          updateBounds(c1x, c1y);
-          updateBounds(c2x, c2y);
-        } else {
+      switch (cmd) {
+        case MoveTo():
+          if (current.isNotEmpty) {
+            flushContour();
+          }
           current.add(cmd);
-          updateBounds(cmd.controlX, cmd.controlY);
-        }
-        updateBounds(cmd.x, cmd.y);
-        addToShoelace(cmd.x, cmd.y);
-        curX = cmd.x;
-        curY = cmd.y;
-      } else if (cmd is CubicTo) {
-        current.add(cmd);
-        updateBounds(cmd.control1X, cmd.control1Y);
-        updateBounds(cmd.control2X, cmd.control2Y);
-        updateBounds(cmd.x, cmd.y);
-        addToShoelace(cmd.x, cmd.y);
-        curX = cmd.x;
-        curY = cmd.y;
-      } else if (cmd is ClosePath) {
-        current.add(cmd);
-        flushContour();
+          updateBounds(cmd.x, cmd.y);
+          firstX = cmd.x;
+          firstY = cmd.y;
+          prevX = cmd.x;
+          prevY = cmd.y;
+          curX = cmd.x;
+          curY = cmd.y;
+        case LineTo():
+          current.add(cmd);
+          updateBounds(cmd.x, cmd.y);
+          addToShoelace(cmd.x, cmd.y);
+          curX = cmd.x;
+          curY = cmd.y;
+        case QuadTo():
+          if (normalizeToCubic) {
+            final double c1x = curX + 2.0 * (cmd.controlX - curX) / 3.0;
+            final double c1y = curY + 2.0 * (cmd.controlY - curY) / 3.0;
+            final double c2x = cmd.x + 2.0 * (cmd.controlX - cmd.x) / 3.0;
+            final double c2y = cmd.y + 2.0 * (cmd.controlY - cmd.y) / 3.0;
+            current.add(CubicTo(c1x, c1y, c2x, c2y, cmd.x, cmd.y));
+            updateBounds(c1x, c1y);
+            updateBounds(c2x, c2y);
+          } else {
+            current.add(cmd);
+            updateBounds(cmd.controlX, cmd.controlY);
+          }
+          updateBounds(cmd.x, cmd.y);
+          addToShoelace(cmd.x, cmd.y);
+          curX = cmd.x;
+          curY = cmd.y;
+        case CubicTo():
+          current.add(cmd);
+          updateBounds(cmd.control1X, cmd.control1Y);
+          updateBounds(cmd.control2X, cmd.control2Y);
+          updateBounds(cmd.x, cmd.y);
+          addToShoelace(cmd.x, cmd.y);
+          curX = cmd.x;
+          curY = cmd.y;
+        case ClosePath():
+          current.add(cmd);
+          flushContour();
       }
     }
     if (current.isNotEmpty) {
@@ -834,14 +751,6 @@ class Font {
           ? GlyphBounds(minX, minY, maxX, maxY)
           : const GlyphBounds.zero(),
     );
-  }
-
-  List<int> _resolveGlyphIds(String text, {required bool ligatures}) {
-    final List<int> runes = text.runes.toList();
-    final List<int> glyphIds = runes
-        .map((int r) => _charToGlyph[r] ?? 0)
-        .toList();
-    return applyLigatures(glyphIds, _gsubTable, enabled: ligatures);
   }
 
   // Resolves glyphs with source text mapping, applying ligature substitution
@@ -1104,42 +1013,31 @@ class Font {
   }) {
     _debugScaleOffsetCallCount++;
     return cmds.map((PathCommand cmd) {
-      if (cmd is MoveTo) {
-        final double nx = a * cmd.x + c * cmd.y + dx;
-        final double ny = b * cmd.x + d * cmd.y + dy;
-        return MoveTo(offsetX + nx * scale, ny * scale);
-      } else if (cmd is LineTo) {
-        final double nx = a * cmd.x + c * cmd.y + dx;
-        final double ny = b * cmd.x + d * cmd.y + dy;
-        return LineTo(offsetX + nx * scale, ny * scale);
-      } else if (cmd is QuadTo) {
-        final double ncx = a * cmd.controlX + c * cmd.controlY + dx;
-        final double ncy = b * cmd.controlX + d * cmd.controlY + dy;
-        final double nx = a * cmd.x + c * cmd.y + dx;
-        final double ny = b * cmd.x + d * cmd.y + dy;
-        return QuadTo(
-          offsetX + ncx * scale,
-          ncy * scale,
-          offsetX + nx * scale,
-          ny * scale,
-        );
-      } else if (cmd is CubicTo) {
-        final double nc1x = a * cmd.control1X + c * cmd.control1Y + dx;
-        final double nc1y = b * cmd.control1X + d * cmd.control1Y + dy;
-        final double nc2x = a * cmd.control2X + c * cmd.control2Y + dx;
-        final double nc2y = b * cmd.control2X + d * cmd.control2Y + dy;
-        final double nx = a * cmd.x + c * cmd.y + dx;
-        final double ny = b * cmd.x + d * cmd.y + dy;
-        return CubicTo(
-          offsetX + nc1x * scale,
-          nc1y * scale,
-          offsetX + nc2x * scale,
-          nc2y * scale,
-          offsetX + nx * scale,
-          ny * scale,
-        );
-      }
-      return cmd; // ClosePath has no coordinates
+      return switch (cmd) {
+        MoveTo() => MoveTo(
+          offsetX + (a * cmd.x + c * cmd.y + dx) * scale,
+          (b * cmd.x + d * cmd.y + dy) * scale,
+        ),
+        LineTo() => LineTo(
+          offsetX + (a * cmd.x + c * cmd.y + dx) * scale,
+          (b * cmd.x + d * cmd.y + dy) * scale,
+        ),
+        QuadTo() => QuadTo(
+          offsetX + (a * cmd.controlX + c * cmd.controlY + dx) * scale,
+          (b * cmd.controlX + d * cmd.controlY + dy) * scale,
+          offsetX + (a * cmd.x + c * cmd.y + dx) * scale,
+          (b * cmd.x + d * cmd.y + dy) * scale,
+        ),
+        CubicTo() => CubicTo(
+          offsetX + (a * cmd.control1X + c * cmd.control1Y + dx) * scale,
+          (b * cmd.control1X + d * cmd.control1Y + dy) * scale,
+          offsetX + (a * cmd.control2X + c * cmd.control2Y + dx) * scale,
+          (b * cmd.control2X + d * cmd.control2Y + dy) * scale,
+          offsetX + (a * cmd.x + c * cmd.y + dx) * scale,
+          (b * cmd.x + d * cmd.y + dy) * scale,
+        ),
+        ClosePath() => cmd,
+      };
     }).toList();
   }
 
