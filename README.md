@@ -300,6 +300,23 @@ Future<TextPathResult> loadGlyphPath() async {
 See [`example/06_flutter_canvas.dart`](example/06_flutter_canvas.dart) for a complete
 `StatefulWidget` + `FutureBuilder` integration example.
 
+> **IDE dead-code warning**
+>
+> Dart Analysis Server resolves [conditional exports][ce] using the standalone Dart SDK
+> (no `dart:ui`), so it always sees the stub implementation instead of the real Flutter
+> one. This can cause the IDE to flag code after a `toUiPath()` call as dead code.
+>
+> This warning is a **known Dart tooling limitation** and does **not** appear when you
+> build or run the code inside a Flutter project. If the warning bothers you in the
+> meantime, suppress it on the relevant line:
+>
+> ```dart
+> // ignore: dead_code
+> canvas.drawPath(result.toUiPath(), paint);
+> ```
+>
+> [ce]: https://dart.dev/guides/libraries/create-packages#conditionally-importing-and-exporting-library-files
+
 ### JSON export
 
 `toJson()` serialises all path commands to a `List<Map<String, dynamic>>` that can be
