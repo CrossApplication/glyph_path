@@ -46,10 +46,10 @@ class FontMetrics {
 
 /// Parses a TrueType or OpenType font and generates vector path data for text strings.
 ///
-/// Construct an instance via [FontParser.parse] (an expensive operation) and reuse
+/// Construct an instance via [Font.parse] (an expensive operation) and reuse
 /// it for multiple [generateGlyphPaths] calls.
-class FontParser {
-  FontParser._({
+class Font {
+  Font._({
     required HeadTable head,
     required HheaTable hhea,
     required Map<int, int> charToGlyph,
@@ -131,7 +131,7 @@ class FontParser {
   // GSUB ligature substitution data (null if font has no GSUB table or no liga feature).
   final GsubTable? _gsubTable;
 
-  /// Parses [fontBytes] and returns a [FontParser] ready to generate paths.
+  /// Parses [fontBytes] and returns a [Font] ready to generate paths.
   ///
   /// Supports TrueType (`glyf`-based) and CFF (`CFF `-based) fonts.
   /// Throws [FontParseException] if the data is too short, the sfnt version is
@@ -140,7 +140,7 @@ class FontParser {
   /// [maxCacheSize] sets the maximum number of entries for each internal LRU cache
   /// (`_glyphCache`, `_shapeCache`). Defaults to 256. Entries are evicted in
   /// least-recently-used order when the limit is reached.
-  static FontParser parse(Uint8List fontBytes, {int maxCacheSize = 256}) {
+  static Font parse(Uint8List fontBytes, {int maxCacheSize = 256}) {
     if (fontBytes.length < 12) {
       throw FontParseException(
         'Font data too short: ${fontBytes.length} bytes (minimum 12 required).',
@@ -312,7 +312,7 @@ class FontParser {
     }
   }
 
-  static FontParser _parseTrueTypeFont({
+  static Font _parseTrueTypeFont({
     required Uint8List fontBytes,
     required BinaryReader reader,
     required TableEntry glyfEntry,
@@ -343,7 +343,7 @@ class FontParser {
       glyfEntry.offset + glyfEntry.length,
     );
 
-    return FontParser._(
+    return Font._(
       head: head,
       hhea: hhea,
       charToGlyph: charToGlyph,
@@ -357,7 +357,7 @@ class FontParser {
     );
   }
 
-  static FontParser _parseCffFont({
+  static Font _parseCffFont({
     required BinaryReader reader,
     required TableEntry cffEntry,
     required HeadTable head,
@@ -378,7 +378,7 @@ class FontParser {
         'insufficient to read the CFF structure).',
       );
     }
-    return FontParser._(
+    return Font._(
       head: head,
       hhea: hhea,
       charToGlyph: charToGlyph,

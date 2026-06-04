@@ -565,7 +565,7 @@ class GlyphBounds {
 
 /// Path data and metrics for a single rendered glyph.
 ///
-/// Returned as part of a [List] by [FontParser.generateGlyphPaths]. Each entry
+/// Returned as part of a [List] by [Font.generateGlyphPaths]. Each entry
 /// corresponds to one rendered glyph in visual left-to-right order.
 /// For ligature glyphs, [sourceText] contains all source characters (e.g. `"fi"`).
 ///
@@ -625,7 +625,7 @@ class GlyphPathResult {
 
 /// Holds the complete set of path data for a rendered text string.
 ///
-/// Returned by [FontParser.generateGlyphPaths]. Contains per-glyph data in
+/// Returned by [Font.generateGlyphPaths]. Contains per-glyph data in
 /// [glyphs] and font metrics in [unitsPerEm], [ascender], and [descender].
 /// The flat [commands] getter translates each glyph's local commands by its
 /// [GlyphPathResult.positionX] into a single text-line coordinate space.

@@ -98,7 +98,7 @@ class TextLayoutResult {
   final TextAlign alignment;
 }
 
-/// Multi-line text layout engine that wraps a [FontParser].
+/// Multi-line text layout engine that wraps a [Font].
 ///
 /// Handles explicit `\n` newlines and optional word-wrap against a [maxWidth]
 /// constraint. Construct once and call [layout] for each text string.
@@ -109,11 +109,11 @@ class TextLayoutResult {
 /// final result = layout.layout('Hello\nWorld', fontSize: 16.0);
 /// ```
 class TextLayout {
-  /// Creates a [TextLayout] that uses a [FontParser] for glyph metrics and path data.
+  /// Creates a [TextLayout] that uses a [Font] for glyph metrics and path data.
   TextLayout(this._font);
-  final FontParser _font;
+  final Font _font;
 
-  /// Called with each string passed to [FontParser.measureText] during word wrap.
+  /// Called with each string passed to [Font.measureText] during word wrap.
   /// Null in production; set in tests to observe measurement call patterns.
   @visibleForTesting
   void Function(String text)? debugMeasureHook;
