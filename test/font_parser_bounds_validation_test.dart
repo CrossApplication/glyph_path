@@ -281,7 +281,7 @@ Uint8List _buildOtfFontWithFalsifiedCffLength(int falsifiedLength) {
 // ─── Tests ───────────────────────────────────────────────────────────────────
 
 void main() {
-  // ── 1. cmap ディレクトリヘッダーの事前バイト数検証 ──────────────────────────
+  // ── 1. cmap directory header pre-read bounds check ──────────────────────────
 
   group('1. cmap directory header bounds check', () {
     test(
@@ -334,7 +334,7 @@ void main() {
     );
   });
 
-  // ── 2. テーブルディレクトリの事前バイト数検証 ────────────────────────────────
+  // ── 2. Table directory pre-read bounds check ────────────────────────────────
 
   group('2. Table directory truncation guard', () {
     test(
@@ -362,7 +362,7 @@ void main() {
     );
   });
 
-  // ── 3. loca 降順範囲の検出 ───────────────────────────────────────────────────
+  // ── 3. loca descending range detection ───────────────────────────────────────
 
   group('3. loca descending range guard', () {
     test(
@@ -415,7 +415,7 @@ void main() {
     );
   });
 
-  // ── 4. parseCff スコープ付きリーダー ────────────────────────────────────────
+  // ── 4. parseCff scoped reader ────────────────────────────────────────────────
 
   group('4. parseCff scoped reader', () {
     test('4.1: parseCff with scoped reader (offset 0) parses correctly', () {
@@ -437,7 +437,7 @@ void main() {
     );
   });
 
-  // ── 5. loca スコープ付きグリフリーダー ────────────────────────────────────────
+  // ── 5. loca scoped glyph reader ──────────────────────────────────────────────
 
   // Builds a minimal TrueType font whose glyph 1 ('A') has a repeat-flag byte
   // that claims a repeat count (100) that inflates the flag list to 101 entries.
