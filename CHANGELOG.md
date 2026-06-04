@@ -21,7 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`normalizeToCubic`** — converts all `QuadTo` to `CubicTo` for uniform TTF/OTF output
 - **Per-glyph access** — `GlyphPathResult` with per-glyph commands, bounds, advance width, and `positionX`
 - **Contour decomposition** — `splitIntoContours()` with `WindingDirection` and signed area via shoelace formula
-- **Font metrics** — `FontParser.metrics` returns `FontMetrics` without generating paths
+- **Font metrics** — `Font.metrics` returns `FontMetrics` without generating paths
 - **SVG path data export** — `TextPathResult.toSvgPathData()`
 - **PDF content stream export** — `TextPathResult.toPdfContentStream()`
 - **JSON export** — `TextPathResult.toJson()`
@@ -31,7 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
-- `FontParser.parse()` validates the sfnt magic bytes and all required tables (`head`, `hhea`, `maxp`, `cmap`, `hmtx`) before any further parsing
+- `Font.parse()` validates the sfnt magic bytes and all required tables (`head`, `hhea`, `maxp`, `cmap`, `hmtx`) before any further parsing
 - `ResourceLimits` defines hard upper bounds on table count, glyph count, composite nesting depth, contours per glyph, and points per glyph to prevent DoS from crafted fonts
 - Every table parser receives a `BinaryReader.slice()` scoped to the table's declared byte range, making cross-table reads structurally impossible
 - All structural errors (`RangeError`, `ArgumentError`) are caught and re-raised as `FontParseException`

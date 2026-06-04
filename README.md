@@ -35,7 +35,7 @@ vector path commands — no Flutter, no native code, no external dependencies.
 - **Contour decomposition with winding direction and signed area** — `GlyphPathResult.contours` is a `List<Contour>` where each `Contour` groups a closed sub-path with its pre-computed `WindingDirection` and `signedArea` (a `double` — shoelace sum / 2; use `signedArea.abs()` to distinguish outer from inner contours by size)
 - **`splitIntoContours`** — public top-level function that splits any `List<PathCommand>` (not just font glyph output) into `List<Contour>`, supporting both closed sub-paths (ending with `ClosePath`) and open sub-paths (terminated by the next `MoveTo` or end of list)
 - **Per-glyph access in multi-line layout** — `TextLineResult.glyphs` exposes one `GlyphPathResult` per rendered glyph in glyph-local coordinates; `TextLineResult.alignmentOffset` carries the alignment X shift so consumers can reconstruct absolute positions without reverse-engineering baked coordinates
-- **Font metrics** — `FontParser.metrics` returns a `FontMetrics` instance with `unitsPerEm`, `ascender`, and `descender` in design units, available without generating paths
+- **Font metrics** — `Font.metrics` returns a `FontMetrics` instance with `unitsPerEm`, `ascender`, and `descender` in design units, available without generating paths
 - **CJK / full Unicode support** — any character present in the font's cmap is rendered
 
 ## Installation
@@ -65,7 +65,7 @@ void main() {
   final Uint8List fontBytes = File('assets/MyFont.ttf').readAsBytesSync();
 
   // Parse once — expensive; reuse the instance for multiple calls
-  final font = FontParser.parse(fontBytes);
+  final font = Font.parse(fontBytes);
 
   // Generate path commands for a string at a given font size
   final TextPathResult result = font.generateGlyphPaths('Hello Dart', fontSize: 48.0);
@@ -92,7 +92,7 @@ void main() {
 
 ### Error handling
 
-`FontParser.parse()` throws `FontParseException` when the font data is malformed,
+`Font.parse()` throws `FontParseException` when the font data is malformed,
 too short, or exceeds a resource limit. Always wrap the call in a try-catch when
 processing fonts from untrusted sources:
 
@@ -101,7 +101,7 @@ import 'package:glyph_path/glyph_path.dart';
 
 void loadFont(Uint8List fontBytes) {
   try {
-    final font = FontParser.parse(fontBytes);
+    final font = Font.parse(fontBytes);
     // use font …
   } on FontParseException catch (e) {
     // e.message describes what went wrong; e.offset may point to the problem byte
@@ -154,7 +154,7 @@ import 'package:glyph_path/glyph_path.dart';
 
 void main() {
   final Uint8List fontBytes = File('assets/MyFont.ttf').readAsBytesSync();
-  final font = FontParser.parse(fontBytes);
+  final font = Font.parse(fontBytes);
 
   // normalizeToCubic defaults to true; pass false to keep native QuadTo curves.
   // fontSize is double? — pass null to get raw font-unit coordinates (scale = 1.0),
@@ -198,7 +198,7 @@ void main() {
 ```dart
 import 'package:glyph_path/glyph_path.dart';
 
-final font = FontParser.parse(fontBytes);
+final font = Font.parse(fontBytes);
 final engine = TextLayout(font);
 
 // Word-wrap at 400 units, centred
@@ -292,7 +292,7 @@ class GlyphPainter extends CustomPainter {
 // Load font and generate path commands
 Future<TextPathResult> loadGlyphPath() async {
   final ByteData data = await rootBundle.load('assets/fonts/MyFont.ttf');
-  final font = FontParser.parse(data.buffer.asUint8List());
+  final font = Font.parse(data.buffer.asUint8List());
   return font.generateGlyphPaths('Hello Flutter', fontSize: 64.0);
 }
 ```
@@ -325,12 +325,12 @@ print(json);
 
 | Class / Extension | Description |
 |---|---|
-| `FontParser` | Parses a raw `Uint8List` font file (`.ttf`/`.otf`) and exposes `generateGlyphPaths()` and `measureText()`. |
-| `TextLayout` | Multi-line layout engine; wraps a `FontParser` and exposes `layout()` with word-wrap and alignment. |
-| `TextPathResult` | Output of `FontParser.generateGlyphPaths()` — holds a `List<GlyphPathResult>` in `glyphs`, a lazily-cached `commands` field (computed once on first access), and font metrics (`unitsPerEm`, `ascender`, `descender`). |
-| `GlyphPathResult` | Output element of `FontParser.generateGlyphPaths()` — holds per-glyph `commands`, `advanceWidth`, `bounds`, and `sourceText`. |
+| `Font` | Parses a raw `Uint8List` font file (`.ttf`/`.otf`) and exposes `generateGlyphPaths()` and `measureText()`. |
+| `TextLayout` | Multi-line layout engine; wraps a `Font` and exposes `layout()` with word-wrap and alignment. |
+| `TextPathResult` | Output of `Font.generateGlyphPaths()` — holds a `List<GlyphPathResult>` in `glyphs`, a lazily-cached `commands` field (computed once on first access), and font metrics (`unitsPerEm`, `ascender`, `descender`). |
+| `GlyphPathResult` | Output element of `Font.generateGlyphPaths()` — holds per-glyph `commands`, `advanceWidth`, `bounds`, and `sourceText`. |
 | `GlyphBounds` | Tight axis-aligned bounding box (`minX`, `minY`, `maxX`, `maxY`) of all coordinate and control points in a glyph's path commands. |
-| `FontMetrics` | Typographic metric values (`unitsPerEm`, `ascender`, `descender`) in design units; obtained via `FontParser.metrics` without generating paths. |
+| `FontMetrics` | Typographic metric values (`unitsPerEm`, `ascender`, `descender`) in design units; obtained via `Font.metrics` without generating paths. |
 | `Contour` | A closed sub-path of a glyph outline, grouping its `List<PathCommand>` with a pre-computed `WindingDirection` (`winding`) and `signedArea` (`double`). `signedArea.abs()` gives the area in font units² — use it to distinguish outer from inner contours by size. |
 | `WindingDirection` | Enum (`clockwise` / `counterClockwise`) indicating the orientation of a `Contour`'s outline, computed via the shoelace formula. |
 | `computeWindingResult` | Low-level function that returns both `WindingDirection` and `signedArea` in a single shoelace pass over a `List<PathCommand>`; used internally to populate each `Contour`. |
@@ -374,7 +374,7 @@ Interpolate glyph shapes in font coordinates (before any scale or flip), then ap
 `ResourceLimits` defines hard upper bounds on all parsing operations — including the
 maximum number of font tables, glyphs, composite nesting depth, contours per glyph,
 and points per glyph. See the `ResourceLimits` class for the exact values. Any font
-that exceeds these limits causes `FontParser.parse()` to throw `FontParseException`
+that exceeds these limits causes `Font.parse()` to throw `FontParseException`
 rather than consuming unbounded memory or CPU time.
 
 ### Bounds checking
@@ -406,13 +406,13 @@ All exception types are unified to `FontParseException`.
 
 ### Exception model
 
-`FontParser.parse()` and `generateGlyphPaths()` throw `FontParseException` for
+`Font.parse()` and `generateGlyphPaths()` throw `FontParseException` for
 malformed input, truncated data, or exceeded resource limits. When processing fonts
 from untrusted sources, wrap the call in a try-catch:
 
 ```dart
 try {
-  final font = FontParser.parse(untrustedBytes);
+  final font = Font.parse(untrustedBytes);
 } on FontParseException catch (e) {
   // e.message describes what went wrong; e.offset may point to the problem byte
   print('Font rejected: ${e.message}');
@@ -445,7 +445,7 @@ This package is released under the **BSD 3-Clause** license — see [LICENSE](LI
 ### Font licensing
 
 This package ships no fonts. You are responsible for ensuring that any font file
-you supply to `FontParser.parse()` is used in compliance with its license terms.
+you supply to `Font.parse()` is used in compliance with its license terms.
 
 - **OFL (e.g., Noto fonts)** and **Apache 2.0 (e.g., Roboto)** are permissive
   licenses that explicitly allow outline embedding and export.
@@ -455,16 +455,18 @@ you supply to `FontParser.parse()` is used in compliance with its license terms.
 
 ## Examples
 
-The [`example/`](example/) directory contains runnable examples (01–05 via `dart run`; 06 requires a Flutter project):
+The [`example/`](example/) directory contains runnable examples (01–05 via `dart run`; 06 requires a Flutter project).
 
-| File | Description |
-|---|---|
-| [`01_basic_usage.dart`](example/01_basic_usage.dart) | Core API: `generateGlyphPaths()` + `PathCommand` iteration + `measureText()` |
-| [`02_svg_export.dart`](example/02_svg_export.dart) | SVG output via `toSvgPathData()` — Latin and CJK text in one script |
-| [`03_pdf_content_stream.dart`](example/03_pdf_content_stream.dart) | Built-in PDF operator export via `toPdfContentStream()` |
-| [`04_multiline_layout.dart`](example/04_multiline_layout.dart) | Multi-line layout with left / center / right alignment using `TextLayout` |
-| [`05_json_export.dart`](example/05_json_export.dart) | Serialising path commands to JSON via `toJson()` |
-| [`06_flutter_canvas.dart`](example/06_flutter_canvas.dart) | Flutter `CustomPainter` integration using `toUiPath()` — copy into a Flutter project to run |
+Each example requires a font file path as a command-line argument. Free fonts are available at [Google Fonts](https://fonts.google.com) and [Noto Fonts](https://notofonts.github.io).
+
+| File | Run command | Description |
+|---|---|---|
+| [`01_basic_usage.dart`](example/01_basic_usage.dart) | `dart run example/01_basic_usage.dart path/to/font.ttf` | Core API: `generateGlyphPaths()` + `PathCommand` iteration + `measureText()` |
+| [`02_svg_export.dart`](example/02_svg_export.dart) | `dart run example/02_svg_export.dart latin.ttf cjk.ttf` | SVG output via `toSvgPathData()` — Latin and CJK text in one script |
+| [`03_pdf_content_stream.dart`](example/03_pdf_content_stream.dart) | `dart run example/03_pdf_content_stream.dart path/to/font.ttf` | Built-in PDF operator export via `toPdfContentStream()` |
+| [`04_multiline_layout.dart`](example/04_multiline_layout.dart) | `dart run example/04_multiline_layout.dart path/to/font.ttf` | Multi-line layout with left / center / right alignment using `TextLayout` |
+| [`05_json_export.dart`](example/05_json_export.dart) | `dart run example/05_json_export.dart path/to/font.ttf` | Serialising path commands to JSON via `toJson()` |
+| [`06_flutter_canvas.dart`](example/06_flutter_canvas.dart) | *(copy into a Flutter project)* | Flutter `CustomPainter` integration using `toUiPath()` |
 
 ## Contributing
 
