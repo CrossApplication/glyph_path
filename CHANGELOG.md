@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`TextMeasurement` value class** — new immutable class with `width`, `ascent`, and `descent` fields (all scaled pixels at the requested font size)
 - **TrueType glyph parsing** — `glyf`/`loca` table support for `.ttf` files
 - **CFF/OpenType glyph parsing** — compact font format outline support for `.otf` files
 - **cmap format 4 & 12** — Unicode character-to-glyph mapping with priority-based subtable selection
@@ -16,7 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Ligature substitution** — GSUB `liga` feature (e.g. `fi` → fi-ligature)
 - **Multi-line layout with word-wrap** — `TextLayout` wraps text at a configurable `maxWidth`
 - **Text alignment** — `TextAlign.left`, `TextAlign.center`, and `TextAlign.right`
-- **`measureText`** — returns the advance width of a string without generating path data
+- **`measureText`** — returns the advance width of a string without generating path data; result type is `TextMeasurement` with `width`, `ascent`, and `descent` (scaled pixels)
 - **Sealed `PathCommand` hierarchy** — `MoveTo`, `LineTo`, `QuadTo`, `CubicTo`, `ClosePath`
 - **`normalizeToCubic`** — converts all `QuadTo` to `CubicTo` for uniform TTF/OTF output
 - **Per-glyph access** — `GlyphPathResult` with per-glyph commands, bounds, advance width, and `positionX`
