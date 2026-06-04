@@ -1369,30 +1369,27 @@ Uint8List _buildFontWithModifiedTableLength(String tag, int newLength) {
 }
 
 void main() {
-  group('FontParser.parse', () {
+  group('Font.parse', () {
     test('parses valid font bytes without throwing', () {
       final Uint8List bytes = _buildMinimalFont();
-      expect(() => FontParser.parse(bytes), returnsNormally);
+      expect(() => Font.parse(bytes), returnsNormally);
     });
 
     test('throws FontParseException for too-short bytes', () {
       final Uint8List bytes = Uint8List.fromList(<int>[0x00, 0x00]);
-      expect(() => FontParser.parse(bytes), throwsA(isA<FontParseException>()));
+      expect(() => Font.parse(bytes), throwsA(isA<FontParseException>()));
     });
 
     test('parses valid OTF/CFF font bytes without throwing', () {
       final Uint8List bytes = _buildMinimalOtfFont();
-      expect(() => FontParser.parse(bytes), returnsNormally);
+      expect(() => Font.parse(bytes), returnsNormally);
     });
 
     test(
       'throws FontParseException when neither glyf nor CFF  table is present',
       () {
         final Uint8List bytes = _buildFontWithNoOutlines();
-        expect(
-          () => FontParser.parse(bytes),
-          throwsA(isA<FontParseException>()),
-        );
+        expect(() => Font.parse(bytes), throwsA(isA<FontParseException>()));
       },
     );
 
@@ -1402,10 +1399,7 @@ void main() {
       'head table with declared length shorter than required throws FontParseException',
       () {
         final Uint8List font = _buildFontWithModifiedTableLength('head', 10);
-        expect(
-          () => FontParser.parse(font),
-          throwsA(isA<FontParseException>()),
-        );
+        expect(() => Font.parse(font), throwsA(isA<FontParseException>()));
       },
     );
 
@@ -1417,10 +1411,7 @@ void main() {
         // In _buildMinimalFont the cmap header is 12 bytes and subtableOffset = 12.
         // Shrinking the declared length to 12 puts the subtable exactly at the boundary.
         final Uint8List font = _buildFontWithModifiedTableLength('cmap', 12);
-        expect(
-          () => FontParser.parse(font),
-          throwsA(isA<FontParseException>()),
-        );
+        expect(() => Font.parse(font), throwsA(isA<FontParseException>()));
       },
     );
 
@@ -1429,19 +1420,16 @@ void main() {
       'hmtx table with declared length shorter than required throws FontParseException',
       () {
         final Uint8List font = _buildFontWithModifiedTableLength('hmtx', 2);
-        expect(
-          () => FontParser.parse(font),
-          throwsA(isA<FontParseException>()),
-        );
+        expect(() => Font.parse(font), throwsA(isA<FontParseException>()));
       },
     );
   });
 
-  group('FontParser.generateGlyphPaths', () {
-    late FontParser font;
+  group('Font.generateGlyphPaths', () {
+    late Font font;
 
     setUp(() {
-      font = FontParser.parse(_buildMinimalFont(unitsPerEm: 1000));
+      font = Font.parse(_buildMinimalFont(unitsPerEm: 1000));
     });
 
     test('empty string returns empty commands', () {
@@ -1515,9 +1503,9 @@ void main() {
     });
   });
 
-  group('FontParser composite glyph rendering', () {
+  group('Font composite glyph rendering', () {
     test('composite glyph produces non-empty path commands', () {
-      final FontParser font = FontParser.parse(_buildFontWithCompositeGlyph());
+      final Font font = Font.parse(_buildFontWithCompositeGlyph());
       final TextPathResult result = font.generateGlyphPaths(
         'B',
         fontSize: 24.0,
@@ -1527,7 +1515,7 @@ void main() {
     });
 
     test('second component is offset by dx * scale', () {
-      final FontParser font = FontParser.parse(_buildFontWithCompositeGlyph());
+      final Font font = Font.parse(_buildFontWithCompositeGlyph());
       // scale = fontSize/unitsPerEm = 1000/1000 = 1.0; dx=100 → x offset = 100
       final TextPathResult result = font.generateGlyphPaths(
         'B',
@@ -1540,7 +1528,7 @@ void main() {
     });
 
     test('scale transform halves coordinates', () {
-      final FontParser font = FontParser.parse(_buildFontWithScaleComposite());
+      final Font font = Font.parse(_buildFontWithScaleComposite());
       final TextPathResult result = font.generateGlyphPaths(
         'B',
         fontSize: 1000.0,
@@ -1553,7 +1541,7 @@ void main() {
     });
 
     test('self-referencing composite does not throw (cycle detection)', () {
-      final FontParser font = FontParser.parse(_buildFontWithCyclicComposite());
+      final Font font = Font.parse(_buildFontWithCyclicComposite());
       expect(
         () => font.generateGlyphPaths('B', fontSize: 24.0),
         returnsNormally,
@@ -1563,9 +1551,7 @@ void main() {
     test(
       'nested composite (composite of composite) produces path commands',
       () {
-        final FontParser font = FontParser.parse(
-          _buildFontWithNestedComposite(),
-        );
+        final Font font = Font.parse(_buildFontWithNestedComposite());
         final TextPathResult result = font.generateGlyphPaths(
           'C',
           fontSize: 24.0,
@@ -1575,16 +1561,16 @@ void main() {
     );
   });
 
-  group('FontParser kerning', () {
+  group('Font kerning', () {
     test('font without kern table parses without throwing', () {
       // _buildMinimalFont has no kern table
-      expect(() => FontParser.parse(_buildMinimalFont()), returnsNormally);
+      expect(() => Font.parse(_buildMinimalFont()), returnsNormally);
     });
 
     test('kerning=true applies kern adjustment between glyph pair', () {
       // kern(1, 1) = -80, advance of glyph 1 = 600, unitsPerEm=1000 → scale=1.0
       // second 'A' starts at 600 + (-80) = 520
-      final FontParser font = FontParser.parse(
+      final Font font = Font.parse(
         _buildFontWithKern(<(int, int, int)>[(1, 1, -80)]),
       );
       final TextPathResult result = font.generateGlyphPaths(
@@ -1598,7 +1584,7 @@ void main() {
 
     test('kerning=false skips kern adjustment', () {
       // Without kerning: second 'A' starts at advance width 600
-      final FontParser font = FontParser.parse(
+      final Font font = Font.parse(
         _buildFontWithKern(<(int, int, int)>[(1, 1, -80)]),
       );
       final TextPathResult result = font.generateGlyphPaths(
@@ -1612,7 +1598,7 @@ void main() {
     });
 
     test('single character returns normally with kerning=true', () {
-      final FontParser font = FontParser.parse(
+      final Font font = Font.parse(
         _buildFontWithKern(<(int, int, int)>[(1, 1, -80)]),
       );
       expect(
@@ -1623,7 +1609,7 @@ void main() {
 
     test('pair without kern entry is unaffected', () {
       // kern only covers pair (1,1); 'AA' with no kern should give 600
-      final FontParser font = FontParser.parse(
+      final Font font = Font.parse(
         _buildFontWithKern(<(int, int, int)>[(2, 2, -80)]),
       );
       final TextPathResult result = font.generateGlyphPaths(
@@ -1635,15 +1621,12 @@ void main() {
       expect(moveTos[1].x, closeTo(600.0, 0.001));
     });
 
-    test('corrupt kern table does not throw during FontParser.parse', () {
-      expect(
-        () => FontParser.parse(_buildFontWithCorruptKern()),
-        returnsNormally,
-      );
+    test('corrupt kern table does not throw during Font.parse', () {
+      expect(() => Font.parse(_buildFontWithCorruptKern()), returnsNormally);
     });
 
     test('corrupt kern table disables kerning (empty kerning map)', () {
-      final FontParser font = FontParser.parse(_buildFontWithCorruptKern());
+      final Font font = Font.parse(_buildFontWithCorruptKern());
       // glyph 1 ('A') advance = 600; with no kerning second 'A' starts at 600.
       final TextPathResult result = font.generateGlyphPaths(
         'AA',
@@ -1655,11 +1638,11 @@ void main() {
     });
   });
 
-  group('FontParser ligature substitution', () {
+  group('Font ligature substitution', () {
     test('ligatures=true (default) applies fi ligature', () {
       // With GSUB: 'fi' → glyph 3 (single glyph path)
       // Without GSUB: 'fi' → glyph 1 + glyph 2 (two glyph paths)
-      final FontParser font = FontParser.parse(_buildFontWithLigature());
+      final Font font = Font.parse(_buildFontWithLigature());
       final TextPathResult resultLig = font.generateGlyphPaths(
         'fi',
         fontSize: 24.0,
@@ -1678,7 +1661,7 @@ void main() {
     });
 
     test('ligatures=false renders f and i as separate glyphs', () {
-      final FontParser font = FontParser.parse(_buildFontWithLigature());
+      final Font font = Font.parse(_buildFontWithLigature());
       final TextPathResult result = font.generateGlyphPaths(
         'fi',
         fontSize: 24.0,
@@ -1689,7 +1672,7 @@ void main() {
     });
 
     test('ligatures=true renders fi as single ligature glyph', () {
-      final FontParser font = FontParser.parse(_buildFontWithLigature());
+      final Font font = Font.parse(_buildFontWithLigature());
       final TextPathResult result = font.generateGlyphPaths(
         'fi',
         fontSize: 24.0,
@@ -1699,7 +1682,7 @@ void main() {
     });
 
     test('font without GSUB table: ligatures=true does not throw', () {
-      final FontParser font = FontParser.parse(_buildMinimalFont());
+      final Font font = Font.parse(_buildMinimalFont());
       expect(
         () => font.generateGlyphPaths('A', fontSize: 24.0),
         returnsNormally,
@@ -1709,7 +1692,7 @@ void main() {
     test(
       'font without GSUB table: generateGlyphPaths result is same with ligatures=true and false',
       () {
-        final FontParser font = FontParser.parse(_buildMinimalFont());
+        final Font font = Font.parse(_buildMinimalFont());
         final TextPathResult withLig = font.generateGlyphPaths(
           'A',
           fontSize: 24.0,
@@ -1724,12 +1707,12 @@ void main() {
     );
 
     test(
-      'GSUB with more than maxLigaRules rules does not throw during FontParser.parse',
+      'GSUB with more than maxLigaRules rules does not throw during Font.parse',
       () {
         // 10001 ligature rules > maxLigaRules (10000); GSUB is Non-Fatal so
-        // FontParser.parse must succeed with ligatures silently disabled.
+        // Font.parse must succeed with ligatures silently disabled.
         expect(
-          () => FontParser.parse(_buildFontWithManyGsubRules(ligCount: 10001)),
+          () => Font.parse(_buildFontWithManyGsubRules(ligCount: 10001)),
           returnsNormally,
         );
       },
@@ -1742,9 +1725,9 @@ void main() {
       // Without the maxLigaRules guard: parseGsub succeeds, the fi ligature
       // fires, 'fi' renders as glyph 3 → 1 ClosePath.
       // With the guard: parseGsub throws at rule 10001 (caught by
-      // FontParser.parse's catch (_)), gsubTable = null, 'fi' renders as
+      // Font.parse's catch (_)), gsubTable = null, 'fi' renders as
       // two separate glyphs → 2 ClosePath.
-      final FontParser font = FontParser.parse(
+      final Font font = Font.parse(
         _buildFontWithManyGsubRules(ligCount: 10001),
       );
       final TextPathResult result = font.generateGlyphPaths(
@@ -1755,39 +1738,33 @@ void main() {
     });
   });
 
-  group('FontParser metric getters', () {
+  group('Font metric getters', () {
     test('unitsPerEm returns value from head table', () {
-      final FontParser font = FontParser.parse(
-        _buildMinimalFont(unitsPerEm: 2048),
-      );
+      final Font font = Font.parse(_buildMinimalFont(unitsPerEm: 2048));
       expect(font.unitsPerEm, equals(2048.0));
     });
 
     test('ascender returns value from hhea table', () {
-      final FontParser font = FontParser.parse(
-        _buildMinimalFont(ascender: 800),
-      );
+      final Font font = Font.parse(_buildMinimalFont(ascender: 800));
       expect(font.ascender, equals(800.0));
     });
 
     test('descender returns value from hhea table', () {
-      final FontParser font = FontParser.parse(
-        _buildMinimalFont(descender: -200),
-      );
+      final Font font = Font.parse(_buildMinimalFont(descender: -200));
       expect(font.descender, equals(-200.0));
     });
 
     test('lineGap returns 0.0 for font with lineGap=0', () {
-      final FontParser font = FontParser.parse(_buildMinimalFont());
+      final Font font = Font.parse(_buildMinimalFont());
       expect(font.lineGap, equals(0.0));
     });
   });
 
-  group('FontParser.measureText', () {
-    late FontParser font;
+  group('Font.measureText', () {
+    late Font font;
 
     setUp(() {
-      font = FontParser.parse(_buildMinimalFont(unitsPerEm: 1000));
+      font = Font.parse(_buildMinimalFont(unitsPerEm: 1000));
     });
 
     test('returns 0.0 for empty string', () {
@@ -1801,7 +1778,7 @@ void main() {
     test(
       'kerning=false returns wider value than kerning=true for a kern-pair string',
       () {
-        final FontParser kernFont = FontParser.parse(
+        final Font kernFont = Font.parse(
           _buildFontWithKern(<(int, int, int)>[(1, 1, -80)]),
         );
         final double withKern = kernFont.measureText(
@@ -1833,14 +1810,14 @@ void main() {
     });
   });
 
-  group('FontParser GPOS absent', () {
+  group('Font GPOS absent', () {
     test('parses font without GPOS table without throwing', () {
       // _buildMinimalFont() has no GPOS table.
-      expect(() => FontParser.parse(_buildMinimalFont()), returnsNormally);
+      expect(() => Font.parse(_buildMinimalFont()), returnsNormally);
     });
 
     test('generateGlyphPaths works normally when GPOS table is absent', () {
-      final FontParser font = FontParser.parse(_buildMinimalFont());
+      final Font font = Font.parse(_buildMinimalFont());
       expect(
         () => font.generateGlyphPaths('A', fontSize: 24.0),
         returnsNormally,
@@ -1855,9 +1832,7 @@ void main() {
         // _buildFontWithCompositeGlyph has 'A'→glyph1 (simple) and 'B'→glyph2 (composite).
         // generateGlyphPaths('AB'): 1 shared reader + 1 slice for A + 1 slice for B = 3.
         // B's composite component (A) is already cached so no extra slice.
-        final FontParser font = FontParser.parse(
-          _buildFontWithCompositeGlyph(),
-        );
+        final Font font = Font.parse(_buildFontWithCompositeGlyph());
         BinaryReader.resetDebugAllocationCount(); // isolate from parse-phase allocations
         font.generateGlyphPaths('AB', fontSize: 24.0);
         expect(BinaryReader.debugAllocationCount, equals(3));
@@ -1869,9 +1844,7 @@ void main() {
       () {
         // _buildFontWithGpos has 'A'→glyph1 and 'V'→glyph2, both simple TrueType glyphs.
         // 'AVA' = 3 rendered glyphs; A and V parsed once each → 1 shared + 2 slices = 3.
-        final FontParser font = FontParser.parse(
-          _buildFontWithGpos(<(int, int, int)>[]),
-        );
+        final Font font = Font.parse(_buildFontWithGpos(<(int, int, int)>[]));
         BinaryReader.resetDebugAllocationCount();
         font.generateGlyphPaths('AVA', fontSize: 24.0);
         expect(BinaryReader.debugAllocationCount, equals(3));
@@ -1883,7 +1856,7 @@ void main() {
     test(
       '2.1 second generateGlyphPaths call at same fontSize does not re-invoke _applyScaleOffset',
       () {
-        final FontParser font = FontParser.parse(_buildMinimalFont());
+        final Font font = Font.parse(_buildMinimalFont());
         font.generateGlyphPaths(
           'A',
           fontSize: 24.0,
@@ -1900,7 +1873,7 @@ void main() {
     test(
       '2.2 repeated generateGlyphPaths at same fontSize produces numerically identical output',
       () {
-        final FontParser font = FontParser.parse(_buildMinimalFont());
+        final Font font = Font.parse(_buildMinimalFont());
         final TextPathResult first = font.generateGlyphPaths(
           'A',
           fontSize: 24.0,
@@ -1926,11 +1899,11 @@ void main() {
     );
   });
 
-  group('FontParser GPOS kerning', () {
+  group('Font GPOS kerning', () {
     test('GPOS kerning adjusts cursor between glyph pair', () {
       // glyph 1 ('A') advance = 600, GPOS kern(1, 2) = -80, scale = 1.0
       // 'V' (glyph 2) should start at 600 - 80 = 520.
-      final FontParser font = FontParser.parse(
+      final Font font = Font.parse(
         _buildFontWithGpos(<(int, int, int)>[(1, 2, -80)]),
       );
       final TextPathResult result = font.generateGlyphPaths(
@@ -1943,7 +1916,7 @@ void main() {
     });
 
     test('GPOS kerning=false skips GPOS adjustment', () {
-      final FontParser font = FontParser.parse(
+      final Font font = Font.parse(
         _buildFontWithGpos(<(int, int, int)>[(1, 2, -80)]),
       );
       final TextPathResult result = font.generateGlyphPaths(
@@ -1960,7 +1933,7 @@ void main() {
     test('GPOS value overrides kern table value for the same pair', () {
       // kern table: (1, 2) = -40; GPOS: (1, 2) = -80 → GPOS wins.
       // 'V' (glyph 2) should start at 600 - 80 = 520.
-      final FontParser font = FontParser.parse(
+      final Font font = Font.parse(
         _buildFontWithKernAndGpos(
           kernPairs: <(int, int, int)>[(1, 2, -40)],
           gposPairs: <(int, int, int)>[(1, 2, -80)],
@@ -1977,9 +1950,7 @@ void main() {
 
     test('font with only GPOS (no kern table) parses without throwing', () {
       expect(
-        () => FontParser.parse(
-          _buildFontWithGpos(<(int, int, int)>[(1, 2, -80)]),
-        ),
+        () => Font.parse(_buildFontWithGpos(<(int, int, int)>[(1, 2, -80)])),
         returnsNormally,
       );
     });
@@ -1989,7 +1960,7 @@ void main() {
     test('advanceWidth excludes kern value — equals glyph own advance only', () {
       // glyph 1 ('A') advance=600, glyph 2 ('V') advance=700, GPOS kern(1,2)=-80
       // 'V'.advanceWidth must be 700 (kern-free), not 700+(-80)=620
-      final FontParser font = FontParser.parse(
+      final Font font = Font.parse(
         _buildFontWithGpos(<(int, int, int)>[(1, 2, -80)]),
       );
       final TextPathResult result = font.generateGlyphPaths(
@@ -2004,7 +1975,7 @@ void main() {
       // measureText = 600 + (-80) + 700 = 1220
       // Buggy path total = positionX(520) + advanceWidth(620) = 1140 ≠ 1220
       // Fixed path total = positionX(520) + advanceWidth(700) = 1220 ✓
-      final FontParser font = FontParser.parse(
+      final Font font = Font.parse(
         _buildFontWithGpos(<(int, int, int)>[(1, 2, -80)]),
       );
       final double measured = font.measureText(
@@ -2026,7 +1997,7 @@ void main() {
 
     test('positionX + advanceWidth equals measureText for kerning=false', () {
       // Without kern: total = 600 + 700 = 1300 (unaffected by bug, but documents invariant)
-      final FontParser font = FontParser.parse(
+      final Font font = Font.parse(
         _buildFontWithGpos(<(int, int, int)>[(1, 2, -80)]),
       );
       final double measured = font.measureText(
@@ -2048,10 +2019,10 @@ void main() {
   });
 
   group('glyph outline cache', () {
-    late FontParser font;
+    late Font font;
 
     setUp(() {
-      font = FontParser.parse(_buildMinimalFont());
+      font = Font.parse(_buildMinimalFont());
     });
 
     test(
@@ -2128,7 +2099,7 @@ void main() {
     );
   });
 
-  group('FontParser GPOS malformed', () {
+  group('Font GPOS malformed', () {
     // Builds a font with a malformed GPOS table that will raise a RangeError
     // during parseGpos (truncated buffer).
     Uint8List _buildFontWithMalformedGpos() {
@@ -2234,8 +2205,8 @@ void main() {
       'RangeError from GPOS does not propagate: parse completes normally',
       () {
         final Uint8List fontBytes = _buildFontWithMalformedGpos();
-        expect(() => FontParser.parse(fontBytes), returnsNormally);
-        final FontParser font = FontParser.parse(fontBytes);
+        expect(() => Font.parse(fontBytes), returnsNormally);
+        final Font font = Font.parse(fontBytes);
         expect(
           () => font.generateGlyphPaths('A', fontSize: 24.0),
           returnsNormally,
@@ -2247,52 +2218,49 @@ void main() {
       'FontParseException from GPOS does not propagate: parse completes normally',
       () {
         final Uint8List fontBytes = _buildFontWithGposMatrixOverflow();
-        expect(() => FontParser.parse(fontBytes), returnsNormally);
+        expect(() => Font.parse(fontBytes), returnsNormally);
       },
     );
   });
 
-  group('FontParser GSUB malformed', () {
-    test(
-      'FontParser.parse succeeds with best-effort when GSUB table is malformed',
-      () {
-        // Build a font with a GSUB table that is 9 bytes (too short for the 10-byte header).
-        // FontParser.parse must not throw; GSUB is silently disabled (ligatures off).
-        final Map<String, Uint8List> tables = _buildCommonTables(
-          numGlyphs: 3,
-          charMappings: <(int, int)>[(0x41, 1), (0x56, 2)],
-        );
-        final Uint8List glyfData = Uint8List.fromList(<int>[
-          ..._simpleGlyphBytes,
-          ..._simpleGlyphBytes,
-        ]);
-        tables['glyf'] = glyfData;
-        final Uint8List loca = Uint8List(8);
-        final ByteData lv = ByteData.sublistView(loca);
-        lv.setUint16(0, 0, Endian.big);
-        lv.setUint16(2, 0, Endian.big);
-        lv.setUint16(4, _simpleGlyphBytes.length ~/ 2, Endian.big);
-        lv.setUint16(6, _simpleGlyphBytes.length, Endian.big);
-        tables['loca'] = loca;
-        tables['GSUB'] = Uint8List(9); // 9 bytes < 10-byte minimum
-        final Uint8List fontBytes = _assembleFont(
-          tables: tables,
-          sfVersion: 0x00010000,
-        );
-        expect(() => FontParser.parse(fontBytes), returnsNormally);
-        final FontParser font = FontParser.parse(fontBytes);
-        expect(
-          () => font.generateGlyphPaths('AV', fontSize: 24.0),
-          returnsNormally,
-        );
-      },
-    );
+  group('Font GSUB malformed', () {
+    test('Font.parse succeeds with best-effort when GSUB table is malformed', () {
+      // Build a font with a GSUB table that is 9 bytes (too short for the 10-byte header).
+      // Font.parse must not throw; GSUB is silently disabled (ligatures off).
+      final Map<String, Uint8List> tables = _buildCommonTables(
+        numGlyphs: 3,
+        charMappings: <(int, int)>[(0x41, 1), (0x56, 2)],
+      );
+      final Uint8List glyfData = Uint8List.fromList(<int>[
+        ..._simpleGlyphBytes,
+        ..._simpleGlyphBytes,
+      ]);
+      tables['glyf'] = glyfData;
+      final Uint8List loca = Uint8List(8);
+      final ByteData lv = ByteData.sublistView(loca);
+      lv.setUint16(0, 0, Endian.big);
+      lv.setUint16(2, 0, Endian.big);
+      lv.setUint16(4, _simpleGlyphBytes.length ~/ 2, Endian.big);
+      lv.setUint16(6, _simpleGlyphBytes.length, Endian.big);
+      tables['loca'] = loca;
+      tables['GSUB'] = Uint8List(9); // 9 bytes < 10-byte minimum
+      final Uint8List fontBytes = _assembleFont(
+        tables: tables,
+        sfVersion: 0x00010000,
+      );
+      expect(() => Font.parse(fontBytes), returnsNormally);
+      final Font font = Font.parse(fontBytes);
+      expect(
+        () => font.generateGlyphPaths('AV', fontSize: 24.0),
+        returnsNormally,
+      );
+    });
 
     test(
       'FontParseException from GSUB does not propagate: parse completes normally',
       () {
         // 9-byte GSUB triggers FontParseException('GSUB table too short') in parseGsub.
-        // FontParser.parse must absorb it and return a valid instance (ligatures off).
+        // Font.parse must absorb it and return a valid instance (ligatures off).
         final Map<String, Uint8List> tables = _buildCommonTables(
           numGlyphs: 2,
           charMappings: <(int, int)>[(0x41, 1)],
@@ -2311,8 +2279,8 @@ void main() {
           tables: tables,
           sfVersion: 0x00010000,
         );
-        expect(() => FontParser.parse(fontBytes), returnsNormally);
-        final FontParser font = FontParser.parse(fontBytes);
+        expect(() => Font.parse(fontBytes), returnsNormally);
+        final Font font = Font.parse(fontBytes);
         expect(
           () => font.generateGlyphPaths('A', fontSize: 24.0),
           returnsNormally,
@@ -2324,7 +2292,7 @@ void main() {
       'RangeError from truncated GSUB does not propagate: parse completes normally',
       () {
         // 10-byte GSUB with majorVersion=1 and featureListOffset=100 (past buffer end).
-        // readUint16At(100) throws RangeError; FontParser.parse must absorb it (ligatures off).
+        // readUint16At(100) throws RangeError; Font.parse must absorb it (ligatures off).
         final Map<String, Uint8List> tables = _buildCommonTables(
           numGlyphs: 2,
           charMappings: <(int, int)>[(0x41, 1)],
@@ -2349,8 +2317,8 @@ void main() {
           tables: tables,
           sfVersion: 0x00010000,
         );
-        expect(() => FontParser.parse(fontBytes), returnsNormally);
-        final FontParser font = FontParser.parse(fontBytes);
+        expect(() => Font.parse(fontBytes), returnsNormally);
+        final Font font = Font.parse(fontBytes);
         expect(
           () => font.generateGlyphPaths('A', fontSize: 24.0),
           returnsNormally,

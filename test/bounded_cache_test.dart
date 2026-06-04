@@ -219,10 +219,7 @@ void main() {
     test(
       'rendering 4 distinct glyphs with maxCacheSize:3 keeps at most 3 entries in glyph cache',
       () {
-        final FontParser font = FontParser.parse(
-          _buildFourGlyphFont(),
-          maxCacheSize: 3,
-        );
+        final Font font = Font.parse(_buildFourGlyphFont(), maxCacheSize: 3);
         font.generateGlyphPaths('ABCD', fontSize: 12.0);
         expect(font.debugGlyphCacheSize, lessThanOrEqualTo(3));
       },
@@ -231,10 +228,7 @@ void main() {
     test(
       'LRU eviction: re-accessing A before inserting D keeps A and evicts B',
       () {
-        final FontParser font = FontParser.parse(
-          _buildFourGlyphFont(),
-          maxCacheSize: 3,
-        );
+        final Font font = Font.parse(_buildFourGlyphFont(), maxCacheSize: 3);
         // Fill cache with A(glyphId=1), B(glyphId=2), C(glyphId=3)
         font.generateGlyphPaths('A', fontSize: 12.0);
         font.generateGlyphPaths('B', fontSize: 12.0);
@@ -263,10 +257,7 @@ void main() {
     test(
       'rendering one glyph with 3 (scale, normalizeToCubic) combos keeps at most 2 shape entries',
       () {
-        final FontParser font = FontParser.parse(
-          _buildSingleGlyphFont(),
-          maxCacheSize: 2,
-        );
+        final Font font = Font.parse(_buildSingleGlyphFont(), maxCacheSize: 2);
         font.generateGlyphPaths('A', fontSize: 24.0, normalizeToCubic: true);
         font.generateGlyphPaths('A', fontSize: 24.0, normalizeToCubic: false);
         font.generateGlyphPaths('A', fontSize: 12.0, normalizeToCubic: true);
@@ -277,7 +268,7 @@ void main() {
 
   group('maxCacheSize default value', () {
     test('default maxCacheSize is 256', () {
-      final FontParser font = FontParser.parse(_buildSingleGlyphFont());
+      final Font font = Font.parse(_buildSingleGlyphFont());
       expect(font.debugMaxCacheSize, equals(256));
     });
   });

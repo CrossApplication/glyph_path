@@ -204,7 +204,7 @@ Uint8List _assembleFont({
 void main() {
   group('_shapeCache: cache hit skips expensive per-glyph processing', () {
     test('second call for same glyph increments debugShapeCacheHitCount', () {
-      final FontParser font = FontParser.parse(_buildFont());
+      final Font font = Font.parse(_buildFont());
       font.generateGlyphPaths('A', fontSize: 24.0); // first call: cache miss
       font.resetDebugShapeCacheHitCount();
       font.generateGlyphPaths('A', fontSize: 24.0); // second call: should hit
@@ -213,7 +213,7 @@ void main() {
 
     test('repeated chars in one call share single shape computation', () {
       // "AAA" → glyphId same for all three; shape computed once, hit twice
-      final FontParser font = FontParser.parse(_buildFont());
+      final Font font = Font.parse(_buildFont());
       font.generateGlyphPaths('AAA', fontSize: 24.0);
       expect(font.debugShapeCacheHitCount, equals(2));
     });
@@ -221,7 +221,7 @@ void main() {
     test(
       'different font sizes get separate cache entries (no cross-contamination)',
       () {
-        final FontParser font = FontParser.parse(_buildFont());
+        final Font font = Font.parse(_buildFont());
         final GlyphPathResult r12 = font
             .generateGlyphPaths('A', fontSize: 12.0)
             .glyphs[0];
@@ -242,7 +242,7 @@ void main() {
     '_shapeCache: normalizeToCubic true/false are cached independently',
     () {
       test('true then false: false result still contains QuadTo', () {
-        final FontParser font = FontParser.parse(_buildFont());
+        final Font font = Font.parse(_buildFont());
         font.generateGlyphPaths('A', fontSize: 24.0, normalizeToCubic: true);
         final TextPathResult result = font.generateGlyphPaths(
           'A',
@@ -260,7 +260,7 @@ void main() {
       });
 
       test('false then true: true result contains no QuadTo', () {
-        final FontParser font = FontParser.parse(_buildFont());
+        final Font font = Font.parse(_buildFont());
         font.generateGlyphPaths('A', fontSize: 24.0, normalizeToCubic: false);
         final TextPathResult result = font.generateGlyphPaths(
           'A',
@@ -281,7 +281,7 @@ void main() {
 
   group('_shapeCache: output is numerically identical on cache hit', () {
     test('contours equal between first and second call', () {
-      final FontParser font = FontParser.parse(_buildFont());
+      final Font font = Font.parse(_buildFont());
       final List<Contour> first = font
           .generateGlyphPaths('A', fontSize: 24.0)
           .glyphs[0]
@@ -303,7 +303,7 @@ void main() {
     });
 
     test('bounds equal between first and second call', () {
-      final FontParser font = FontParser.parse(_buildFont());
+      final Font font = Font.parse(_buildFont());
       final GlyphBounds b1 = font
           .generateGlyphPaths('A', fontSize: 24.0)
           .glyphs[0]

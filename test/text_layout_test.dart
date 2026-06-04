@@ -512,11 +512,11 @@ List<double> _getYValues(List<PathCommand> commands) {
 }
 
 void main() {
-  late FontParser font;
+  late Font font;
   late TextLayout layout;
 
   setUp(() {
-    font = FontParser.parse(_buildLayoutTestFont());
+    font = Font.parse(_buildLayoutTestFont());
     layout = TextLayout(font);
   });
 
@@ -755,7 +755,7 @@ void main() {
       final File otfFile = File('test/fixtures/STIXSizThreeSymBol.otf');
       if (!otfFile.existsSync()) return; // skip if fixture absent
 
-      final FontParser otfFont = FontParser.parse(otfFile.readAsBytesSync());
+      final Font otfFont = Font.parse(otfFile.readAsBytesSync());
       final TextLayout otfLayout = TextLayout(otfFont);
       const double maxWidth = 200.0;
 
@@ -1111,11 +1111,11 @@ void main() {
   });
 
   group('normalizeToCubic', () {
-    late FontParser curvedFont;
+    late Font curvedFont;
     late TextLayout curvedLayout;
 
     setUp(() {
-      curvedFont = FontParser.parse(_buildCurvedLayoutTestFont());
+      curvedFont = Font.parse(_buildCurvedLayoutTestFont());
       curvedLayout = TextLayout(curvedFont);
     });
 
@@ -1191,7 +1191,7 @@ void main() {
     late TextLayout layout;
 
     setUp(() {
-      layout = TextLayout(FontParser.parse(_buildLayoutTestFont()));
+      layout = TextLayout(Font.parse(_buildLayoutTestFont()));
     });
 
     test('commands returns same list instance on repeated access', () {
@@ -1328,7 +1328,7 @@ void main() {
       // kern('A', space) = -100 → measureText("A A") = 1600
       // sum of tokens = 1700 > maxWidth=1650, but full string = 1600 ≤ 1650
       // → word MUST stay on the current line (not wrapped)
-      final FontParser kernFont = FontParser.parse(_buildKernTestFont(-100));
+      final Font kernFont = Font.parse(_buildKernTestFont(-100));
       final TextLayout kernLayout = TextLayout(kernFont);
       final TextLayoutResult result = kernLayout.layout(
         'A A',
@@ -1344,7 +1344,7 @@ void main() {
       // kern('A', space) = +100 → measureText("A A") = 1800
       // sum of tokens = 1700 ≤ maxWidth=1750, but full string = 1800 > 1750
       // → word MUST wrap to the next line
-      final FontParser kernFont = FontParser.parse(_buildKernTestFont(100));
+      final Font kernFont = Font.parse(_buildKernTestFont(100));
       final TextLayout kernLayout = TextLayout(kernFont);
       final TextLayoutResult result = kernLayout.layout(
         'A A',
@@ -1362,7 +1362,7 @@ void main() {
         // "A A A" with kern=-100 and maxWidth=2200:
         //   measureText("A A A") = 2600 > 2200 → wraps after "A A"
         //   glyph-derived width for "A A" = 1600 (kern at A→space is applied)
-        final FontParser kernFont = FontParser.parse(_buildKernTestFont(-100));
+        final Font kernFont = Font.parse(_buildKernTestFont(-100));
         final TextLayout kernLayout = TextLayout(kernFont);
         final TextLayoutResult result = kernLayout.layout(
           'A A A',
@@ -1388,7 +1388,7 @@ void main() {
       // "A A A" with kern=-100, maxWidth=2200, center alignment:
       //   line 0 = "A A" → glyph-derived lineWidth=1600, offset=(2200-1600)/2=300
       //   OLD: lineWidth=1700 (token-sum) → offset=(2200-1700)/2=250  ← wrong
-      final FontParser kernFont = FontParser.parse(_buildKernTestFont(-100));
+      final Font kernFont = Font.parse(_buildKernTestFont(-100));
       final TextLayout kernLayout = TextLayout(kernFont);
       final TextLayoutResult result = kernLayout.layout(
         'A A A',
@@ -1411,7 +1411,7 @@ void main() {
   group('incremental wrap equivalence — 50-word paragraph', () {
     test('line count matches expected value before and after refactoring', () {
       final TextLayout testLayout = TextLayout(
-        FontParser.parse(_buildLayoutTestFont()),
+        Font.parse(_buildLayoutTestFont()),
       );
       final String para = List<String>.filled(50, 'A').join(' ');
       final TextLayoutResult result = testLayout.layout(
@@ -1424,7 +1424,7 @@ void main() {
 
     test('all line widths match glyph-derived advance', () {
       final TextLayout testLayout = TextLayout(
-        FontParser.parse(_buildLayoutTestFont()),
+        Font.parse(_buildLayoutTestFont()),
       );
       final String para = List<String>.filled(50, 'A').join(' ');
       final TextLayoutResult result = testLayout.layout(
@@ -1451,7 +1451,7 @@ void main() {
       'measureText is not called with strings longer than 2 chars during wrap',
       () {
         final TextLayout spyLayout = TextLayout(
-          FontParser.parse(_buildLayoutTestFont()),
+          Font.parse(_buildLayoutTestFont()),
         );
         final List<int> callLengths = <int>[];
         spyLayout.debugMeasureHook = (String text) =>

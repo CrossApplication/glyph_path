@@ -257,26 +257,20 @@ void main() {
       test('3-byte cmap → FontParseException instead of RangeError', () {
         final Uint8List cmap = Uint8List(3);
         final Uint8List font = _buildMinimalFontWithCmap(cmap);
-        expect(
-          () => FontParser.parse(font),
-          throwsA(isA<FontParseException>()),
-        );
+        expect(() => Font.parse(font), throwsA(isA<FontParseException>()));
       });
 
       test('0-byte cmap → FontParseException instead of RangeError', () {
         final Uint8List cmap = Uint8List(0);
         final Uint8List font = _buildMinimalFontWithCmap(cmap);
-        expect(
-          () => FontParser.parse(font),
-          throwsA(isA<FontParseException>()),
-        );
+        expect(() => Font.parse(font), throwsA(isA<FontParseException>()));
       });
 
       test('4-byte cmap (numSubtables=0) → parses without exception', () {
         // version=0, numSubtables=0 — exactly 4 bytes, preflight must pass
         final Uint8List cmap = Uint8List(4);
         final Uint8List font = _buildMinimalFontWithCmap(cmap);
-        expect(() => FontParser.parse(font), returnsNormally);
+        expect(() => Font.parse(font), returnsNormally);
       });
     },
   );
@@ -295,7 +289,7 @@ void main() {
             (3, 1, _buildFormat4Subtable(0x42)), // format 4 BMP
           ]);
           final Uint8List font = _buildMinimalFontWithCmap(cmap);
-          final FontParser parser = FontParser.parse(font);
+          final Font parser = Font.parse(font);
           final TextPathResult result = parser.generateGlyphPaths('A');
           expect(result.glyphs.first.commands, isNotEmpty);
         },
@@ -315,7 +309,7 @@ void main() {
           ), // format 12 only, full-Unicode encoding
         ]);
         final Uint8List font = _buildMinimalFontWithCmap(cmap);
-        expect(() => FontParser.parse(font), returnsNormally);
+        expect(() => Font.parse(font), returnsNormally);
       });
     },
   );
@@ -334,7 +328,7 @@ void main() {
             (3, 1, _buildFormat4Subtable(0x42)), // format 4: BMP
           ]);
           final Uint8List font = _buildMinimalFontWithCmap(cmap);
-          final FontParser parser = FontParser.parse(font);
+          final Font parser = Font.parse(font);
           final TextPathResult result = parser.generateGlyphPaths('A');
           expect(result.glyphs.first.commands, isNotEmpty);
         },
@@ -350,10 +344,7 @@ void main() {
           (3, 1, _buildUnsupportedFormatSubtable()), // format 2 (unsupported)
         ]);
         final Uint8List font = _buildMinimalFontWithCmap(cmap);
-        expect(
-          () => FontParser.parse(font),
-          throwsA(isA<FontParseException>()),
-        );
+        expect(() => Font.parse(font), throwsA(isA<FontParseException>()));
       });
     },
   );

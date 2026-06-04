@@ -159,7 +159,7 @@ Uint8List _buildLongLoca(List<int> entries) {
 }
 
 // Builds a minimal 5-table font (no glyf/loca) with the supplied cmap bytes.
-// FontParser.parse() fails at cmap parsing before needing glyf/loca.
+// Font.parse() fails at cmap parsing before needing glyf/loca.
 Uint8List _buildFontWithCustomCmap(Uint8List cmapBytes) {
   return _assembleFont(<String, Uint8List>{
     'head': _buildHead(),
@@ -293,10 +293,7 @@ void main() {
           totalBytes: 12,
         );
         final Uint8List font = _buildFontWithCustomCmap(cmap);
-        expect(
-          () => FontParser.parse(font),
-          throwsA(isA<FontParseException>()),
-        );
+        expect(() => Font.parse(font), throwsA(isA<FontParseException>()));
       },
     );
 
@@ -311,7 +308,7 @@ void main() {
         );
         final Uint8List font = _buildFontWithCustomCmap(cmap);
         expect(
-          () => FontParser.parse(font),
+          () => Font.parse(font),
           throwsA(
             isA<FontParseException>().having(
               (FontParseException e) => e.message,
@@ -332,10 +329,7 @@ void main() {
           totalBytes: 11,
         );
         final Uint8List font = _buildFontWithCustomCmap(cmap);
-        expect(
-          () => FontParser.parse(font),
-          throwsA(isA<FontParseException>()),
-        );
+        expect(() => Font.parse(font), throwsA(isA<FontParseException>()));
       },
     );
   });
@@ -351,10 +345,7 @@ void main() {
         final ByteData v = ByteData.sublistView(bytes);
         v.setUint32(0, 0x00010000, Endian.big); // TrueType sfVersion
         v.setUint16(4, 3, Endian.big); // numTables = 3
-        expect(
-          () => FontParser.parse(bytes),
-          throwsA(isA<FontParseException>()),
-        );
+        expect(() => Font.parse(bytes), throwsA(isA<FontParseException>()));
       },
     );
 
@@ -366,10 +357,7 @@ void main() {
         final ByteData v = ByteData.sublistView(bytes);
         v.setUint32(0, 0x00010000, Endian.big);
         v.setUint16(4, 1, Endian.big); // numTables = 1
-        expect(
-          () => FontParser.parse(bytes),
-          throwsA(isA<FontParseException>()),
-        );
+        expect(() => Font.parse(bytes), throwsA(isA<FontParseException>()));
       },
     );
   });
@@ -386,7 +374,7 @@ void main() {
           locaEntries: <int>[100, 100, 50],
           glyfSize: 200,
         );
-        final FontParser parser = FontParser.parse(font);
+        final Font parser = Font.parse(font);
         expect(
           () => parser.generateGlyphPaths('A', fontSize: 12.0),
           throwsA(isA<FontParseException>()),
@@ -402,7 +390,7 @@ void main() {
           locaEntries: <int>[0, 0, 0],
           glyfSize: 10,
         );
-        final FontParser parser = FontParser.parse(font);
+        final Font parser = Font.parse(font);
         expect(
           () => parser.generateGlyphPaths('A', fontSize: 12.0),
           returnsNormally,
@@ -418,7 +406,7 @@ void main() {
           locaEntries: <int>[200, 200, 100],
           glyfSize: 210,
         );
-        final FontParser parser = FontParser.parse(font);
+        final Font parser = Font.parse(font);
         expect(
           () => parser.generateGlyphPaths('A', fontSize: 12.0),
           throwsA(isA<FontParseException>()),
@@ -444,10 +432,7 @@ void main() {
         // reader.slice(..., 1) limits reads; parseCff throws RangeError, converted
         // to FontParseException by the try-catch in _parseCffFont.
         final Uint8List font = _buildOtfFontWithFalsifiedCffLength(1);
-        expect(
-          () => FontParser.parse(font),
-          throwsA(isA<FontParseException>()),
-        );
+        expect(() => Font.parse(font), throwsA(isA<FontParseException>()));
       },
     );
   });
@@ -535,7 +520,7 @@ void main() {
       '5.1: repeat-flag overflow past loca end throws FontParseException',
       () {
         final Uint8List font = buildRepeatFlagOverflowFont();
-        final FontParser parser = FontParser.parse(font);
+        final Font parser = Font.parse(font);
         expect(
           () => parser.generateGlyphPaths('A', fontSize: 12.0),
           throwsA(isA<FontParseException>()),
@@ -547,7 +532,7 @@ void main() {
       '5.2: endpoint index implies coordinate bytes beyond loca end throws FontParseException',
       () {
         final Uint8List font = buildEndpointCoordinateOverflowFont();
-        final FontParser parser = FontParser.parse(font);
+        final Font parser = Font.parse(font);
         expect(
           () => parser.generateGlyphPaths('A', fontSize: 12.0),
           throwsA(isA<FontParseException>()),
@@ -561,7 +546,7 @@ void main() {
         final Uint8List fontBytes = File(
           'test/fixtures/NotoSans-Regular.ttf',
         ).readAsBytesSync();
-        final FontParser parser = FontParser.parse(fontBytes);
+        final Font parser = Font.parse(fontBytes);
         final TextPathResult result = parser.generateGlyphPaths(
           'Hello',
           fontSize: 24.0,

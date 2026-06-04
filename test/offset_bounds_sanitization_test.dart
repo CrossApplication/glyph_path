@@ -239,7 +239,7 @@ void main() {
         // Before fix: reader.seek() throws RangeError.
         // After fix: FontParseException is thrown.
         expect(
-          () => FontParser.parse(_buildBadCmapFont()),
+          () => Font.parse(_buildBadCmapFont()),
           throwsA(isA<FontParseException>()),
         );
       },
@@ -249,7 +249,7 @@ void main() {
       final Uint8List bytes = File(
         'test/fixtures/NotoSans-Regular.ttf',
       ).readAsBytesSync();
-      expect(() => FontParser.parse(bytes), returnsNormally);
+      expect(() => Font.parse(bytes), returnsNormally);
     });
   });
 
@@ -258,7 +258,7 @@ void main() {
       'glyfEntry.offset + length exceeding buffer throws FontParseException',
       () {
         expect(
-          () => FontParser.parse(_buildFontWithOversizedGlyfLength()),
+          () => Font.parse(_buildFontWithOversizedGlyfLength()),
           throwsA(isA<FontParseException>()),
         );
       },
@@ -273,9 +273,7 @@ void main() {
         // The bad loca range is caught lazily when the glyph is rendered.
         // Before fix: reader.seek() throws RangeError.
         // After fix: FontParseException is thrown.
-        final FontParser parser = FontParser.parse(
-          _buildFontWithBadLocaOffset(),
-        );
+        final Font parser = Font.parse(_buildFontWithBadLocaOffset());
         expect(
           () => parser.generateGlyphPaths('A', fontSize: 24),
           throwsA(isA<FontParseException>()),
@@ -287,7 +285,7 @@ void main() {
       final Uint8List bytes = File(
         'test/fixtures/NotoSans-Regular.ttf',
       ).readAsBytesSync();
-      final FontParser parser = FontParser.parse(bytes);
+      final Font parser = Font.parse(bytes);
       expect(
         () => parser.generateGlyphPaths('A', fontSize: 24),
         returnsNormally,

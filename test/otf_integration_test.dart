@@ -7,12 +7,12 @@ import 'package:glyph_path/src/exporters/svg_exporter.dart';
 
 void main() {
   late Uint8List otfBytes;
-  late FontParser font;
+  late Font font;
 
   setUpAll(() {
     final File file = File('test/fixtures/STIXSizThreeSymBol.otf');
     otfBytes = file.readAsBytesSync();
-    font = FontParser.parse(otfBytes);
+    font = Font.parse(otfBytes);
   });
 
   group('Integration: TrueType font with CJK glyphs (NotoSansJP)', () {
@@ -22,12 +22,12 @@ void main() {
       cidBytes = File('example/fonts/NotoSansJP-Regular.ttf').readAsBytesSync();
     });
 
-    test('FontParser.parse succeeds on TrueType CJK font without throwing', () {
-      expect(() => FontParser.parse(cidBytes), returnsNormally);
+    test('Font.parse succeeds on TrueType CJK font without throwing', () {
+      expect(() => Font.parse(cidBytes), returnsNormally);
     });
 
     test('generateGlyphPaths returns non-empty commands for hiragana', () {
-      final FontParser cidFont = FontParser.parse(cidBytes);
+      final Font cidFont = Font.parse(cidBytes);
       final TextPathResult result = cidFont.generateGlyphPaths(
         'あ',
         fontSize: 24.0,
@@ -38,7 +38,7 @@ void main() {
     test(
       'generateGlyphPaths produces MoveTo as first command for CJK glyph',
       () {
-        final FontParser cidFont = FontParser.parse(cidBytes);
+        final Font cidFont = Font.parse(cidBytes);
         final TextPathResult result = cidFont.generateGlyphPaths(
           'あ',
           fontSize: 24.0,
@@ -49,8 +49,8 @@ void main() {
   });
 
   group('Integration: OTF/CFF font', () {
-    test('FontParser.parse succeeds on CFF font without throwing', () {
-      expect(() => FontParser.parse(otfBytes), returnsNormally);
+    test('Font.parse succeeds on CFF font without throwing', () {
+      expect(() => Font.parse(otfBytes), returnsNormally);
     });
 
     // STIXSizThreeSymBol is a bracket/delimiter symbol font; use chars it actually contains.

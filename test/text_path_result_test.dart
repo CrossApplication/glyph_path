@@ -193,10 +193,10 @@ Uint8List _assembleFont({
 
 void main() {
   group('TextPathResult redesign', () {
-    late FontParser font;
+    late Font font;
 
     setUp(() {
-      font = FontParser.parse(_buildFont(unitsPerEm: 2048));
+      font = Font.parse(_buildFont(unitsPerEm: 2048));
     });
 
     // --- glyphs field ---

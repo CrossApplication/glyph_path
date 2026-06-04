@@ -483,7 +483,7 @@ void main() {
   // -------------------------------------------------------------------------
   group('FontMetrics', () {
     test('metrics.unitsPerEm matches TextPathResult.unitsPerEm', () {
-      final FontParser font = FontParser.parse(_buildCurvedFont());
+      final Font font = Font.parse(_buildCurvedFont());
       final TextPathResult result = font.generateGlyphPaths(
         'A',
         fontSize: 16.0,
@@ -492,7 +492,7 @@ void main() {
     });
 
     test('metrics.ascender matches TextPathResult.ascender', () {
-      final FontParser font = FontParser.parse(_buildCurvedFont());
+      final Font font = Font.parse(_buildCurvedFont());
       final TextPathResult result = font.generateGlyphPaths(
         'A',
         fontSize: 16.0,
@@ -501,7 +501,7 @@ void main() {
     });
 
     test('metrics.descender matches TextPathResult.descender', () {
-      final FontParser font = FontParser.parse(_buildCurvedFont());
+      final Font font = Font.parse(_buildCurvedFont());
       final TextPathResult result = font.generateGlyphPaths(
         'A',
         fontSize: 16.0,
@@ -510,7 +510,7 @@ void main() {
     });
 
     test('metrics is accessible without calling generateGlyphPaths first', () {
-      final FontParser font = FontParser.parse(_buildCurvedFont());
+      final Font font = Font.parse(_buildCurvedFont());
       expect(() => font.metrics, returnsNormally);
       expect(font.metrics.unitsPerEm, greaterThan(0));
     });
@@ -541,7 +541,7 @@ void main() {
   // -------------------------------------------------------------------------
   group('GlyphPathResult.contours', () {
     test('space character produces empty contours list', () {
-      final FontParser font = FontParser.parse(_buildCurvedFont());
+      final Font font = Font.parse(_buildCurvedFont());
       final List<GlyphPathResult> results = font
           .generateGlyphPaths(' ', fontSize: 24.0, normalizeToCubic: false)
           .glyphs;
@@ -549,7 +549,7 @@ void main() {
     });
 
     test('single-contour glyph produces one Contour', () {
-      final FontParser font = FontParser.parse(_buildCurvedFont());
+      final Font font = Font.parse(_buildCurvedFont());
       final List<GlyphPathResult> results = font
           .generateGlyphPaths('A', fontSize: 24.0, normalizeToCubic: false)
           .glyphs;
@@ -557,7 +557,7 @@ void main() {
     });
 
     test('contour commands start with MoveTo and end with ClosePath', () {
-      final FontParser font = FontParser.parse(_buildCurvedFont());
+      final Font font = Font.parse(_buildCurvedFont());
       final List<GlyphPathResult> results = font
           .generateGlyphPaths('A', fontSize: 24.0, normalizeToCubic: false)
           .glyphs;
@@ -567,7 +567,7 @@ void main() {
     });
 
     test('concatenating contour commands equals GlyphPathResult.commands', () {
-      final FontParser font = FontParser.parse(_buildCurvedFont());
+      final Font font = Font.parse(_buildCurvedFont());
       final List<GlyphPathResult> results = font
           .generateGlyphPaths('A', fontSize: 24.0, normalizeToCubic: false)
           .glyphs;
@@ -587,7 +587,7 @@ void main() {
   // -------------------------------------------------------------------------
   group('positionX', () {
     test('first glyph positionX is 0.0', () {
-      final FontParser font = FontParser.parse(_buildCurvedFont());
+      final Font font = Font.parse(_buildCurvedFont());
       final List<GlyphPathResult> results = font
           .generateGlyphPaths('A', fontSize: 24.0)
           .glyphs;
@@ -599,7 +599,7 @@ void main() {
       () {
         // glyph 1 advance=600, unitsPerEm=1000, fontSize=1000 → scale=1.0
         // positionX of second 'A' = 600.0
-        final FontParser font = FontParser.parse(_buildCurvedFont());
+        final Font font = Font.parse(_buildCurvedFont());
         final List<GlyphPathResult> results = font
             .generateGlyphPaths('AA', fontSize: 1000.0)
             .glyphs;
@@ -611,7 +611,7 @@ void main() {
       'glyph commands are in glyph-local coordinates (both glyphs share same origin)',
       () {
         // Both 'A' glyphs should produce identical command coordinates.
-        final FontParser font = FontParser.parse(_buildCurvedFont());
+        final Font font = Font.parse(_buildCurvedFont());
         final List<GlyphPathResult> results = font
             .generateGlyphPaths('AA', fontSize: 1000.0, normalizeToCubic: false)
             .glyphs;
@@ -627,10 +627,10 @@ void main() {
   // Group 2: generateGlyphPaths basic
   // -------------------------------------------------------------------------
   group('generateGlyphPaths basic', () {
-    late FontParser font;
+    late Font font;
 
     setUp(() {
-      font = FontParser.parse(_buildCurvedFont());
+      font = Font.parse(_buildCurvedFont());
     });
 
     test('empty string returns empty list', () {
@@ -672,7 +672,7 @@ void main() {
   // -------------------------------------------------------------------------
   group('normalizeToCubic', () {
     test('TrueType glyph with normalizeToCubic: true contains no QuadTo', () {
-      final FontParser font = FontParser.parse(_buildCurvedFont());
+      final Font font = Font.parse(_buildCurvedFont());
       final List<GlyphPathResult> results = font
           .generateGlyphPaths('A', fontSize: 1000.0, normalizeToCubic: true)
           .glyphs;
@@ -693,7 +693,7 @@ void main() {
         // P=(0,0), Q=(50,100), E=(100,0)
         // c1 = (0 + 2*(50)/3, 0 + 2*(100)/3) = (100/3, 200/3)
         // c2 = (100 + 2*(50-100)/3, 0 + 2*(100-0)/3) = (200/3, 200/3)
-        final FontParser font = FontParser.parse(_buildCurvedFont());
+        final Font font = Font.parse(_buildCurvedFont());
         final List<GlyphPathResult> results = font
             .generateGlyphPaths('A', fontSize: 1000.0, normalizeToCubic: true)
             .glyphs;
@@ -712,7 +712,7 @@ void main() {
       // After conversion of second QuadTo, P=(100,0):
       //   c1 = (100 + 2*(150-100)/3, 0 + 2*(100-0)/3) = (100+100/3, 200/3) = (400/3, 200/3)
       //   c2 = (200 + 2*(150-200)/3, 0 + 2*(100-0)/3) = (200-100/3, 200/3) = (500/3, 200/3)
-      final FontParser font = FontParser.parse(_buildDoubleQuadFont());
+      final Font font = Font.parse(_buildDoubleQuadFont());
       final List<GlyphPathResult> results = font
           .generateGlyphPaths('A', fontSize: 1000.0, normalizeToCubic: true)
           .glyphs;
@@ -729,7 +729,7 @@ void main() {
     });
 
     test('with normalizeToCubic: false, TrueType glyph retains QuadTo', () {
-      final FontParser font = FontParser.parse(_buildCurvedFont());
+      final Font font = Font.parse(_buildCurvedFont());
       final List<GlyphPathResult> results = font
           .generateGlyphPaths('A', fontSize: 1000.0, normalizeToCubic: false)
           .glyphs;
@@ -740,7 +740,7 @@ void main() {
       'default behavior normalizes to cubic (no QuadTo in commands or contours)',
       () {
         // normalization applies to both commands and Contour.commands
-        final FontParser font = FontParser.parse(_buildCurvedFont());
+        final Font font = Font.parse(_buildCurvedFont());
         final List<GlyphPathResult> results = font
             .generateGlyphPaths('A', fontSize: 1000.0)
             .glyphs;
@@ -765,7 +765,7 @@ void main() {
 
     test('CFF glyph commands unchanged with normalizeToCubic: true', () {
       // CFF already uses CubicTo, so normalization is a no-op
-      final FontParser font = FontParser.parse(_buildCffFont());
+      final Font font = Font.parse(_buildCffFont());
       final List<GlyphPathResult> withoutNorm = font
           .generateGlyphPaths('A', fontSize: 24.0)
           .glyphs;
@@ -798,7 +798,7 @@ void main() {
         // Glyph: MoveTo(0,0), QuadTo(50,100, 100,0), ClosePath at scale=1
         // Using normalizeToCubic: false to retain QuadTo for this bounds test.
         // minX=0, maxX=100, minY=0, maxY=100 (QuadTo control at y=100)
-        final FontParser font = FontParser.parse(_buildCurvedFont());
+        final Font font = Font.parse(_buildCurvedFont());
         final List<GlyphPathResult> results = font
             .generateGlyphPaths('A', fontSize: 1000.0, normalizeToCubic: false)
             .glyphs;
@@ -811,7 +811,7 @@ void main() {
     );
 
     test('empty glyph (space) returns GlyphBounds.zero', () {
-      final FontParser font = FontParser.parse(_buildCurvedFont());
+      final Font font = Font.parse(_buildCurvedFont());
       final List<GlyphPathResult> results = font
           .generateGlyphPaths(' ', fontSize: 1000.0)
           .glyphs;
@@ -824,7 +824,7 @@ void main() {
     test('control point is included in AABB (maxY reflects QuadTo control)', () {
       // Using normalizeToCubic: false to retain QuadTo; control point at y=100.
       // Without control point, maxY would be 0 (both endpoints at y=0).
-      final FontParser font = FontParser.parse(_buildCurvedFont());
+      final Font font = Font.parse(_buildCurvedFont());
       final List<GlyphPathResult> results = font
           .generateGlyphPaths('A', fontSize: 1000.0, normalizeToCubic: false)
           .glyphs;
@@ -837,7 +837,7 @@ void main() {
         // Glyph: MoveTo(0,0), QuadTo(50,100, 100,0) → converted CubicTo(33.3,66.7, 66.7,66.7, 100,0)
         // With normalizeToCubic: true, maxY = 2/3 * 100 ≈ 66.67 (cubic control points).
         // This differs from normalizeToCubic: false where maxY = 100 (QuadTo control).
-        final FontParser font = FontParser.parse(_buildCurvedFont());
+        final Font font = Font.parse(_buildCurvedFont());
         final List<GlyphPathResult> results = font
             .generateGlyphPaths('A', fontSize: 1000.0, normalizeToCubic: true)
             .glyphs;
@@ -849,7 +849,7 @@ void main() {
       'fused path: normalizeToCubic: false bounds equal normalizeToCubic: true bounds scaled by control point geometry',
       () {
         // Both modes should include control points in bounds. Verify both are non-zero.
-        final FontParser font = FontParser.parse(_buildCurvedFont());
+        final Font font = Font.parse(_buildCurvedFont());
         final GlyphBounds quadBounds = font
             .generateGlyphPaths('A', fontSize: 1000.0, normalizeToCubic: false)
             .glyphs
@@ -875,7 +875,7 @@ void main() {
   group('generateGlyphPaths fontSize null', () {
     test('fontSize: null returns font-unit coordinates (scale = 1.0)', () {
       // unitsPerEm = 1000, advance = 600 → advanceWidth should equal 600.0
-      final FontParser font = FontParser.parse(_buildCurvedFont());
+      final Font font = Font.parse(_buildCurvedFont());
       final List<GlyphPathResult> results = font
           .generateGlyphPaths('A', fontSize: null)
           .glyphs;
@@ -884,7 +884,7 @@ void main() {
     });
 
     test('fontSize: null and fontSize: unitsPerEm yield equal coordinates', () {
-      final FontParser font = FontParser.parse(_buildCurvedFont());
+      final Font font = Font.parse(_buildCurvedFont());
       final List<GlyphPathResult> withNull = font
           .generateGlyphPaths('A', fontSize: null, normalizeToCubic: false)
           .glyphs;
@@ -913,7 +913,7 @@ void main() {
       'fontSize: null coordinates scaled by fontSize/unitsPerEm match explicit fontSize',
       () {
         const double fontSize = 24.0;
-        final FontParser font = FontParser.parse(_buildCurvedFont());
+        final Font font = Font.parse(_buildCurvedFont());
         final List<GlyphPathResult> fromNull = font
             .generateGlyphPaths('A', fontSize: null, normalizeToCubic: false)
             .glyphs;
@@ -942,7 +942,7 @@ void main() {
   // -------------------------------------------------------------------------
   group('GlyphPathResult.commands lazy caching', () {
     test('repeated access to commands returns identical list object', () {
-      final FontParser font = FontParser.parse(_buildCurvedFont());
+      final Font font = Font.parse(_buildCurvedFont());
       final GlyphPathResult g = font
           .generateGlyphPaths('A', fontSize: 24.0, normalizeToCubic: false)
           .glyphs[0];
@@ -952,7 +952,7 @@ void main() {
     });
 
     test('commands content equals contours flattened (regression guard)', () {
-      final FontParser font = FontParser.parse(_buildCurvedFont());
+      final Font font = Font.parse(_buildCurvedFont());
       final GlyphPathResult g = font
           .generateGlyphPaths('A', fontSize: 24.0, normalizeToCubic: false)
           .glyphs[0];
@@ -971,7 +971,7 @@ void main() {
   // -------------------------------------------------------------------------
   group('generateGlyphPaths ligature', () {
     test('ligature glyph sourceText spans both source characters', () {
-      final FontParser font = FontParser.parse(_buildLigatureFont());
+      final Font font = Font.parse(_buildLigatureFont());
       final List<GlyphPathResult> results = font
           .generateGlyphPaths('fi', fontSize: 24.0, ligatures: true)
           .glyphs;
@@ -981,7 +981,7 @@ void main() {
     });
 
     test('without ligatures, fi produces two separate results', () {
-      final FontParser font = FontParser.parse(_buildLigatureFont());
+      final Font font = Font.parse(_buildLigatureFont());
       final List<GlyphPathResult> results = font
           .generateGlyphPaths('fi', fontSize: 24.0, ligatures: false)
           .glyphs;
@@ -995,10 +995,10 @@ void main() {
   // Group 6: fontSize validation
   // -------------------------------------------------------------------------
   group('generateGlyphPaths fontSize validation', () {
-    late FontParser font;
+    late Font font;
 
     setUp(() {
-      font = FontParser.parse(_buildCurvedFont());
+      font = Font.parse(_buildCurvedFont());
     });
 
     test('fontSize: double.nan throws ArgumentError', () {
@@ -1062,10 +1062,10 @@ void main() {
   // Group 7: measureText fontSize validation
   // -------------------------------------------------------------------------
   group('measureText fontSize validation', () {
-    late FontParser font;
+    late Font font;
 
     setUp(() {
-      font = FontParser.parse(_buildCurvedFont());
+      font = Font.parse(_buildCurvedFont());
     });
 
     test('fontSize: double.nan throws ArgumentError', () {

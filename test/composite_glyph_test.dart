@@ -204,7 +204,7 @@ void main() {
         // Rendering glyph N descends depth 0..N. At depth maxCompositeDepth+1 it should throw.
         const int numGlyphs = ResourceLimits.maxCompositeDepth + 2;
         final Uint8List fontBytes = _buildDeepCompositeFont(numGlyphs);
-        final FontParser parser = FontParser.parse(fontBytes);
+        final Font parser = Font.parse(fontBytes);
         expect(
           () => parser.generateGlyphPaths('A'),
           throwsA(isA<FontParseException>()),
@@ -218,7 +218,7 @@ void main() {
         // maxCompositeDepth + 1 glyphs: deepest glyph hits depth maxCompositeDepth (allowed).
         const int numGlyphs = ResourceLimits.maxCompositeDepth + 1;
         final Uint8List fontBytes = _buildDeepCompositeFont(numGlyphs);
-        final FontParser parser = FontParser.parse(fontBytes);
+        final Font parser = Font.parse(fontBytes);
         expect(() => parser.generateGlyphPaths('A'), returnsNormally);
       },
     );

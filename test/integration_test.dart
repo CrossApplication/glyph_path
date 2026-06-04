@@ -7,17 +7,17 @@ import 'package:glyph_path/src/exporters/svg_exporter.dart';
 
 void main() {
   late Uint8List fontBytes;
-  late FontParser font;
+  late Font font;
 
   setUpAll(() {
     final File file = File('test/fixtures/NotoSans-Regular.ttf');
     fontBytes = file.readAsBytesSync();
-    font = FontParser.parse(fontBytes);
+    font = Font.parse(fontBytes);
   });
 
   group('Integration: real font', () {
-    test('FontParser.parse returns FontParser without throwing', () {
-      expect(() => FontParser.parse(fontBytes), returnsNormally);
+    test('Font.parse returns Font without throwing', () {
+      expect(() => Font.parse(fontBytes), returnsNormally);
     });
 
     test('generateGlyphPaths returns non-empty TextPathResult for "Hello"', () {
@@ -69,7 +69,7 @@ void main() {
       if (!fontFile.existsSync()) {
         return; // Font not available on this system – skip gracefully.
       }
-      final FontParser arialFont = FontParser.parse(fontFile.readAsBytesSync());
+      final Font arialFont = Font.parse(fontFile.readAsBytesSync());
       // 'é', 'ü', 'ñ' are composite glyphs in Arial (base letter + diacritic).
       for (final String ch in <String>['é', 'ü', 'ñ']) {
         final TextPathResult result = arialFont.generateGlyphPaths(
@@ -94,7 +94,7 @@ void main() {
       if (!fontFile.existsSync()) {
         return;
       }
-      final FontParser arialFont = FontParser.parse(fontFile.readAsBytesSync());
+      final Font arialFont = Font.parse(fontFile.readAsBytesSync());
       final TextPathResult baseResult = arialFont.generateGlyphPaths(
         'e',
         fontSize: 24.0,
@@ -118,16 +118,13 @@ void main() {
     test('font with GPOS table parses without throwing', () {
       final File fontFile = File(arialPath);
       if (!fontFile.existsSync()) return;
-      expect(
-        () => FontParser.parse(fontFile.readAsBytesSync()),
-        returnsNormally,
-      );
+      expect(() => Font.parse(fontFile.readAsBytesSync()), returnsNormally);
     });
 
     test('generateGlyphPaths with kerning=true produces non-empty output', () {
       final File fontFile = File(arialPath);
       if (!fontFile.existsSync()) return;
-      final FontParser arialFont = FontParser.parse(fontFile.readAsBytesSync());
+      final Font arialFont = Font.parse(fontFile.readAsBytesSync());
       final TextPathResult result = arialFont.generateGlyphPaths(
         'AV',
         fontSize: 24.0,
@@ -138,7 +135,7 @@ void main() {
     test('generateGlyphPaths with kerning=true completes without throwing', () {
       final File fontFile = File(arialPath);
       if (!fontFile.existsSync()) return;
-      final FontParser arialFont = FontParser.parse(fontFile.readAsBytesSync());
+      final Font arialFont = Font.parse(fontFile.readAsBytesSync());
       // Verify that kerning flag does not cause exceptions regardless of pair coverage.
       expect(
         () => arialFont.generateGlyphPaths('Hello World', fontSize: 24.0),

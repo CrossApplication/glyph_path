@@ -23,17 +23,17 @@ Uint8List _buildFontWithOneTableEntry({
 }
 
 void main() {
-  group('FontParser.parse – minimum size validation', () {
+  group('Font.parse – minimum size validation', () {
     test('empty byte array throws FontParseException', () {
       expect(
-        () => FontParser.parse(Uint8List(0)),
+        () => Font.parse(Uint8List(0)),
         throwsA(isA<FontParseException>()),
       );
     });
 
     test('11-byte array throws FontParseException', () {
       expect(
-        () => FontParser.parse(Uint8List(11)),
+        () => Font.parse(Uint8List(11)),
         throwsA(isA<FontParseException>()),
       );
     });
@@ -42,11 +42,11 @@ void main() {
       final Uint8List bytes = File(
         'test/fixtures/NotoSans-Regular.ttf',
       ).readAsBytesSync();
-      expect(() => FontParser.parse(bytes), returnsNormally);
+      expect(() => Font.parse(bytes), returnsNormally);
     });
   });
 
-  group('FontParser.parse – magic number validation', () {
+  group('Font.parse – magic number validation', () {
     test('TrueType signature 0x00010000 is accepted', () {
       // A font with valid TTF magic but then only zeros will throw later for
       // missing tables, not for invalid magic.
@@ -54,7 +54,7 @@ void main() {
       ByteData.sublistView(bytes).setUint32(0, 0x00010000, Endian.big);
       // numTables = 0 → throws FontParseException (not for magic number)
       expect(
-        () => FontParser.parse(bytes),
+        () => Font.parse(bytes),
         throwsA(
           isA<FontParseException>().having(
             (FontParseException e) => e.message,
@@ -69,7 +69,7 @@ void main() {
       final Uint8List bytes = Uint8List(12);
       ByteData.sublistView(bytes).setUint32(0, 0x4F54544F, Endian.big);
       expect(
-        () => FontParser.parse(bytes),
+        () => Font.parse(bytes),
         throwsA(
           isA<FontParseException>().having(
             (FontParseException e) => e.message,
@@ -83,7 +83,7 @@ void main() {
     test('invalid signature 0xFFFFFFFF throws FontParseException', () {
       final Uint8List bytes = Uint8List(12);
       ByteData.sublistView(bytes).setUint32(0, 0xFFFFFFFF, Endian.big);
-      expect(() => FontParser.parse(bytes), throwsA(isA<FontParseException>()));
+      expect(() => Font.parse(bytes), throwsA(isA<FontParseException>()));
     });
 
     test('PNG signature is rejected with FontParseException', () {
@@ -102,11 +102,11 @@ void main() {
         0,
         0,
       ]);
-      expect(() => FontParser.parse(bytes), throwsA(isA<FontParseException>()));
+      expect(() => Font.parse(bytes), throwsA(isA<FontParseException>()));
     });
   });
 
-  group('FontParser.parse – numTables validation', () {
+  group('Font.parse – numTables validation', () {
     test(
       'numTables exceeding ResourceLimits.maxTables throws FontParseException',
       () {
@@ -114,10 +114,7 @@ void main() {
         ByteData.sublistView(bytes)
           ..setUint32(0, 0x00010000, Endian.big)
           ..setUint16(4, ResourceLimits.maxTables + 1, Endian.big);
-        expect(
-          () => FontParser.parse(bytes),
-          throwsA(isA<FontParseException>()),
-        );
+        expect(() => Font.parse(bytes), throwsA(isA<FontParseException>()));
       },
     );
 
@@ -126,24 +123,24 @@ void main() {
       ByteData.sublistView(bytes)
         ..setUint32(0, 0x00010000, Endian.big)
         ..setUint16(4, 0, Endian.big);
-      expect(() => FontParser.parse(bytes), throwsA(isA<FontParseException>()));
+      expect(() => Font.parse(bytes), throwsA(isA<FontParseException>()));
     });
 
     test('valid font with 15 tables continues parsing normally', () {
       final Uint8List bytes = File(
         'test/fixtures/NotoSans-Regular.ttf',
       ).readAsBytesSync();
-      expect(() => FontParser.parse(bytes), returnsNormally);
+      expect(() => Font.parse(bytes), returnsNormally);
     });
   });
 
-  group('FontParser.parse – table entry bounds validation', () {
+  group('Font.parse – table entry bounds validation', () {
     test(
       'table entry offset alone exceeding buffer throws FontParseException',
       () {
         // offset=100 > buffer length 28 → should reject immediately
         expect(
-          () => FontParser.parse(
+          () => Font.parse(
             _buildFontWithOneTableEntry(tableOffset: 100, tableLength: 0),
           ),
           throwsA(isA<FontParseException>()),
@@ -156,7 +153,7 @@ void main() {
       () {
         // offset=20, length=20 → 40 > 28
         expect(
-          () => FontParser.parse(
+          () => Font.parse(
             _buildFontWithOneTableEntry(tableOffset: 20, tableLength: 20),
           ),
           throwsA(isA<FontParseException>()),
@@ -169,7 +166,7 @@ void main() {
       () {
         // 0x80000000 = 2^31, way beyond any real buffer
         expect(
-          () => FontParser.parse(
+          () => Font.parse(
             _buildFontWithOneTableEntry(
               tableOffset: 0x80000000,
               tableLength: 0,
@@ -184,7 +181,7 @@ void main() {
       final Uint8List bytes = File(
         'test/fixtures/NotoSans-Regular.ttf',
       ).readAsBytesSync();
-      expect(() => FontParser.parse(bytes), returnsNormally);
+      expect(() => Font.parse(bytes), returnsNormally);
     });
   });
 }
