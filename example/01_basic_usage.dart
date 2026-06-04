@@ -21,7 +21,7 @@ void main(List<String> args) {
     exit(1);
   }
 
-  final FontParser font = FontParser.parse(fontFile.readAsBytesSync());
+  final Font font = Font.parse(fontFile.readAsBytesSync());
 
   // --- generateGlyphPaths: iterate PathCommand subtypes ---
   final TextPathResult result = font.generateGlyphPaths(
@@ -51,6 +51,8 @@ void main(List<String> args) {
   stdout.writeln('  descender      : ${result.descender}');
 
   // --- measureText: advance width without generating paths ---
-  final double advance = font.measureText(_text, fontSize: _fontSize);
-  stdout.writeln('\nmeasureText("$_text", fontSize: $_fontSize) → $advance');
+  final TextMeasurement advance = font.measureText(_text, fontSize: _fontSize);
+  stdout.writeln(
+    '\nmeasureText("$_text", fontSize: $_fontSize) → ${advance.width}',
+  );
 }
