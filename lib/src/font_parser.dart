@@ -570,18 +570,19 @@ class Font {
         'must be finite and positive',
       );
     }
+    final double scale = fontSize != null
+        ? fontSize / _head.unitsPerEm.toDouble()
+        : 1.0;
+
     if (text.isEmpty) {
       return TextPathResult(
         glyphs: const <GlyphPathResult>[],
         unitsPerEm: _head.unitsPerEm.toDouble(),
         ascender: _hhea.ascender.toDouble(),
         descender: _hhea.descender.toDouble(),
+        scale: scale,
       );
     }
-
-    final double scale = fontSize != null
-        ? fontSize / _head.unitsPerEm.toDouble()
-        : 1.0;
     final List<GlyphPathResult> results = <GlyphPathResult>[];
     double cursorX = 0.0;
 
@@ -656,6 +657,7 @@ class Font {
       unitsPerEm: _head.unitsPerEm.toDouble(),
       ascender: _hhea.ascender.toDouble(),
       descender: _hhea.descender.toDouble(),
+      scale: scale,
     );
   }
 
