@@ -2,6 +2,7 @@
 import 'dart:typed_data';
 
 import 'package:cacherine/cacherine.dart';
+import 'package:meta/meta.dart';
 
 import 'binary_reader.dart';
 import 'font_header.dart';
@@ -94,28 +95,36 @@ class Font {
   int _debugShapeCacheHitCount = 0;
 
   /// Number of times `_applyScaleOffset` has been called since the last reset.
+  @visibleForTesting
   int get debugScaleOffsetCallCount => _debugScaleOffsetCallCount;
 
   /// Resets [debugScaleOffsetCallCount] to zero.
+  @visibleForTesting
   void resetDebugScaleOffsetCallCount() => _debugScaleOffsetCallCount = 0;
 
   /// Number of shape cache hits since this instance was created (or since the last reset).
+  @visibleForTesting
   int get debugShapeCacheHitCount => _debugShapeCacheHitCount;
 
   /// Resets [debugShapeCacheHitCount] to zero.
+  @visibleForTesting
   void resetDebugShapeCacheHitCount() => _debugShapeCacheHitCount = 0;
 
   /// Number of entries currently in the glyph outline cache.
+  @visibleForTesting
   int get debugGlyphCacheSize => _glyphCache.getKeys().length;
 
   /// Whether [glyphId] has an entry in the glyph outline cache (does not affect LRU order).
+  @visibleForTesting
   bool debugGlyphCacheContains(int glyphId) =>
       _glyphCache.getKeys().contains(glyphId);
 
   /// Total number of entries currently in the shape cache.
+  @visibleForTesting
   int get debugShapeCacheTotalSize => _shapeCache.getKeys().length;
 
   /// The capacity limit configured for all internal caches.
+  @visibleForTesting
   int get debugMaxCacheSize => _glyphCache.maxSize;
 
   // TrueType outline data (null for CFF fonts)
