@@ -21,6 +21,7 @@ TextPathResult _makeResult(List<PathCommand> commands) {
     unitsPerEm: 1000,
     ascender: 800,
     descender: -200,
+    scale: 1.0,
   );
 }
 

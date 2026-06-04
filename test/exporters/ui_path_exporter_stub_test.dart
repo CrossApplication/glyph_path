@@ -11,6 +11,7 @@ void main() {
         unitsPerEm: 1000,
         ascender: 800,
         descender: -200,
+        scale: 1.0,
       );
     });
 

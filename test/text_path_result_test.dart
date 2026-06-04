@@ -332,5 +332,54 @@ void main() {
       expect(result.commands, isEmpty);
       expect(identical(result.commands, result.commands), isTrue);
     });
+
+    // --- scale field ---
+
+    test('scale equals fontSize divided by unitsPerEm', () {
+      const double fontSize = 64.0;
+      final TextPathResult result = font.generateGlyphPaths(
+        'A',
+        fontSize: fontSize,
+      );
+      expect(result.scale, closeTo(fontSize / font.unitsPerEm, 1e-9));
+    });
+
+    test('scale is 1.0 in design-unit mode (fontSize: null)', () {
+      final TextPathResult result = font.generateGlyphPaths(
+        'A',
+        fontSize: null,
+      );
+      expect(result.scale, closeTo(1.0, 1e-9));
+    });
+
+    test('scaledAscender equals ascender * scale', () {
+      final TextPathResult result = font.generateGlyphPaths(
+        'A',
+        fontSize: 64.0,
+      );
+      expect(
+        result.scaledAscender,
+        closeTo(result.ascender * result.scale, 1e-9),
+      );
+    });
+
+    test('scaledDescender equals descender * scale', () {
+      final TextPathResult result = font.generateGlyphPaths(
+        'A',
+        fontSize: 64.0,
+      );
+      expect(
+        result.scaledDescender,
+        closeTo(result.descender * result.scale, 1e-9),
+      );
+    });
+
+    test('scaledAscender equals ascender in design-unit mode', () {
+      final TextPathResult result = font.generateGlyphPaths(
+        'A',
+        fontSize: null,
+      );
+      expect(result.scaledAscender, closeTo(result.ascender, 1e-9));
+    });
   });
 }
