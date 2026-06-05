@@ -371,6 +371,15 @@ List<List<int>> _readIndexEntries(BinaryReader reader) {
     (_) => _readOffset(reader, offSize),
   );
 
+  for (int i = 0; i <= count; i++) {
+    if (offsets[i] < 1) {
+      throw FontParseException(
+        'CFF INDEX offset[$i] is ${offsets[i]} '
+        '(must be >= 1; CFF offsets are 1-based)',
+      );
+    }
+  }
+
   final int dataStart = reader.position;
   final List<List<int>> entries = <List<int>>[];
   for (int i = 0; i < count; i++) {

@@ -258,4 +258,43 @@ void main() {
       },
     );
   });
+
+  group('CFF INDEX 1-based offset validation', () {
+    test('offsets[0] = 0 throws FontParseException (not RangeError)', () {
+      // CFF header + Name INDEX(empty) + Top DICT with offsets[0]=0 (1-based violation)
+      final Uint8List bytes = Uint8List.fromList(<int>[
+        1, 0, 4, 1, // CFF header
+        0, 0, // Name INDEX count=0
+        0, 1, // Top DICT count=1
+        1, // offSize=1
+        0, 2, // offsets=[0, 2] — offsets[0]=0 is the 1-based violation
+      ]);
+      expect(
+        () => parseCff(BinaryReader(bytes)),
+        throwsA(isA<FontParseException>()),
+      );
+    });
+
+    test(
+      'offsets[1] = 0 (middle entry) throws FontParseException (not RangeError)',
+      () {
+        // Top DICT with count=2 and offsets=[1, 0, 3] — offsets[1]=0 is a violation
+        final Uint8List bytes = Uint8List.fromList(<int>[
+          1, 0, 4, 1, // CFF header
+          0, 0, // Name INDEX count=0
+          0, 2, // Top DICT count=2
+          1, // offSize=1
+          1, 0, 3, // offsets=[1, 0, 3] — offsets[1]=0 is the violation
+        ]);
+        expect(
+          () => parseCff(BinaryReader(bytes)),
+          throwsA(isA<FontParseException>()),
+        );
+      },
+    );
+
+    test('all offsets >= 1 parses successfully', () {
+      expect(() => parseCff(BinaryReader(_validCffOffSize1)), returnsNormally);
+    });
+  });
 }
