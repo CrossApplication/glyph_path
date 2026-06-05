@@ -300,8 +300,7 @@ abstract class Font {
 
   /// Whether [glyphId] has an entry in the glyph outline cache (does not affect LRU order).
   @visibleForTesting
-  bool debugGlyphCacheContains(int glyphId) =>
-      _glyphCache.getKeys().contains(glyphId);
+  bool debugGlyphCacheContains(int glyphId) => _glyphCache.containsKey(glyphId);
 
   /// Total number of entries currently in the shape cache.
   @visibleForTesting
