@@ -638,10 +638,11 @@ class TextPathResult {
   TextPathResult({
     required this.glyphs,
     required this.unitsPerEm,
-    required this.ascender,
-    required this.descender,
+    required double ascender,
+    required double descender,
     required this.scale,
-  });
+  }) : ascender = ascender * scale,
+       descender = descender * scale;
 
   /// Per-glyph path data in visual left-to-right order.
   ///
@@ -652,28 +653,19 @@ class TextPathResult {
   /// Design units per em square, used to scale coordinates to pixel sizes.
   final double unitsPerEm;
 
-  /// Typographic ascender height in design units.
-  final double ascender;
-
-  /// Typographic descender depth in design units (typically negative).
-  final double descender;
-
-  /// Scale factor applied to path command coordinates: `fontSize / unitsPerEm`.
-  ///
-  /// When [Font.generateGlyphPaths] is called with `fontSize: null`
-  /// (design-unit mode), [scale] is `1.0` and [scaledAscender] equals
-  /// [ascender] in design units.
-  final double scale;
-
   /// Typographic ascender height in the same pixel coordinate space as path commands.
   ///
-  /// Equals `ascender * scale`.
-  double get scaledAscender => ascender * scale;
+  /// Equals `font.ascender * scale`. Use `ascender / scale` to recover the
+  /// design-unit value.
+  final double ascender;
 
   /// Typographic descender depth in the same pixel coordinate space as path commands.
   ///
-  /// Equals `descender * scale`. Typically negative.
-  double get scaledDescender => descender * scale;
+  /// Equals `font.descender * scale`. Typically negative.
+  final double descender;
+
+  /// Scale factor applied to path command coordinates: `fontSize / unitsPerEm`.
+  final double scale;
 
   /// All path commands for the full text string in a single coordinate space.
   ///

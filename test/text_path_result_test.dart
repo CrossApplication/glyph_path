@@ -263,29 +263,26 @@ void main() {
       expect(result.unitsPerEm, closeTo(font.unitsPerEm, 1e-9));
     });
 
-    test('ascender is present on the result', () {
+    test('ascender is pixel-scaled (equals font.ascender * scale)', () {
       final TextPathResult result = font.generateGlyphPaths(
         'A',
         fontSize: 24.0,
       );
-      expect(result.ascender, closeTo(font.ascender, 1e-9));
+      expect(result.ascender, closeTo(font.ascender * result.scale, 1e-9));
     });
 
-    test('descender is present on the result', () {
+    test('descender is pixel-scaled (equals font.descender * scale)', () {
       final TextPathResult result = font.generateGlyphPaths(
         'A',
         fontSize: 24.0,
       );
-      expect(result.descender, closeTo(font.descender, 1e-9));
+      expect(result.descender, closeTo(font.descender * result.scale, 1e-9));
     });
 
     // --- fontSize semantics ---
 
-    test('fontSize: null yields design-unit positionX', () {
-      final TextPathResult result = font.generateGlyphPaths(
-        'A',
-        fontSize: null,
-      );
+    test('generateRawGlyphPaths yields design-unit positionX', () {
+      final TextPathResult result = font.generateRawGlyphPaths('A');
       expect(result.glyphs.first.positionX, closeTo(0.0, 1e-9));
     });
 
@@ -344,42 +341,40 @@ void main() {
       expect(result.scale, closeTo(fontSize / font.unitsPerEm, 1e-9));
     });
 
-    test('scale is 1.0 in design-unit mode (fontSize: null)', () {
-      final TextPathResult result = font.generateGlyphPaths(
-        'A',
-        fontSize: null,
-      );
+    test('scale is 1.0 in design-unit mode (generateRawGlyphPaths)', () {
+      final TextPathResult result = font.generateRawGlyphPaths('A');
       expect(result.scale, closeTo(1.0, 1e-9));
     });
 
-    test('scaledAscender equals ascender * scale', () {
-      final TextPathResult result = font.generateGlyphPaths(
-        'A',
-        fontSize: 64.0,
-      );
-      expect(
-        result.scaledAscender,
-        closeTo(result.ascender * result.scale, 1e-9),
-      );
-    });
+    test(
+      'ascender holds pixel-scaled value (ascender / scale == design units)',
+      () {
+        final TextPathResult result = font.generateGlyphPaths(
+          'A',
+          fontSize: 64.0,
+        );
+        expect(result.ascender / result.scale, closeTo(font.ascender, 1e-9));
+      },
+    );
 
-    test('scaledDescender equals descender * scale', () {
-      final TextPathResult result = font.generateGlyphPaths(
-        'A',
-        fontSize: 64.0,
-      );
-      expect(
-        result.scaledDescender,
-        closeTo(result.descender * result.scale, 1e-9),
-      );
-    });
+    test(
+      'descender holds pixel-scaled value (descender / scale == design units)',
+      () {
+        final TextPathResult result = font.generateGlyphPaths(
+          'A',
+          fontSize: 64.0,
+        );
+        expect(result.descender / result.scale, closeTo(font.descender, 1e-9));
+      },
+    );
 
-    test('scaledAscender equals ascender in design-unit mode', () {
-      final TextPathResult result = font.generateGlyphPaths(
-        'A',
-        fontSize: null,
-      );
-      expect(result.scaledAscender, closeTo(result.ascender, 1e-9));
-    });
+    test(
+      'ascender equals design-unit value when scale is 1.0 (generateRawGlyphPaths)',
+      () {
+        final TextPathResult result = font.generateRawGlyphPaths('A');
+        expect(result.scale, closeTo(1.0, 1e-9));
+        expect(result.ascender, closeTo(font.ascender, 1e-9));
+      },
+    );
   });
 }
