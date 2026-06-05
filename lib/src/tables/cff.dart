@@ -917,109 +917,66 @@ void _interpretCs(
 
       case 27: // hhcurveto
         // dy1? dx1 dx2 dy2 dx3  (repeating)
+        // dy1 applies only to the first group; subsequent groups use dy1=0.
         final bool hasLeadingDy = (stack.length - si) % 4 != 0;
-        if (hasLeadingDy) {
-          // First group: dy1 dx1 dx2 dy2 dx3
-          final double dy1 = stack[si++];
-          while (stack.length - si >= 4) {
-            final double dx1 = stack[si++];
-            final double dx2 = stack[si++];
-            final double dy2 = stack[si++];
-            final double dx3 = stack[si++];
-            final double c1x = state.x + dx1;
-            final double c1y = state.y + dy1;
-            final double c2x = c1x + dx2;
-            final double c2y = c1y + dy2;
-            state.x = c2x + dx3;
-            state.y = c2y;
-            out.add(
-              CubicTo(
-                offsetX + c1x * scale,
-                c1y * scale,
-                offsetX + c2x * scale,
-                c2y * scale,
-                offsetX + state.x * scale,
-                state.y * scale,
-              ),
-            );
-          }
-        } else {
-          while (stack.length - si >= 4) {
-            final double dx1 = stack[si++];
-            final double dx2 = stack[si++];
-            final double dy2 = stack[si++];
-            final double dx3 = stack[si++];
-            final double c1x = state.x + dx1;
-            final double c1y = state.y;
-            final double c2x = c1x + dx2;
-            final double c2y = c1y + dy2;
-            state.x = c2x + dx3;
-            state.y = c2y;
-            out.add(
-              CubicTo(
-                offsetX + c1x * scale,
-                c1y * scale,
-                offsetX + c2x * scale,
-                c2y * scale,
-                offsetX + state.x * scale,
-                state.y * scale,
-              ),
-            );
-          }
+        final double dy1Leading = hasLeadingDy ? stack[si++] : 0.0;
+        bool isFirstHh = true;
+        while (stack.length - si >= 4) {
+          final double dy1 = isFirstHh ? dy1Leading : 0.0;
+          isFirstHh = false;
+          final double dx1 = stack[si++];
+          final double dx2 = stack[si++];
+          final double dy2 = stack[si++];
+          final double dx3 = stack[si++];
+          final double c1x = state.x + dx1;
+          final double c1y = state.y + dy1;
+          final double c2x = c1x + dx2;
+          final double c2y = c1y + dy2;
+          state.x = c2x + dx3;
+          state.y = c2y;
+          out.add(
+            CubicTo(
+              offsetX + c1x * scale,
+              c1y * scale,
+              offsetX + c2x * scale,
+              c2y * scale,
+              offsetX + state.x * scale,
+              state.y * scale,
+            ),
+          );
         }
         stack.clear();
         si = 0;
 
       case 26: // vvcurveto
         // dx1? dy1 dx2 dy2 dy3  (repeating)
+        // dx1 applies only to the first group; subsequent groups use dx1=0.
         final bool hasLeadingDx = (stack.length - si) % 4 != 0;
-        if (hasLeadingDx) {
-          final double dx1 = stack[si++];
-          if (stack.length - si >= 4) {
-            final double dy1 = stack[si++];
-            final double dx2 = stack[si++];
-            final double dy2 = stack[si++];
-            final double dy3 = stack[si++];
-            final double c1x = state.x + dx1;
-            final double c1y = state.y + dy1;
-            final double c2x = c1x + dx2;
-            final double c2y = c1y + dy2;
-            state.x = c2x;
-            state.y = c2y + dy3;
-            out.add(
-              CubicTo(
-                offsetX + c1x * scale,
-                c1y * scale,
-                offsetX + c2x * scale,
-                c2y * scale,
-                offsetX + state.x * scale,
-                state.y * scale,
-              ),
-            );
-          }
-        } else {
-          while (stack.length - si >= 4) {
-            final double dy1 = stack[si++];
-            final double dx2 = stack[si++];
-            final double dy2 = stack[si++];
-            final double dy3 = stack[si++];
-            final double c1x = state.x;
-            final double c1y = state.y + dy1;
-            final double c2x = c1x + dx2;
-            final double c2y = c1y + dy2;
-            state.x = c2x;
-            state.y = c2y + dy3;
-            out.add(
-              CubicTo(
-                offsetX + c1x * scale,
-                c1y * scale,
-                offsetX + c2x * scale,
-                c2y * scale,
-                offsetX + state.x * scale,
-                state.y * scale,
-              ),
-            );
-          }
+        final double dx1Leading = hasLeadingDx ? stack[si++] : 0.0;
+        bool isFirstVv = true;
+        while (stack.length - si >= 4) {
+          final double dx1 = isFirstVv ? dx1Leading : 0.0;
+          isFirstVv = false;
+          final double dy1 = stack[si++];
+          final double dx2 = stack[si++];
+          final double dy2 = stack[si++];
+          final double dy3 = stack[si++];
+          final double c1x = state.x + dx1;
+          final double c1y = state.y + dy1;
+          final double c2x = c1x + dx2;
+          final double c2y = c1y + dy2;
+          state.x = c2x;
+          state.y = c2y + dy3;
+          out.add(
+            CubicTo(
+              offsetX + c1x * scale,
+              c1y * scale,
+              offsetX + c2x * scale,
+              c2y * scale,
+              offsetX + state.x * scale,
+              state.y * scale,
+            ),
+          );
         }
         stack.clear();
         si = 0;

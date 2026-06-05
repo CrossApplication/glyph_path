@@ -1,11 +1,13 @@
 /// Tests for CFF table parsing.
 ///
-/// Covers CFF INDEX offSize validation and FDSelect format 3 sentinel validation.
+/// Covers CFF INDEX offSize validation, FDSelect format 3 sentinel validation,
+/// and interpretCharstring operator correctness.
 import 'dart:typed_data';
 
 import 'package:test/test.dart';
 import 'package:glyph_path/src/binary_reader.dart';
 import 'package:glyph_path/src/font_header.dart';
+import 'package:glyph_path/src/path_commands.dart';
 import 'package:glyph_path/src/tables/cff.dart';
 
 // ---------------------------------------------------------------------------
@@ -297,4 +299,172 @@ void main() {
       expect(() => parseCff(BinaryReader(_validCffOffSize1)), returnsNormally);
     });
   });
+
+  // -------------------------------------------------------------------------
+  // interpretCharstring operator tests
+  // -------------------------------------------------------------------------
+
+  group('vvcurveto (opcode 26)', () {
+    test('single group with leading dx1', () {
+      // Stack: [dx1=5, dy1=10, dx2=3, dy2=4, dy3=8]
+      // c1=(5,10), c2=(8,14), end=(8,22)
+      final List<int> cs = <int>[
+        _csEnc(5),
+        _csEnc(10),
+        _csEnc(3),
+        _csEnc(4),
+        _csEnc(8),
+        26,
+        14,
+      ];
+      final List<CubicTo> cmds = _csRun(cs).whereType<CubicTo>().toList();
+      expect(cmds.length, 1);
+      expect(cmds[0].control1X, closeTo(5.0, 0.001));
+      expect(cmds[0].control1Y, closeTo(10.0, 0.001));
+      expect(cmds[0].x, closeTo(8.0, 0.001));
+      expect(cmds[0].y, closeTo(22.0, 0.001));
+    });
+
+    test('multi-group without leading dx1', () {
+      // Stack: [dy1=10, dx2=3, dy2=4, dy3=8,  dy1=10, dx2=3, dy2=4, dy3=8]
+      // Group 1: c1=(0,10), c2=(3,14), end=(3,22)
+      // Group 2: c1=(3,32), c2=(6,36), end=(6,44)
+      final List<int> cs = <int>[
+        _csEnc(10),
+        _csEnc(3),
+        _csEnc(4),
+        _csEnc(8),
+        _csEnc(10),
+        _csEnc(3),
+        _csEnc(4),
+        _csEnc(8),
+        26,
+        14,
+      ];
+      final List<CubicTo> cmds = _csRun(cs).whereType<CubicTo>().toList();
+      expect(cmds.length, 2);
+      expect(cmds[0].control1X, closeTo(0.0, 0.001));
+      expect(cmds[0].control1Y, closeTo(10.0, 0.001));
+      expect(cmds[0].x, closeTo(3.0, 0.001));
+      expect(cmds[0].y, closeTo(22.0, 0.001));
+      expect(cmds[1].control1X, closeTo(3.0, 0.001));
+      expect(cmds[1].control1Y, closeTo(32.0, 0.001));
+      expect(cmds[1].x, closeTo(6.0, 0.001));
+      expect(cmds[1].y, closeTo(44.0, 0.001));
+    });
+
+    test('multi-group with leading dx1: both groups are emitted', () {
+      // Stack: [dx1=5, dy1=10, dx2=3, dy2=4, dy3=8,  dy1=10, dx2=3, dy2=4, dy3=8]
+      // Bug: only 1 CubicTo produced (if instead of while). Fix: 2 CubicTo.
+      final List<int> cs = <int>[
+        _csEnc(5), // dx1
+        _csEnc(10), _csEnc(3), _csEnc(4), _csEnc(8), // group 1
+        _csEnc(10), _csEnc(3), _csEnc(4), _csEnc(8), // group 2
+        26, 14, // vvcurveto, endchar
+      ];
+      final List<CubicTo> cmds = _csRun(cs).whereType<CubicTo>().toList();
+      expect(cmds.length, 2);
+      // Group 1: start (0,0), c1=(5,10), c2=(8,14), end=(8,22)
+      expect(cmds[0].control1X, closeTo(5.0, 0.001));
+      expect(cmds[0].control1Y, closeTo(10.0, 0.001));
+      expect(cmds[0].control2X, closeTo(8.0, 0.001));
+      expect(cmds[0].control2Y, closeTo(14.0, 0.001));
+      expect(cmds[0].x, closeTo(8.0, 0.001));
+      expect(cmds[0].y, closeTo(22.0, 0.001));
+      // Group 2: start (8,22), dx1 must be 0 → c1x stays at 8
+      expect(cmds[1].control1X, closeTo(8.0, 0.001));
+      expect(cmds[1].control1Y, closeTo(32.0, 0.001));
+      expect(cmds[1].control2X, closeTo(11.0, 0.001));
+      expect(cmds[1].control2Y, closeTo(36.0, 0.001));
+      expect(cmds[1].x, closeTo(11.0, 0.001));
+      expect(cmds[1].y, closeTo(44.0, 0.001));
+    });
+  });
+
+  group('hhcurveto (opcode 27)', () {
+    test('single group with leading dy1', () {
+      // Stack: [dy1=2, dx1=10, dx2=3, dy2=4, dx3=8]
+      // c1=(10,2), c2=(13,6), end=(21,6)
+      final List<int> cs = <int>[
+        _csEnc(2),
+        _csEnc(10),
+        _csEnc(3),
+        _csEnc(4),
+        _csEnc(8),
+        27,
+        14,
+      ];
+      final List<CubicTo> cmds = _csRun(cs).whereType<CubicTo>().toList();
+      expect(cmds.length, 1);
+      expect(cmds[0].control1X, closeTo(10.0, 0.001));
+      expect(cmds[0].control1Y, closeTo(2.0, 0.001));
+      expect(cmds[0].x, closeTo(21.0, 0.001));
+      expect(cmds[0].y, closeTo(6.0, 0.001));
+    });
+
+    test('multi-group without leading dy1', () {
+      // Stack: [dx1=10, dx2=3, dy2=4, dx3=8,  dx1=10, dx2=3, dy2=4, dx3=8]
+      // Group 1: c1=(10,0), c2=(13,4), end=(21,4)
+      // Group 2: c1=(31,4), c2=(34,8), end=(42,8)
+      final List<int> cs = <int>[
+        _csEnc(10),
+        _csEnc(3),
+        _csEnc(4),
+        _csEnc(8),
+        _csEnc(10),
+        _csEnc(3),
+        _csEnc(4),
+        _csEnc(8),
+        27,
+        14,
+      ];
+      final List<CubicTo> cmds = _csRun(cs).whereType<CubicTo>().toList();
+      expect(cmds.length, 2);
+      expect(cmds[0].control1X, closeTo(10.0, 0.001));
+      expect(cmds[0].control1Y, closeTo(0.0, 0.001));
+      expect(cmds[0].x, closeTo(21.0, 0.001));
+      expect(cmds[0].y, closeTo(4.0, 0.001));
+      expect(cmds[1].control1X, closeTo(31.0, 0.001));
+      expect(cmds[1].control1Y, closeTo(4.0, 0.001));
+      expect(cmds[1].x, closeTo(42.0, 0.001));
+      expect(cmds[1].y, closeTo(8.0, 0.001));
+    });
+
+    test('multi-group with leading dy1: dy1 applies only to first group', () {
+      // Stack: [dy1=2, dx1=10, dx2=3, dy2=4, dx3=8,  dx1=10, dx2=3, dy2=4, dx3=8]
+      // Group 1: c1y = 0+2=2, Group 2: c1y = 6+0=6 (not 6+2=8)
+      final List<int> cs = <int>[
+        _csEnc(2), // dy1
+        _csEnc(10), _csEnc(3), _csEnc(4), _csEnc(8), // group 1
+        _csEnc(10), _csEnc(3), _csEnc(4), _csEnc(8), // group 2
+        27, 14, // hhcurveto, endchar
+      ];
+      final List<CubicTo> cmds = _csRun(cs).whereType<CubicTo>().toList();
+      expect(cmds.length, 2);
+      // Group 1: start (0,0), c1=(10,2), c2=(13,6), end=(21,6)
+      expect(cmds[0].control1X, closeTo(10.0, 0.001));
+      expect(cmds[0].control1Y, closeTo(2.0, 0.001));
+      expect(cmds[0].control2X, closeTo(13.0, 0.001));
+      expect(cmds[0].control2Y, closeTo(6.0, 0.001));
+      expect(cmds[0].x, closeTo(21.0, 0.001));
+      expect(cmds[0].y, closeTo(6.0, 0.001));
+      // Group 2: start (21,6), dy1 must be 0 → c1y stays at 6
+      expect(cmds[1].control1X, closeTo(31.0, 0.001));
+      expect(cmds[1].control1Y, closeTo(6.0, 0.001));
+      expect(cmds[1].control2X, closeTo(34.0, 0.001));
+      expect(cmds[1].control2Y, closeTo(10.0, 0.001));
+      expect(cmds[1].x, closeTo(42.0, 0.001));
+      expect(cmds[1].y, closeTo(10.0, 0.001));
+    });
+  });
 }
+
+// ---------------------------------------------------------------------------
+// Helpers for interpretCharstring tests
+// ---------------------------------------------------------------------------
+
+// Encode integer n (range -107..107) as a single Type 2 charstring byte.
+int _csEnc(int n) => n + 139;
+
+// Run a charstring at scale=1.0, offsetX=0.0 and return the commands.
+List<PathCommand> _csRun(List<int> cs) => interpretCharstring(cs, 1.0, 0.0);
