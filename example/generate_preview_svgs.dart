@@ -19,8 +19,8 @@ void main() {
 
   Directory('doc').createSync(recursive: true);
 
-  final FontParser font = FontParser.parse(fontFile.readAsBytesSync());
-  final FontParser cjkFont = FontParser.parse(cjkFontFile.readAsBytesSync());
+  final Font font = Font.parse(fontFile.readAsBytesSync());
+  final Font cjkFont = Font.parse(cjkFontFile.readAsBytesSync());
   final TextLayout engine = TextLayout(font);
 
   // preview_latin.svg — basic Latin text path

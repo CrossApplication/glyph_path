@@ -28,7 +28,7 @@ void main(List<String> args) {
     exit(1);
   }
 
-  final FontParser font = FontParser.parse(fontFile.readAsBytesSync());
+  final Font font = Font.parse(fontFile.readAsBytesSync());
   final TextLayout engine = TextLayout(font);
 
   final TextLayoutResult left = engine.layout(

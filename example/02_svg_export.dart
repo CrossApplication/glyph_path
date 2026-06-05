@@ -20,7 +20,7 @@ void main(List<String> args) {
     stderr.writeln('Error: font not found at ${args[0]}');
     exit(1);
   }
-  final FontParser font = FontParser.parse(latinFont.readAsBytesSync());
+  final Font font = Font.parse(latinFont.readAsBytesSync());
   final TextPathResult latinResult = font.generateGlyphPaths(
     'Hello, World!',
     fontSize: 48.0,
@@ -34,7 +34,7 @@ void main(List<String> args) {
     stderr.writeln('Error: CJK font not found at ${args[1]}');
     exit(1);
   }
-  final FontParser cjkParser = FontParser.parse(cjkFont.readAsBytesSync());
+  final Font cjkParser = Font.parse(cjkFont.readAsBytesSync());
   final TextPathResult cjkResult = cjkParser.generateGlyphPaths(
     '日本語テキスト',
     fontSize: 48.0,

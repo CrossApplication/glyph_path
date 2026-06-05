@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.0.0] - 2026-05-26
+## [1.0.0] - 2026-06-05
 
 ### Added
 
@@ -27,7 +27,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **PDF content stream export** — `TextPathResult.toPdfContentStream()`
 - **JSON export** — `TextPathResult.toJson()`
 - **Flutter `ui.Path` export** — `TextPathResult.toUiPath()` via conditional export; stub provided for Pure Dart environments
-- **3-tier LRU caching** — glyph outline, scaled path, and shape caches backed by `cacherine`; configurable via `maxCacheSize` (default 256)
+- **Dual-cache with independent size controls** — glyph-outline cache (`maxGlyphCacheSize`, default 256) and shape cache (`maxShapeCacheSize`, default 256) backed by `cacherine` with LRU eviction; `Font.parse(maxGlyphCacheSize: N, maxShapeCacheSize: M)`
+- **`Font.generateRawGlyphPaths`** — returns `TextPathResult` with `scale == 1.0` (design-unit coordinates); intended for layout engines and morphing workflows
 - Six runnable examples covering ASCII, CJK, kerning/ligatures, multi-line layout, PDF, and JSON export
 
 ### Security
@@ -45,3 +46,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added `SECURITY.md` with vulnerability reporting instructions and dependency audit record
 
 [1.0.0]: https://github.com/CrossApplication/glyph_path/releases/tag/v1.0.0
+

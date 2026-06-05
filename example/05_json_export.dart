@@ -21,7 +21,7 @@ void main(List<String> args) {
     exit(1);
   }
 
-  final FontParser font = FontParser.parse(fontFile.readAsBytesSync());
+  final Font font = Font.parse(fontFile.readAsBytesSync());
   final TextPathResult result = font.generateGlyphPaths(
     'Path Data',
     fontSize: 48.0,

@@ -30,7 +30,7 @@ class MyApp extends StatelessWidget {
       home: Scaffold(
         backgroundColor: Colors.white,
         body: Center(
-          child: GlyphPathView(
+          child: const GlyphPathView(
             fontAsset: 'assets/fonts/MyFont.ttf',
             text: 'Hello Flutter',
             fontSize: 64.0,
@@ -69,7 +69,7 @@ class _GlyphPathViewState extends State<GlyphPathView> {
   Future<TextPathResult> _loadPath() async {
     final ByteData data = await rootBundle.load(widget.fontAsset);
     final Uint8List bytes = data.buffer.asUint8List();
-    final font = FontParser.parse(bytes);
+    final Font font = Font.parse(bytes);
     return font.generateGlyphPaths(widget.text, fontSize: widget.fontSize);
   }
 

@@ -26,5 +26,6 @@ environment:
 dependencies:
   cacherine: ^2.0.1
   
+  meta: any
 dev_dependencies:
   test: ^1.25.0
