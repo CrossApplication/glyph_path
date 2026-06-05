@@ -222,6 +222,13 @@ List<GsubLookup> _parseLookupList(
           final int ligOffset = ligSetOffset + ligRelOffset;
           final int ligGlyph = reader.readUint16At(ligOffset);
           final int compCount = reader.readUint16At(ligOffset + 2);
+          if (compCount < 1 ||
+              compCount > ResourceLimits.maxLigatureComponentCount) {
+            throw FontParseException(
+              'GSUB ligature compCount $compCount is outside the valid range '
+              '1..${ResourceLimits.maxLigatureComponentCount}',
+            );
+          }
           // compCount includes the first glyph (from coverage), so components
           // are the remaining compCount-1 glyphs.
           final List<int> components = <int>[];

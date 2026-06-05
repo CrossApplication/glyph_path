@@ -1472,4 +1472,31 @@ void main() {
       },
     );
   });
+
+  group('TextLayout – maxInputTextLength guard', () {
+    late TextLayout engine;
+
+    setUpAll(() {
+      final Uint8List bytes = File(
+        'test/fixtures/NotoSans-Regular.ttf',
+      ).readAsBytesSync();
+      engine = TextLayout(Font.parse(bytes));
+    });
+
+    test(
+      'layout throws ArgumentError when text exceeds maxInputTextLength',
+      () {
+        final String overLimit = 'a' * (ResourceLimits.maxInputTextLength + 1);
+        expect(
+          () => engine.layout(overLimit, fontSize: 16.0),
+          throwsA(isA<ArgumentError>()),
+        );
+      },
+    );
+
+    test('layout accepts text at exactly maxInputTextLength', () {
+      final String atLimit = 'a' * ResourceLimits.maxInputTextLength;
+      expect(() => engine.layout(atLimit, fontSize: 16.0), returnsNormally);
+    });
+  });
 }

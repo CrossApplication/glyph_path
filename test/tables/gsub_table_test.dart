@@ -2,6 +2,7 @@ import 'dart:typed_data';
 import 'package:test/test.dart';
 import 'package:glyph_path/src/binary_reader.dart';
 import 'package:glyph_path/src/font_header.dart';
+import 'package:glyph_path/src/resource_limits.dart';
 import 'package:glyph_path/src/tables/gsub_table.dart';
 
 // ---------------------------------------------------------------------------
@@ -473,6 +474,37 @@ void main() {
       expect(result.lookups, isEmpty);
     });
   });
+
+  group('parseGsub – compCount validation', () {
+    test('compCount = 0 throws FontParseException', () {
+      // ligature with compCount=0 is a spec violation (no glyphs at all).
+      // components list has compCount-1 entries, so for compCount=0 we pass
+      // an empty component list but override compCount in the binary to 0.
+      final Uint8List bytes = _buildGsubTableWithCompCount(0);
+      final BinaryReader reader = BinaryReader(bytes);
+      expect(() => parseGsub(reader), throwsA(isA<FontParseException>()));
+    });
+
+    test('compCount > maxLigatureComponentCount throws FontParseException', () {
+      const int overLimit = ResourceLimits.maxLigatureComponentCount + 1;
+      final Uint8List bytes = _buildGsubTableWithCompCount(overLimit);
+      final BinaryReader reader = BinaryReader(bytes);
+      expect(() => parseGsub(reader), throwsA(isA<FontParseException>()));
+    });
+
+    test('compCount = maxLigatureComponentCount parses successfully', () {
+      const int atLimit = ResourceLimits.maxLigatureComponentCount;
+      final Uint8List bytes = _buildGsubTableWithCompCount(atLimit);
+      final BinaryReader reader = BinaryReader(bytes);
+      expect(() => parseGsub(reader), returnsNormally);
+    });
+
+    test('compCount = 1 (first glyph only) parses successfully', () {
+      final Uint8List bytes = _buildGsubTableWithCompCount(1);
+      final BinaryReader reader = BinaryReader(bytes);
+      expect(() => parseGsub(reader), returnsNormally);
+    });
+  });
 }
 
 /// Builds a GSUB table with one feature tagged 'calt' (not 'liga'), so
@@ -577,6 +609,146 @@ Uint8List _buildGsubTableWithNonType4Lookup() {
   v.setUint16(lookupTableOffset, 1, Endian.big); // lookupType = 1 (skipped)
   v.setUint16(lookupTableOffset + 2, 0, Endian.big); // flag
   v.setUint16(lookupTableOffset + 4, 0, Endian.big); // subtableCount = 0
+
+  return bytes;
+}
+
+/// Builds a minimal GSUB table whose single ligature record has [compCount]
+/// written verbatim into the binary `compCount` field.
+///
+/// The Coverage table lists glyph 1 as the first glyph. When [compCount] >= 1
+/// the record declares compCount-1 component glyphs (filled with glyph ID 2).
+/// When [compCount] == 0 the component array is empty but the field still
+/// carries the value 0, which is the spec violation under test.
+Uint8List _buildGsubTableWithCompCount(int compCount) {
+  // Safe component count for building the binary structure: always non-negative.
+  final int safeComponents = compCount > 0 ? compCount - 1 : 0;
+
+  // Ligature record: ligGlyph(2) + compCount(2) + components(2*safeComponents)
+  final int ligRecordSize = 4 + safeComponents * 2;
+
+  // LigatureSet: count(2) + offset(2) + ligRecord
+  final int ligSetSize = 4 + ligRecordSize;
+
+  // Coverage Format 1: format(2) + count(2) + glyph(2) = 6
+  const int coverageSize = 6;
+
+  // Subtable: substFormat(2) + coverageOffset(2) + ligSetCount(2) +
+  //           ligSetOffset(2) + coverageData + ligSetData
+  const int subtableHeaderSize = 8;
+  final int subtableSize = subtableHeaderSize + coverageSize + ligSetSize;
+
+  // LookupTable: type(2) + flag(2) + count(2) + subtableOffset(2) = 8
+  const int lookupSize = 8;
+  // LookupList: count(2) + offset(2) = 4
+  const int lookupListSize = 4;
+  // FeatureTable: featureParams(2) + lookupCount(2) + index(2) = 6
+  const int featureTableSize = 6;
+  // FeatureList: count(2) + tag(4) + offset(2) = 8
+  const int featureListSize = 8;
+  // ScriptList: count(2)
+  const int scriptListSize = 2;
+  // GSUB Header: 10 bytes
+  const int headerSize = 10;
+
+  const int scriptListOffset = headerSize;
+  const int featureListOffset = scriptListOffset + scriptListSize;
+  const int featureTableOffset = featureListOffset + featureListSize;
+  const int lookupListOffset = featureTableOffset + featureTableSize;
+  const int lookupTableOffset = lookupListOffset + lookupListSize;
+  const int subtableOffset = lookupTableOffset + lookupSize;
+  final int totalSize = subtableOffset + subtableSize;
+
+  final Uint8List bytes = Uint8List(totalSize);
+  final ByteData v = ByteData.sublistView(bytes);
+
+  // GSUB header
+  v.setUint16(0, 1, Endian.big); // majorVersion
+  v.setUint16(2, 0, Endian.big); // minorVersion
+  v.setUint16(4, scriptListOffset, Endian.big);
+  v.setUint16(6, featureListOffset, Endian.big);
+  v.setUint16(8, lookupListOffset, Endian.big);
+
+  // ScriptList: 0 scripts
+  v.setUint16(scriptListOffset, 0, Endian.big);
+
+  // FeatureList: 1 'liga' feature
+  v.setUint16(featureListOffset, 1, Endian.big);
+  bytes[featureListOffset + 2] = 0x6c; // 'l'
+  bytes[featureListOffset + 3] = 0x69; // 'i'
+  bytes[featureListOffset + 4] = 0x67; // 'g'
+  bytes[featureListOffset + 5] = 0x61; // 'a'
+  v.setUint16(
+    featureListOffset + 6,
+    featureTableOffset - featureListOffset,
+    Endian.big,
+  );
+
+  // FeatureTable
+  v.setUint16(featureTableOffset, 0, Endian.big); // featureParams
+  v.setUint16(featureTableOffset + 2, 1, Endian.big); // lookupIndexCount
+  v.setUint16(featureTableOffset + 4, 0, Endian.big); // lookupIndex = 0
+
+  // LookupList
+  v.setUint16(lookupListOffset, 1, Endian.big); // lookupCount
+  v.setUint16(
+    lookupListOffset + 2,
+    lookupTableOffset - lookupListOffset,
+    Endian.big,
+  );
+
+  // LookupTable
+  v.setUint16(lookupTableOffset, 4, Endian.big); // lookupType = 4
+  v.setUint16(lookupTableOffset + 2, 0, Endian.big); // flag
+  v.setUint16(lookupTableOffset + 4, 1, Endian.big); // subtableCount
+  v.setUint16(
+    lookupTableOffset + 6,
+    subtableOffset - lookupTableOffset,
+    Endian.big,
+  );
+
+  // Subtable (Ligature Substitution Format 1)
+  const int coverageOffsetInSubtable = subtableHeaderSize;
+  const int ligSetOffsetInSubtable = subtableHeaderSize + coverageSize;
+  v.setUint16(subtableOffset, 1, Endian.big); // substFormat
+  v.setUint16(
+    subtableOffset + 2,
+    coverageOffsetInSubtable,
+    Endian.big,
+  ); // coverageOffset
+  v.setUint16(subtableOffset + 4, 1, Endian.big); // ligSetCount
+  v.setUint16(
+    subtableOffset + 6,
+    ligSetOffsetInSubtable,
+    Endian.big,
+  ); // offset to ligSet
+
+  // Coverage Format 1: glyph 1
+  const int covPos = subtableOffset + coverageOffsetInSubtable;
+  v.setUint16(covPos, 1, Endian.big); // format
+  v.setUint16(covPos + 2, 1, Endian.big); // glyphCount
+  v.setUint16(covPos + 4, 1, Endian.big); // glyphId = 1
+
+  // LigatureSet: 1 ligature record
+  const int lsPos = subtableOffset + ligSetOffsetInSubtable;
+  v.setUint16(lsPos, 1, Endian.big); // ligCount
+  v.setUint16(
+    lsPos + 2,
+    4,
+    Endian.big,
+  ); // offset to ligature record (within ligSet)
+
+  // Ligature record at lsPos + 4
+  const int ligPos = lsPos + 4;
+  v.setUint16(ligPos, 10, Endian.big); // ligGlyph
+  v.setUint16(
+    ligPos + 2,
+    compCount,
+    Endian.big,
+  ); // compCount (the value under test)
+  for (int c = 0; c < safeComponents; c++) {
+    v.setUint16(ligPos + 4 + c * 2, 2, Endian.big); // component glyph IDs
+  }
 
   return bytes;
 }

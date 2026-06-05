@@ -115,4 +115,24 @@ abstract final class ResourceLimits {
   /// [_parseLookupList]; since [parseGsub] is wrapped in [catch (_)], the
   /// exception disables ligatures without propagating to the caller (Non-Fatal).
   static const int maxLigaRules = 10000;
+
+  /// Maximum number of Unicode code units (UTF-16 code units, i.e.
+  /// `String.length`) accepted by the public text-processing API.
+  ///
+  /// Callers that need to render longer strings must split the input into
+  /// chunks of at most this length and call the API once per chunk.
+  /// Exceeding this limit causes [ArgumentError] to be thrown before any
+  /// parsing or glyph-resolution work begins (DoS guard).
+  static const int maxInputTextLength = 4096;
+
+  /// Maximum number of glyphs (including the first glyph) that a single GSUB
+  /// ligature record may declare via its `compCount` field.
+  ///
+  /// CFF spec defines `compCount` as the total number of glyphs in the
+  /// ligature sequence (the first glyph from the coverage table plus the
+  /// remaining component glyphs). A value of `0` is a spec violation; a value
+  /// larger than this limit is rejected as a potential OOM vector.
+  /// Violations throw [FontParseException] inside [parseGsub], which the
+  /// Non-Fatal boundary then swallows (ligatures silently disabled).
+  static const int maxLigatureComponentCount = 16;
 }

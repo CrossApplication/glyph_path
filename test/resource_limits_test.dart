@@ -54,5 +54,13 @@ void main() {
     test('maxCompositeComponents is 64', () {
       expect(ResourceLimits.maxCompositeComponents, equals(64));
     });
+
+    test('maxInputTextLength is 4096', () {
+      expect(ResourceLimits.maxInputTextLength, equals(4096));
+    });
+
+    test('maxLigatureComponentCount is 16', () {
+      expect(ResourceLimits.maxLigatureComponentCount, equals(16));
+    });
   });
 }

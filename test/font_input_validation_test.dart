@@ -184,4 +184,66 @@ void main() {
       expect(() => Font.parse(bytes), returnsNormally);
     });
   });
+
+  group('Font – maxInputTextLength guard', () {
+    late Font font;
+
+    setUpAll(() {
+      final Uint8List bytes = File(
+        'test/fixtures/NotoSans-Regular.ttf',
+      ).readAsBytesSync();
+      font = Font.parse(bytes);
+    });
+
+    final String overLimit = 'a' * (ResourceLimits.maxInputTextLength + 1);
+    final String atLimit = 'a' * ResourceLimits.maxInputTextLength;
+
+    test(
+      'generateGlyphPaths throws ArgumentError when text exceeds maxInputTextLength',
+      () {
+        expect(
+          () => font.generateGlyphPaths(overLimit, fontSize: 16.0),
+          throwsA(isA<ArgumentError>()),
+        );
+      },
+    );
+
+    test('generateGlyphPaths accepts text at exactly maxInputTextLength', () {
+      expect(
+        () => font.generateGlyphPaths(atLimit, fontSize: 16.0),
+        returnsNormally,
+      );
+    });
+
+    test(
+      'generateRawGlyphPaths throws ArgumentError when text exceeds maxInputTextLength',
+      () {
+        expect(
+          () => font.generateRawGlyphPaths(overLimit),
+          throwsA(isA<ArgumentError>()),
+        );
+      },
+    );
+
+    test(
+      'generateRawGlyphPaths accepts text at exactly maxInputTextLength',
+      () {
+        expect(() => font.generateRawGlyphPaths(atLimit), returnsNormally);
+      },
+    );
+
+    test(
+      'measureText throws ArgumentError when text exceeds maxInputTextLength',
+      () {
+        expect(
+          () => font.measureText(overLimit, fontSize: 16.0),
+          throwsA(isA<ArgumentError>()),
+        );
+      },
+    );
+
+    test('measureText accepts text at exactly maxInputTextLength', () {
+      expect(() => font.measureText(atLimit, fontSize: 16.0), returnsNormally);
+    });
+  });
 }

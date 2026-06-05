@@ -441,6 +441,13 @@ abstract class Font {
     bool kerning = true,
     bool ligatures = true,
   }) {
+    if (text.length > ResourceLimits.maxInputTextLength) {
+      throw ArgumentError.value(
+        text.length,
+        'text',
+        'must not exceed ${ResourceLimits.maxInputTextLength} characters',
+      );
+    }
     if (!fontSize.isFinite || fontSize <= 0.0) {
       throw ArgumentError.value(
         fontSize,
@@ -494,6 +501,13 @@ abstract class Font {
     bool ligatures = true,
     bool normalizeToCubic = true,
   }) {
+    if (text.length > ResourceLimits.maxInputTextLength) {
+      throw ArgumentError.value(
+        text.length,
+        'text',
+        'must not exceed ${ResourceLimits.maxInputTextLength} characters',
+      );
+    }
     if (!fontSize.isFinite || fontSize <= 0.0) {
       throw ArgumentError.value(
         fontSize,
@@ -521,6 +535,13 @@ abstract class Font {
     bool ligatures = true,
     bool normalizeToCubic = true,
   }) {
+    if (text.length > ResourceLimits.maxInputTextLength) {
+      throw ArgumentError.value(
+        text.length,
+        'text',
+        'must not exceed ${ResourceLimits.maxInputTextLength} characters',
+      );
+    }
     return _generatePaths(
       text,
       1.0,

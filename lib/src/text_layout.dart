@@ -3,6 +3,7 @@ import 'package:meta/meta.dart';
 
 import 'font_parser.dart';
 import 'path_commands.dart';
+import 'resource_limits.dart';
 
 typedef _WrappedLine = ({String text});
 
@@ -137,6 +138,13 @@ class TextLayout {
     TextAlign alignment = TextAlign.left,
     bool normalizeToCubic = true,
   }) {
+    if (text.length > ResourceLimits.maxInputTextLength) {
+      throw ArgumentError.value(
+        text.length,
+        'text',
+        'must not exceed ${ResourceLimits.maxInputTextLength} characters',
+      );
+    }
     final double scale = fontSize / _font.unitsPerEm;
     final double lineHeight =
         (_font.ascender - _font.descender + _font.lineGap) * scale;
