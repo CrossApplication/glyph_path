@@ -1126,10 +1126,21 @@ void _interpretCs(
         }
         return;
 
-      // --- Escape prefix ---
+      // --- Escape prefix (flex drawing operators and others) ---
       case 12:
-        if (i < cs.length) {
-          i++; // consume the second byte of the two-byte opcode (most are flex/other — skip)
+        if (i >= cs.length) break;
+        final int op2 = cs[i++];
+        switch (op2) {
+          case 34:
+            _doHflex(stack, si, state, out, scale, offsetX);
+          case 35:
+            _doFlex(stack, si, state, out, scale, offsetX);
+          case 36:
+            _doHflex1(stack, si, state, out, scale, offsetX);
+          case 37:
+            _doFlex1(stack, si, state, out, scale, offsetX);
+          default:
+            break; // arithmetic and other escape opcodes: ignore
         }
         stack.clear();
         si = 0;
@@ -1148,4 +1159,261 @@ void _interpretCs(
       );
     }
   }
+}
+
+// ---------------------------------------------------------------------------
+// Flex drawing operator helpers
+// ---------------------------------------------------------------------------
+
+/// `hflex` (12 34) — 7-argument horizontal flex.
+/// args: dx1 dx2 dy2 dx3 dx4 dx5 dx6
+void _doHflex(
+  List<double> stack,
+  int si,
+  _State state,
+  List<PathCommand> out,
+  double scale,
+  double offsetX,
+) {
+  if (stack.length - si < 7) return;
+  final double dx1 = stack[si];
+  final double dx2 = stack[si + 1];
+  final double dy2 = stack[si + 2];
+  final double dx3 = stack[si + 3];
+  final double dx4 = stack[si + 4];
+  final double dx5 = stack[si + 5];
+  final double dx6 = stack[si + 6];
+
+  final double entryY = state.y;
+  // curve 1
+  final double c1x = state.x + dx1;
+  final double c1y = entryY; // dy1 = 0
+  final double c2x = c1x + dx2;
+  final double c2y = entryY + dy2;
+  final double p1x = c2x + dx3;
+  final double p1y = entryY + dy2; // flex point stays at y+dy2
+  out.add(
+    CubicTo(
+      offsetX + c1x * scale,
+      c1y * scale,
+      offsetX + c2x * scale,
+      c2y * scale,
+      offsetX + p1x * scale,
+      p1y * scale,
+    ),
+  );
+  // curve 2
+  final double c3x = p1x + dx4;
+  final double c3y = p1y; // horizontal departure from flex point
+  final double c4x = c3x + dx5;
+  final double c4y = entryY; // −dy2 returns to entry y
+  final double p2x = c4x + dx6;
+  final double p2y = entryY;
+  out.add(
+    CubicTo(
+      offsetX + c3x * scale,
+      c3y * scale,
+      offsetX + c4x * scale,
+      c4y * scale,
+      offsetX + p2x * scale,
+      p2y * scale,
+    ),
+  );
+  state.x = p2x;
+  state.y = p2y;
+}
+
+/// `flex` (12 35) — 13-argument general flex.
+/// args: dx1 dy1 dx2 dy2 dx3 dy3 dx4 dy4 dx5 dy5 dx6 dy6 fd
+void _doFlex(
+  List<double> stack,
+  int si,
+  _State state,
+  List<PathCommand> out,
+  double scale,
+  double offsetX,
+) {
+  if (stack.length - si < 13) return;
+  final double dx1 = stack[si];
+  final double dy1 = stack[si + 1];
+  final double dx2 = stack[si + 2];
+  final double dy2 = stack[si + 3];
+  final double dx3 = stack[si + 4];
+  final double dy3 = stack[si + 5];
+  final double dx4 = stack[si + 6];
+  final double dy4 = stack[si + 7];
+  final double dx5 = stack[si + 8];
+  final double dy5 = stack[si + 9];
+  final double dx6 = stack[si + 10];
+  final double dy6 = stack[si + 11];
+  // stack[si + 12] = fd — consumed and ignored
+  // curve 1
+  final double c1x = state.x + dx1;
+  final double c1y = state.y + dy1;
+  final double c2x = c1x + dx2;
+  final double c2y = c1y + dy2;
+  final double p1x = c2x + dx3;
+  final double p1y = c2y + dy3;
+  out.add(
+    CubicTo(
+      offsetX + c1x * scale,
+      c1y * scale,
+      offsetX + c2x * scale,
+      c2y * scale,
+      offsetX + p1x * scale,
+      p1y * scale,
+    ),
+  );
+  // curve 2
+  final double c3x = p1x + dx4;
+  final double c3y = p1y + dy4;
+  final double c4x = c3x + dx5;
+  final double c4y = c3y + dy5;
+  final double p2x = c4x + dx6;
+  final double p2y = c4y + dy6;
+  out.add(
+    CubicTo(
+      offsetX + c3x * scale,
+      c3y * scale,
+      offsetX + c4x * scale,
+      c4y * scale,
+      offsetX + p2x * scale,
+      p2y * scale,
+    ),
+  );
+  state.x = p2x;
+  state.y = p2y;
+}
+
+/// `hflex1` (12 36) — 9-argument modified horizontal flex.
+/// args: dx1 dy1 dx2 dy2 dx3 dx4 dx5 dy5 dx6
+void _doHflex1(
+  List<double> stack,
+  int si,
+  _State state,
+  List<PathCommand> out,
+  double scale,
+  double offsetX,
+) {
+  if (stack.length - si < 9) return;
+  final double dx1 = stack[si];
+  final double dy1 = stack[si + 1];
+  final double dx2 = stack[si + 2];
+  final double dy2 = stack[si + 3];
+  final double dx3 = stack[si + 4];
+  // dy3 = 0: horizontal arrival at flex point
+  final double dx4 = stack[si + 5];
+  // dy4 = 0: horizontal departure from flex point
+  final double dx5 = stack[si + 6];
+  final double dy5 = stack[si + 7];
+  final double dx6 = stack[si + 8];
+
+  final double entryY = state.y;
+  // curve 1
+  final double c1x = state.x + dx1;
+  final double c1y = state.y + dy1;
+  final double c2x = c1x + dx2;
+  final double c2y = c1y + dy2;
+  final double p1x = c2x + dx3;
+  final double p1y = c2y; // dy3 = 0
+  out.add(
+    CubicTo(
+      offsetX + c1x * scale,
+      c1y * scale,
+      offsetX + c2x * scale,
+      c2y * scale,
+      offsetX + p1x * scale,
+      p1y * scale,
+    ),
+  );
+  // curve 2
+  final double c3x = p1x + dx4;
+  final double c3y = p1y; // dy4 = 0
+  final double c4x = c3x + dx5;
+  final double c4y = c3y + dy5;
+  final double p2x = c4x + dx6;
+  final double p2y = entryY; // endpoint returns to entry y
+  out.add(
+    CubicTo(
+      offsetX + c3x * scale,
+      c3y * scale,
+      offsetX + c4x * scale,
+      c4y * scale,
+      offsetX + p2x * scale,
+      p2y * scale,
+    ),
+  );
+  state.x = p2x;
+  state.y = p2y;
+}
+
+/// `flex1` (12 37) — 11-argument modified flex with axis-detection.
+/// args: dx1 dy1 dx2 dy2 dx3 dy3 dx4 dy4 dx5 dy5 d6
+void _doFlex1(
+  List<double> stack,
+  int si,
+  _State state,
+  List<PathCommand> out,
+  double scale,
+  double offsetX,
+) {
+  if (stack.length - si < 11) return;
+  final double dx1 = stack[si];
+  final double dy1 = stack[si + 1];
+  final double dx2 = stack[si + 2];
+  final double dy2 = stack[si + 3];
+  final double dx3 = stack[si + 4];
+  final double dy3 = stack[si + 5];
+  final double dx4 = stack[si + 6];
+  final double dy4 = stack[si + 7];
+  final double dx5 = stack[si + 8];
+  final double dy5 = stack[si + 9];
+  final double d6 = stack[si + 10];
+
+  final double entryX = state.x;
+  final double entryY = state.y;
+
+  // Five intermediate points (relative to entry)
+  final double p1x = entryX + dx1, p1y = entryY + dy1;
+  final double p2x = p1x + dx2, p2y = p1y + dy2;
+  final double p3x = p2x + dx3, p3y = p2y + dy3; // flex point / end of curve 1
+  final double p4x = p3x + dx4, p4y = p3y + dy4;
+  final double p5x = p4x + dx5, p5y = p4y + dy5;
+
+  // d6 axis selection
+  final double sumDx = dx1 + dx2 + dx3 + dx4 + dx5;
+  final double sumDy = dy1 + dy2 + dy3 + dy4 + dy5;
+  final double p6x, p6y;
+  if (sumDx.abs() > sumDy.abs()) {
+    p6x = p5x + d6; // horizontal: return to entry y
+    p6y = entryY;
+  } else {
+    p6x = entryX; // vertical: return to entry x
+    p6y = p5y + d6;
+  }
+
+  // curve 1: cp1=p1, cp2=p2, end=p3
+  out.add(
+    CubicTo(
+      offsetX + p1x * scale,
+      p1y * scale,
+      offsetX + p2x * scale,
+      p2y * scale,
+      offsetX + p3x * scale,
+      p3y * scale,
+    ),
+  );
+  // curve 2: cp1=p4, cp2=p5, end=p6
+  out.add(
+    CubicTo(
+      offsetX + p4x * scale,
+      p4y * scale,
+      offsetX + p5x * scale,
+      p5y * scale,
+      offsetX + p6x * scale,
+      p6y * scale,
+    ),
+  );
+  state.x = p6x;
+  state.y = p6y;
 }

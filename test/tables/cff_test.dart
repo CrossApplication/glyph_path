@@ -457,6 +457,178 @@ void main() {
       expect(cmds[1].y, closeTo(10.0, 0.001));
     });
   });
+
+  // ---------------------------------------------------------------------------
+  // Flex operators (escape prefix 12): hflex, flex, hflex1, flex1
+  // ---------------------------------------------------------------------------
+
+  group('hflex (opcode 12 34)', () {
+    test('emits two CubicTo with correct coordinates', () {
+      // args: dx1=10 dx2=3 dy2=4 dx3=8 dx4=10 dx5=3 dx6=8
+      // Entry (x=0, y=0).
+      // curve1: cp1=(10,0) cp2=(13,4) end=(21,4)
+      // curve2: cp1=(31,4) cp2=(34,0) end=(42,0)
+      final List<int> cs = <int>[
+        _csEnc(10), _csEnc(3), _csEnc(4), _csEnc(8),
+        _csEnc(10), _csEnc(3), _csEnc(8),
+        12, 34, // hflex
+        14, // endchar
+      ];
+      final List<CubicTo> cmds = _csRun(cs).whereType<CubicTo>().toList();
+      expect(cmds.length, 2);
+      // curve 1
+      expect(cmds[0].control1X, closeTo(10.0, 0.001));
+      expect(cmds[0].control1Y, closeTo(0.0, 0.001));
+      expect(cmds[0].control2X, closeTo(13.0, 0.001));
+      expect(cmds[0].control2Y, closeTo(4.0, 0.001));
+      expect(cmds[0].x, closeTo(21.0, 0.001));
+      expect(cmds[0].y, closeTo(4.0, 0.001));
+      // curve 2
+      expect(cmds[1].control1X, closeTo(31.0, 0.001));
+      expect(cmds[1].control1Y, closeTo(4.0, 0.001));
+      expect(cmds[1].control2X, closeTo(34.0, 0.001));
+      expect(cmds[1].control2Y, closeTo(0.0, 0.001));
+      expect(cmds[1].x, closeTo(42.0, 0.001));
+      expect(cmds[1].y, closeTo(0.0, 0.001));
+    });
+  });
+
+  group('flex (opcode 12 35)', () {
+    test('emits two CubicTo; fd argument is consumed and ignored', () {
+      // args: dx1=5 dy1=2 dx2=3 dy2=4 dx3=7 dy3=-2  dx4=5 dy4=2 dx5=3 dy5=4 dx6=7 dy6=-2  fd=1
+      // curve1: rrcurveto(5,2 3,4 7,-2) → cp1=(5,2) cp2=(8,6) end=(15,4)
+      // curve2: rrcurveto(5,2 3,4 7,-2) → cp1=(20,6) cp2=(23,10) end=(30,8)
+      final List<int> cs = <int>[
+        _csEnc(5), _csEnc(2), _csEnc(3), _csEnc(4), _csEnc(7), _csEnc(-2),
+        _csEnc(5), _csEnc(2), _csEnc(3), _csEnc(4), _csEnc(7), _csEnc(-2),
+        _csEnc(1), // fd — ignored
+        12, 35, // flex
+        14, // endchar
+      ];
+      final List<CubicTo> cmds = _csRun(cs).whereType<CubicTo>().toList();
+      expect(cmds.length, 2);
+      // curve 1
+      expect(cmds[0].control1X, closeTo(5.0, 0.001));
+      expect(cmds[0].control1Y, closeTo(2.0, 0.001));
+      expect(cmds[0].control2X, closeTo(8.0, 0.001));
+      expect(cmds[0].control2Y, closeTo(6.0, 0.001));
+      expect(cmds[0].x, closeTo(15.0, 0.001));
+      expect(cmds[0].y, closeTo(4.0, 0.001));
+      // curve 2
+      expect(cmds[1].control1X, closeTo(20.0, 0.001));
+      expect(cmds[1].control1Y, closeTo(6.0, 0.001));
+      expect(cmds[1].control2X, closeTo(23.0, 0.001));
+      expect(cmds[1].control2Y, closeTo(10.0, 0.001));
+      expect(cmds[1].x, closeTo(30.0, 0.001));
+      expect(cmds[1].y, closeTo(8.0, 0.001));
+    });
+  });
+
+  group('hflex1 (opcode 12 36)', () {
+    test('endpoint returns to entry y', () {
+      // args: dx1=5 dy1=3 dx2=3 dy2=4 dx3=8  dx4=10 dx5=3 dy5=-4 dx6=8
+      // curve1: cp1=(5,3) cp2=(8,7) end=(16,7)
+      // curve2: cp1=(26,7) cp2=(29,3) end=(37,0) ← p2.y = entry y = 0
+      final List<int> cs = <int>[
+        _csEnc(5), _csEnc(3), _csEnc(3), _csEnc(4), _csEnc(8),
+        _csEnc(10), _csEnc(3), _csEnc(-4), _csEnc(8),
+        12, 36, // hflex1
+        14, // endchar
+      ];
+      final List<CubicTo> cmds = _csRun(cs).whereType<CubicTo>().toList();
+      expect(cmds.length, 2);
+      // curve 1
+      expect(cmds[0].control1X, closeTo(5.0, 0.001));
+      expect(cmds[0].control1Y, closeTo(3.0, 0.001));
+      expect(cmds[0].control2X, closeTo(8.0, 0.001));
+      expect(cmds[0].control2Y, closeTo(7.0, 0.001));
+      expect(cmds[0].x, closeTo(16.0, 0.001));
+      expect(cmds[0].y, closeTo(7.0, 0.001));
+      // curve 2 — endpoint must return to entry y=0
+      expect(cmds[1].control1X, closeTo(26.0, 0.001));
+      expect(cmds[1].control1Y, closeTo(7.0, 0.001));
+      expect(cmds[1].control2X, closeTo(29.0, 0.001));
+      expect(cmds[1].control2Y, closeTo(3.0, 0.001));
+      expect(cmds[1].x, closeTo(37.0, 0.001));
+      expect(cmds[1].y, closeTo(0.0, 0.001));
+    });
+  });
+
+  group('flex1 (opcode 12 37)', () {
+    test(
+      'horizontal axis selection: |sumDx| > |sumDy| → endpoint returns to entry y',
+      () {
+        // dx1=10 dy1=2 dx2=3 dy2=1 dx3=5 dy3=2 dx4=3 dy4=1 dx5=5 dy5=2 d6=8
+        // sumDx=26 sumDy=8  → |sumDx|>|sumDy| → horizontal → p6.y = entry y = 0
+        // p3=(18,5)  p5=(26,8)  p6=(34,0)
+        final List<int> cs = <int>[
+          _csEnc(10), _csEnc(2), _csEnc(3), _csEnc(1), _csEnc(5), _csEnc(2),
+          _csEnc(3), _csEnc(1), _csEnc(5), _csEnc(2),
+          _csEnc(8), // d6
+          12, 37, // flex1
+          14, // endchar
+        ];
+        final List<CubicTo> cmds = _csRun(cs).whereType<CubicTo>().toList();
+        expect(cmds.length, 2);
+        // curve 1: cp1=p1, cp2=p2, end=p3
+        expect(cmds[0].control1X, closeTo(10.0, 0.001));
+        expect(cmds[0].control1Y, closeTo(2.0, 0.001));
+        expect(cmds[0].control2X, closeTo(13.0, 0.001));
+        expect(cmds[0].control2Y, closeTo(3.0, 0.001));
+        expect(cmds[0].x, closeTo(18.0, 0.001));
+        expect(cmds[0].y, closeTo(5.0, 0.001));
+        // curve 2: cp1=p4, cp2=p5, end=p6 — p6.y must be entry y=0
+        expect(cmds[1].control1X, closeTo(21.0, 0.001));
+        expect(cmds[1].control1Y, closeTo(6.0, 0.001));
+        expect(cmds[1].control2X, closeTo(26.0, 0.001));
+        expect(cmds[1].control2Y, closeTo(8.0, 0.001));
+        expect(cmds[1].x, closeTo(34.0, 0.001));
+        expect(cmds[1].y, closeTo(0.0, 0.001));
+      },
+    );
+
+    test(
+      'vertical axis selection: |sumDy| >= |sumDx| → endpoint returns to entry x',
+      () {
+        // dx1=2 dy1=10 dx2=1 dy2=3 dx3=2 dy3=5 dx4=1 dy4=3 dx5=2 dy5=5 d6=8
+        // sumDx=8 sumDy=26  → |sumDy|>=|sumDx| → vertical → p6.x = entry x = 0
+        // p3=(5,18)  p5=(8,26)  p6=(0,34)
+        final List<int> cs = <int>[
+          _csEnc(2), _csEnc(10), _csEnc(1), _csEnc(3), _csEnc(2), _csEnc(5),
+          _csEnc(1), _csEnc(3), _csEnc(2), _csEnc(5),
+          _csEnc(8), // d6
+          12, 37, // flex1
+          14, // endchar
+        ];
+        final List<CubicTo> cmds = _csRun(cs).whereType<CubicTo>().toList();
+        expect(cmds.length, 2);
+        // curve 1
+        expect(cmds[0].control1X, closeTo(2.0, 0.001));
+        expect(cmds[0].control1Y, closeTo(10.0, 0.001));
+        expect(cmds[0].control2X, closeTo(3.0, 0.001));
+        expect(cmds[0].control2Y, closeTo(13.0, 0.001));
+        expect(cmds[0].x, closeTo(5.0, 0.001));
+        expect(cmds[0].y, closeTo(18.0, 0.001));
+        // curve 2 — p6.x must be entry x=0
+        expect(cmds[1].control1X, closeTo(6.0, 0.001));
+        expect(cmds[1].control1Y, closeTo(21.0, 0.001));
+        expect(cmds[1].control2X, closeTo(8.0, 0.001));
+        expect(cmds[1].control2Y, closeTo(26.0, 0.001));
+        expect(cmds[1].x, closeTo(0.0, 0.001));
+        expect(cmds[1].y, closeTo(34.0, 0.001));
+      },
+    );
+  });
+
+  group('unknown escape opcode (default branch of case 12)', () {
+    test('clears stack silently without crash', () {
+      // 12 9 = abs (arithmetic escape) — not a drawing operator, must be a no-op
+      final List<int> cs = <int>[_csEnc(5), 12, 9, 14];
+      final List<PathCommand> cmds = _csRun(cs);
+      expect(cmds.whereType<CubicTo>(), isEmpty);
+      expect(cmds.whereType<LineTo>(), isEmpty);
+    });
+  });
 }
 
 // ---------------------------------------------------------------------------
