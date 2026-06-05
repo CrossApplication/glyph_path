@@ -710,6 +710,42 @@ Uint8List _buildFontWithCyclicComposite() {
   return _assembleFont(tables: tables, sfVersion: 0x00010000);
 }
 
+// Builds a font with an indirect cycle: glyph 1 (char 'A') → glyph 2 → glyph 1.
+Uint8List _buildFontWithIndirectCyclicComposite() {
+  // glyph 1 references glyph 2
+  final Uint8List composite1 = Uint8List.fromList(<int>[
+    0xFF, 0xFF, 0x00, 0x00, 0x00, 0x00, 0x00, 0x64, 0x00, 0x64,
+    0x00, 0x02, 0x00, 0x02, 0x00, 0x00, // glyphIndex=2
+  ]);
+  // glyph 2 references glyph 1
+  final Uint8List composite2 = Uint8List.fromList(<int>[
+    0xFF, 0xFF, 0x00, 0x00, 0x00, 0x00, 0x00, 0x64, 0x00, 0x64,
+    0x00, 0x02, 0x00, 0x01, 0x00, 0x00, // glyphIndex=1
+  ]);
+
+  final Uint8List glyfData = Uint8List.fromList(<int>[
+    ...composite1,
+    ...composite2,
+  ]);
+
+  // loca (short format): glyph 0 empty, glyph 1 = composite1, glyph 2 = composite2
+  final Uint8List loca = Uint8List(8);
+  final ByteData lv = ByteData.sublistView(loca);
+  lv.setUint16(0, 0, Endian.big);
+  lv.setUint16(2, 0, Endian.big);
+  lv.setUint16(4, composite1.length ~/ 2, Endian.big);
+  lv.setUint16(6, (composite1.length + composite2.length) ~/ 2, Endian.big);
+
+  final Map<String, Uint8List> tables = _buildCommonTables(
+    numGlyphs: 3,
+    charMappings: <(int, int)>[(0x41, 1), (0x42, 2)],
+  );
+  tables['glyf'] = glyfData;
+  tables['loca'] = loca;
+
+  return _assembleFont(tables: tables, sfVersion: 0x00010000);
+}
+
 // Builds a font with 4 glyphs where glyph 3 is a composite referencing glyph 2,
 // and glyph 2 is a composite referencing glyph 1 (nested composite).
 Uint8List _buildFontWithNestedComposite() {
@@ -1541,11 +1577,22 @@ void main() {
       expect(lineTos.first.y, closeTo(50.0, 0.001));
     });
 
-    test('self-referencing composite does not throw (cycle detection)', () {
-      final Font font = Font.parse(_buildFontWithCyclicComposite());
+    test(
+      'self-referencing composite throws FontParseException (cycle detection)',
+      () {
+        final Font font = Font.parse(_buildFontWithCyclicComposite());
+        expect(
+          () => font.generateGlyphPaths('B', fontSize: 24.0),
+          throwsA(isA<FontParseException>()),
+        );
+      },
+    );
+
+    test('indirect cycle (A → B → A) throws FontParseException', () {
+      final Font font = Font.parse(_buildFontWithIndirectCyclicComposite());
       expect(
-        () => font.generateGlyphPaths('B', fontSize: 24.0),
-        returnsNormally,
+        () => font.generateGlyphPaths('A', fontSize: 24.0),
+        throwsA(isA<FontParseException>()),
       );
     });
 
@@ -2393,4 +2440,52 @@ void main() {
       },
     );
   });
+
+  group('Font all-off-curve contour start point', () {
+    test('all-off-curve contour starts MoveTo at wrap midpoint', () {
+      // off1=(0,0), off2=(50,0), off3=(100,0)
+      // wrap midpoint = midpoint(off3, off1) = (50, 0)
+      // current code produces MoveTo(25, 0) — this test is Red until the fix
+      final Font font = Font.parse(_buildFontWithAllOffCurveGlyph());
+      final TextPathResult result = font.generateGlyphPaths(
+        'A',
+        fontSize: 1000.0,
+      );
+      final List<MoveTo> moveTos = result.commands.whereType<MoveTo>().toList();
+      expect(moveTos, isNotEmpty);
+      expect(moveTos.first.x, closeTo(50.0, 0.001));
+      expect(moveTos.first.y, closeTo(0.0, 0.001));
+    });
+  });
+}
+
+// Builds a font with a single glyph (mapped to 'A') that has a 3-point
+// all-off-curve contour: off1=(0,0), off2=(50,0), off3=(100,0).
+// wrap midpoint = midpoint(off3, off1) = (50, 0).
+Uint8List _buildFontWithAllOffCurveGlyph() {
+  // Flags: off-curve (bit0=0), x-short-positive (bit1=1,bit4=1), y-same (bit2=0,bit5=1)
+  // = 0b00110010 = 0x32
+  final Uint8List glyphData = Uint8List.fromList(<int>[
+    0x00, 0x01, // numberOfContours = 1
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x64, 0x00, 0x00, // bounds
+    0x00, 0x02, // endPts[0] = 2 (3 points: 0, 1, 2)
+    0x00, 0x00, // instructionLength = 0
+    0x32, 0x32, 0x32, // flags: off-curve, x-short+positive, y-same
+    0x00, 0x32, 0x32, // x deltas: 0, 50, 50 → absolute x: 0, 50, 100
+    // no y bytes: y-same consumes no bytes, all y = 0
+  ]);
+
+  final Uint8List loca = Uint8List(4);
+  final ByteData lv = ByteData.sublistView(loca);
+  lv.setUint16(0, 0, Endian.big);
+  lv.setUint16(2, glyphData.length ~/ 2, Endian.big);
+
+  final Map<String, Uint8List> tables = _buildCommonTables(
+    numGlyphs: 1,
+    charMappings: <(int, int)>[(0x41, 0)],
+  );
+  tables['glyf'] = glyphData;
+  tables['loca'] = loca;
+
+  return _assembleFont(tables: tables, sfVersion: 0x00010000);
 }

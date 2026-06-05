@@ -287,6 +287,9 @@ abstract class Font {
   // Bounded by maxCacheSize with LRU eviction.
   final SimpleLRUCache<int, List<PathCommand>> _glyphCache;
 
+  // Tracks glyph IDs currently being fetched to detect composite cycles.
+  final Set<int> _currentlyFetching = <int>{};
+
   // Shape cache: maps (glyphId, scale, normalizeToCubic) → _GlyphShape.
   // Bounded by maxCacheSize with LRU eviction.
   final SimpleLRUCache<(int, double, bool), _GlyphShape> _shapeCache;
@@ -318,13 +321,23 @@ abstract class Font {
   // Implemented by [_TrueTypeFont] and [_CffFont].
   List<PathCommand> _fetchRawCommands(int glyphId);
 
-  // Cache check → _fetchRawCommands → cache write pipeline.
+  // Cache check → cycle guard → _fetchRawCommands → cache write pipeline.
   List<PathCommand> _getOrFetchFontUnitCommands(int glyphId) {
     final List<PathCommand>? cached = _glyphCache.get(glyphId);
     if (cached != null) return cached;
-    final List<PathCommand> cmds = _fetchRawCommands(glyphId);
-    _glyphCache.set(glyphId, cmds);
-    return cmds;
+    if (_currentlyFetching.contains(glyphId)) {
+      throw FontParseException(
+        'Composite glyph cycle detected: glyph $glyphId is already being fetched.',
+      );
+    }
+    _currentlyFetching.add(glyphId);
+    try {
+      final List<PathCommand> cmds = _fetchRawCommands(glyphId);
+      _glyphCache.set(glyphId, cmds);
+      return cmds;
+    } finally {
+      _currentlyFetching.remove(glyphId);
+    }
   }
 
   static _TrueTypeFont _parseTrueTypeFont({
@@ -494,6 +507,9 @@ abstract class Font {
   /// Pass `normalizeToCubic: false` to retain the original quadratic commands.
   ///
   /// For design-unit (scale-independent) output use [generateRawGlyphPaths].
+  ///
+  /// Throws [FontParseException] if a composite glyph in [text] contains a
+  /// circular reference in the font binary data.
   TextPathResult generateGlyphPaths(
     String text, {
     required double fontSize,
@@ -529,6 +545,9 @@ abstract class Font {
   /// Returns a [TextPathResult] with [TextPathResult.scale] == `1.0` and all
   /// coordinate values in unscaled design units. Intended for layout engines
   /// and morphing workflows that need scale-independent shape data.
+  ///
+  /// Throws [FontParseException] if a composite glyph in [text] contains a
+  /// circular reference in the font binary data.
   TextPathResult generateRawGlyphPaths(
     String text, {
     bool kerning = true,
@@ -940,9 +959,8 @@ class _TrueTypeFont extends Font {
   final List<int> _locaOffsets;
   final Uint8List _glyfData;
 
-  // Tracks the current composite-glyph fetch stack for cycle detection and depth limiting.
-  // Dart is single-threaded so an instance field is safe here.
-  final Set<int> _currentlyFetching = <int>{};
+  // Tracks nesting depth for composite-glyph recursion limit. Cycle detection
+  // is handled by the base class _getOrFetchFontUnitCommands via _currentlyFetching.
   int _fetchDepth = 0;
 
   @override
@@ -954,7 +972,6 @@ class _TrueTypeFont extends Font {
       );
     }
     if (glyphId >= _numGlyphs) return const <PathCommand>[];
-    if (_currentlyFetching.contains(glyphId)) return const <PathCommand>[];
 
     final int start = _locaOffsets[glyphId];
     final int end = _locaOffsets[glyphId + 1];
@@ -975,7 +992,6 @@ class _TrueTypeFont extends Font {
       );
     }
 
-    _currentlyFetching.add(glyphId);
     _fetchDepth++;
     try {
       final GlyphData glyph;
@@ -1012,7 +1028,6 @@ class _TrueTypeFont extends Font {
       }
       return const <PathCommand>[];
     } finally {
-      _currentlyFetching.remove(glyphId);
       _fetchDepth--;
     }
   }
@@ -1034,11 +1049,17 @@ class _TrueTypeFont extends Font {
     // TrueType quadratic curve decomposition:
     // - on-curve points are actual endpoints
     // - consecutive off-curve points have implicit on-curve midpoints between them
+    final bool allOriginalOffCurve = contour.every(
+      (GlyphPoint p) => !p.onCurve,
+    );
     final List<GlyphPoint> points = _expandImplicitOnCurve(contour);
     if (points.isEmpty) return;
 
-    // Find first on-curve point as starting point
-    int firstOn = points.indexWhere((GlyphPoint p) => p.onCurve);
+    // When all original points are off-curve, the wrap midpoint (last element after
+    // expansion = midpoint(contour.last, contour.first)) is the TrueType-spec starting point.
+    int firstOn = allOriginalOffCurve
+        ? points.length - 1
+        : points.indexWhere((GlyphPoint p) => p.onCurve);
     if (firstOn == -1) {
       firstOn = 0;
     }
