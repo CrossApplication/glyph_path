@@ -290,7 +290,10 @@ void main() {
           ]);
           final Uint8List font = _buildMinimalFontWithCmap(cmap);
           final Font parser = Font.parse(font);
-          final TextPathResult result = parser.generateGlyphPaths('A');
+          final TextPathResult result = parser.generateGlyphPaths(
+            'A',
+            fontSize: 24.0,
+          );
           expect(result.glyphs.first.commands, isNotEmpty);
         },
       );
@@ -329,7 +332,10 @@ void main() {
           ]);
           final Uint8List font = _buildMinimalFontWithCmap(cmap);
           final Font parser = Font.parse(font);
-          final TextPathResult result = parser.generateGlyphPaths('A');
+          final TextPathResult result = parser.generateGlyphPaths(
+            'A',
+            fontSize: 24.0,
+          );
           expect(result.glyphs.first.commands, isNotEmpty);
         },
       );

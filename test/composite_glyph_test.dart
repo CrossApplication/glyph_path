@@ -206,7 +206,7 @@ void main() {
         final Uint8List fontBytes = _buildDeepCompositeFont(numGlyphs);
         final Font parser = Font.parse(fontBytes);
         expect(
-          () => parser.generateGlyphPaths('A'),
+          () => parser.generateGlyphPaths('A', fontSize: 24.0),
           throwsA(isA<FontParseException>()),
         );
       },
@@ -219,7 +219,10 @@ void main() {
         const int numGlyphs = ResourceLimits.maxCompositeDepth + 1;
         final Uint8List fontBytes = _buildDeepCompositeFont(numGlyphs);
         final Font parser = Font.parse(fontBytes);
-        expect(() => parser.generateGlyphPaths('A'), returnsNormally);
+        expect(
+          () => parser.generateGlyphPaths('A', fontSize: 24.0),
+          returnsNormally,
+        );
       },
     );
   });

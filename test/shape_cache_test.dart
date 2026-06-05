@@ -203,19 +203,29 @@ Uint8List _assembleFont({
 
 void main() {
   group('_shapeCache: cache hit skips expensive per-glyph processing', () {
-    test('second call for same glyph increments debugShapeCacheHitCount', () {
-      final Font font = Font.parse(_buildFont());
-      font.generateGlyphPaths('A', fontSize: 24.0); // first call: cache miss
-      font.resetDebugShapeCacheHitCount();
-      font.generateGlyphPaths('A', fontSize: 24.0); // second call: should hit
-      expect(font.debugShapeCacheHitCount, equals(1));
-    });
+    test(
+      'second call for same glyph reuses cached shape (identical contour objects)',
+      () {
+        final Font font = Font.parse(_buildFont());
+        final List<Contour> first = font
+            .generateGlyphPaths('A', fontSize: 24.0)
+            .glyphs[0]
+            .contours;
+        final List<Contour> second = font
+            .generateGlyphPaths('A', fontSize: 24.0)
+            .glyphs[0]
+            .contours;
+        expect(identical(first, second), isTrue);
+      },
+    );
 
     test('repeated chars in one call share single shape computation', () {
-      // "AAA" → glyphId same for all three; shape computed once, hit twice
+      // "AAA" → glyphId same for all three; shape cache populated on first 'A',
+      // subsequent 'A' occurrences reuse identical contour objects.
       final Font font = Font.parse(_buildFont());
-      font.generateGlyphPaths('AAA', fontSize: 24.0);
-      expect(font.debugShapeCacheHitCount, equals(2));
+      final TextPathResult r = font.generateGlyphPaths('AAA', fontSize: 24.0);
+      expect(identical(r.glyphs[0].contours, r.glyphs[1].contours), isTrue);
+      expect(identical(r.glyphs[0].contours, r.glyphs[2].contours), isTrue);
     });
 
     test(

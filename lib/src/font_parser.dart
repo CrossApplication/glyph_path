@@ -68,97 +68,7 @@ class FontMetrics {
 ///
 /// Construct an instance via [Font.parse] (an expensive operation) and reuse
 /// it for multiple [generateGlyphPaths] calls.
-class Font {
-  Font._({
-    required HeadTable head,
-    required HheaTable hhea,
-    required Map<int, int> charToGlyph,
-    required HmtxTable hmtx,
-    required int numGlyphs,
-    required Map<int, int> kernPairs,
-    GsubTable? gsubTable,
-    List<int>? locaOffsets,
-    Uint8List? glyfData,
-    CffFont? cffFont,
-    int maxCacheSize = 256,
-  }) : _head = head,
-       _hhea = hhea,
-       _charToGlyph = charToGlyph,
-       _hmtx = hmtx,
-       _numGlyphs = numGlyphs,
-       _kernPairs = kernPairs,
-       _gsubTable = gsubTable,
-       _locaOffsets = locaOffsets,
-       _glyfData = glyfData,
-       _cffFont = cffFont,
-       _glyphCache = SimpleLRUCache<int, List<PathCommand>>(maxCacheSize),
-       _shapeCache = SimpleLRUCache<(int, double, bool), _GlyphShape>(
-         maxCacheSize,
-       );
-
-  final HeadTable _head;
-  final HheaTable _hhea;
-  final Map<int, int> _charToGlyph;
-  final HmtxTable _hmtx;
-  final int _numGlyphs;
-
-  // Glyph outline cache: stores parsed commands in font units keyed by glyph ID.
-  // Bounded by maxCacheSize with LRU eviction.
-  final SimpleLRUCache<int, List<PathCommand>> _glyphCache;
-
-  // Shape cache: maps (glyphId, scale, normalizeToCubic) → _GlyphShape.
-  // Bounded by maxCacheSize with LRU eviction.
-  final SimpleLRUCache<(int, double, bool), _GlyphShape> _shapeCache;
-
-  int _debugScaleOffsetCallCount = 0;
-  int _debugShapeCacheHitCount = 0;
-
-  /// Number of times `_applyScaleOffset` has been called since the last reset.
-  @visibleForTesting
-  int get debugScaleOffsetCallCount => _debugScaleOffsetCallCount;
-
-  /// Resets [debugScaleOffsetCallCount] to zero.
-  @visibleForTesting
-  void resetDebugScaleOffsetCallCount() => _debugScaleOffsetCallCount = 0;
-
-  /// Number of shape cache hits since this instance was created (or since the last reset).
-  @visibleForTesting
-  int get debugShapeCacheHitCount => _debugShapeCacheHitCount;
-
-  /// Resets [debugShapeCacheHitCount] to zero.
-  @visibleForTesting
-  void resetDebugShapeCacheHitCount() => _debugShapeCacheHitCount = 0;
-
-  /// Number of entries currently in the glyph outline cache.
-  @visibleForTesting
-  int get debugGlyphCacheSize => _glyphCache.getKeys().length;
-
-  /// Whether [glyphId] has an entry in the glyph outline cache (does not affect LRU order).
-  @visibleForTesting
-  bool debugGlyphCacheContains(int glyphId) =>
-      _glyphCache.getKeys().contains(glyphId);
-
-  /// Total number of entries currently in the shape cache.
-  @visibleForTesting
-  int get debugShapeCacheTotalSize => _shapeCache.getKeys().length;
-
-  /// The capacity limit configured for all internal caches.
-  @visibleForTesting
-  int get debugMaxCacheSize => _glyphCache.maxSize;
-
-  // TrueType outline data (null for CFF fonts)
-  final List<int>? _locaOffsets;
-  final Uint8List? _glyfData;
-
-  // CFF outline data (null for TrueType fonts)
-  final CffFont? _cffFont;
-
-  // Kerning pairs: key = (leftGlyphId << 16) | rightGlyphId, value = kern amount in design units.
-  final Map<int, int> _kernPairs;
-
-  // GSUB ligature substitution data (null if font has no GSUB table or no liga feature).
-  final GsubTable? _gsubTable;
-
+abstract class Font {
   /// Parses [fontBytes] and returns a [Font] ready to generate paths.
   ///
   /// Supports TrueType (`glyf`-based) and CFF (`CFF `-based) fonts.
@@ -168,7 +78,11 @@ class Font {
   /// [maxCacheSize] sets the maximum number of entries for each internal LRU cache
   /// (`_glyphCache`, `_shapeCache`). Defaults to 256. Entries are evicted in
   /// least-recently-used order when the limit is reached.
-  static Font parse(Uint8List fontBytes, {int maxCacheSize = 256}) {
+  factory Font.parse(
+    Uint8List fontBytes, {
+    int maxGlyphCacheSize = 256,
+    int maxShapeCacheSize = 256,
+  }) {
     if (fontBytes.length < 12) {
       throw FontParseException(
         'Font data too short: ${fontBytes.length} bytes (minimum 12 required).',
@@ -316,7 +230,8 @@ class Font {
         numGlyphs: numGlyphs,
         kernPairs: kernPairs,
         gsubTable: gsubTable,
-        maxCacheSize: maxCacheSize,
+        maxGlyphCacheSize: maxGlyphCacheSize,
+        maxShapeCacheSize: maxShapeCacheSize,
       );
     } else if (tableDir.containsKey('glyf') && tableDir.containsKey('loca')) {
       return _parseTrueTypeFont(
@@ -331,7 +246,8 @@ class Font {
         numGlyphs: numGlyphs,
         kernPairs: kernPairs,
         gsubTable: gsubTable,
-        maxCacheSize: maxCacheSize,
+        maxGlyphCacheSize: maxGlyphCacheSize,
+        maxShapeCacheSize: maxShapeCacheSize,
       );
     } else {
       throw FontParseException(
@@ -339,8 +255,79 @@ class Font {
       );
     }
   }
+  Font._({
+    required HeadTable head,
+    required HheaTable hhea,
+    required Map<int, int> charToGlyph,
+    required HmtxTable hmtx,
+    required int numGlyphs,
+    required Map<int, int> kernPairs,
+    GsubTable? gsubTable,
+    int maxGlyphCacheSize = 256,
+    int maxShapeCacheSize = 256,
+  }) : _head = head,
+       _hhea = hhea,
+       _charToGlyph = charToGlyph,
+       _hmtx = hmtx,
+       _numGlyphs = numGlyphs,
+       _kernPairs = kernPairs,
+       _gsubTable = gsubTable,
+       _glyphCache = SimpleLRUCache<int, List<PathCommand>>(maxGlyphCacheSize),
+       _shapeCache = SimpleLRUCache<(int, double, bool), _GlyphShape>(
+         maxShapeCacheSize,
+       );
 
-  static Font _parseTrueTypeFont({
+  final HeadTable _head;
+  final HheaTable _hhea;
+  final Map<int, int> _charToGlyph;
+  final HmtxTable _hmtx;
+  final int _numGlyphs;
+
+  // Glyph outline cache: stores parsed commands in font units keyed by glyph ID.
+  // Bounded by maxCacheSize with LRU eviction.
+  final SimpleLRUCache<int, List<PathCommand>> _glyphCache;
+
+  // Shape cache: maps (glyphId, scale, normalizeToCubic) → _GlyphShape.
+  // Bounded by maxCacheSize with LRU eviction.
+  final SimpleLRUCache<(int, double, bool), _GlyphShape> _shapeCache;
+
+  /// Number of entries currently in the glyph outline cache.
+  @visibleForTesting
+  int get debugGlyphCacheSize => _glyphCache.getKeys().length;
+
+  /// Whether [glyphId] has an entry in the glyph outline cache (does not affect LRU order).
+  @visibleForTesting
+  bool debugGlyphCacheContains(int glyphId) =>
+      _glyphCache.getKeys().contains(glyphId);
+
+  /// Total number of entries currently in the shape cache.
+  @visibleForTesting
+  int get debugShapeCacheTotalSize => _shapeCache.getKeys().length;
+
+  /// The capacity limit configured for all internal caches.
+  @visibleForTesting
+  int get debugMaxCacheSize => _glyphCache.maxSize;
+
+  // Kerning pairs: key = (leftGlyphId << 16) | rightGlyphId, value = kern amount in design units.
+  final Map<int, int> _kernPairs;
+
+  // GSUB ligature substitution data (null if font has no GSUB table or no liga feature).
+  final GsubTable? _gsubTable;
+
+  // Returns font-unit commands for [glyphId] without caching.
+  // Implemented by [_TrueTypeFont] and [_CffFont].
+  List<PathCommand> _fetchRawCommands(int glyphId);
+
+  // Cache check → _fetchRawCommands → cache write pipeline.
+  List<PathCommand> _getOrFetchFontUnitCommands(int glyphId) {
+    final List<PathCommand>? cached = _glyphCache.get(glyphId);
+    if (cached != null) return cached;
+    final List<PathCommand> cmds = _fetchRawCommands(glyphId);
+    _glyphCache.set(glyphId, cmds);
+    return cmds;
+  }
+
+  static _TrueTypeFont _parseTrueTypeFont({
     required Uint8List fontBytes,
     required BinaryReader reader,
     required TableEntry glyfEntry,
@@ -352,7 +339,8 @@ class Font {
     required int numGlyphs,
     required Map<int, int> kernPairs,
     GsubTable? gsubTable,
-    int maxCacheSize = 256,
+    int maxGlyphCacheSize = 256,
+    int maxShapeCacheSize = 256,
   }) {
     final List<int> locaOffsets = parseLoca(
       reader.slice(locaEntry.offset, locaEntry.length),
@@ -371,7 +359,7 @@ class Font {
       glyfEntry.offset + glyfEntry.length,
     );
 
-    return Font._(
+    return _TrueTypeFont._(
       head: head,
       hhea: hhea,
       charToGlyph: charToGlyph,
@@ -381,11 +369,12 @@ class Font {
       gsubTable: gsubTable,
       locaOffsets: locaOffsets,
       glyfData: glyfData,
-      maxCacheSize: maxCacheSize,
+      maxGlyphCacheSize: maxGlyphCacheSize,
+      maxShapeCacheSize: maxShapeCacheSize,
     );
   }
 
-  static Font _parseCffFont({
+  static _CffFont _parseCffFont({
     required BinaryReader reader,
     required TableEntry cffEntry,
     required HeadTable head,
@@ -395,7 +384,8 @@ class Font {
     required int numGlyphs,
     required Map<int, int> kernPairs,
     GsubTable? gsubTable,
-    int maxCacheSize = 256,
+    int maxGlyphCacheSize = 256,
+    int maxShapeCacheSize = 256,
   }) {
     final CffFont cffFont;
     try {
@@ -406,7 +396,7 @@ class Font {
         'insufficient to read the CFF structure).',
       );
     }
-    return Font._(
+    return _CffFont._(
       head: head,
       hhea: hhea,
       charToGlyph: charToGlyph,
@@ -415,7 +405,8 @@ class Font {
       kernPairs: kernPairs,
       gsubTable: gsubTable,
       cffFont: cffFont,
-      maxCacheSize: maxCacheSize,
+      maxGlyphCacheSize: maxGlyphCacheSize,
+      maxShapeCacheSize: maxShapeCacheSize,
     );
   }
 
@@ -486,45 +477,66 @@ class Font {
   /// glyph in [TextPathResult.glyphs] (in visual left-to-right order), plus
   /// font metrics and a derived [TextPathResult.commands] getter.
   ///
-  /// Ligature glyphs (e.g. "fi" → one entry) have a [GlyphPathResult.sourceText]
-  /// spanning all substituted characters.
-  ///
-  /// Commands are in glyph-local coordinates (origin at 0, 0 per glyph).
-  /// Use [GlyphPathResult.positionX] to obtain each glyph's absolute offset in
-  /// the text line, or access the pre-composed [TextPathResult.commands] getter.
-  ///
-  /// **fontSize behaviour:**
-  /// - When [fontSize] is a non-null `double`, all coordinate values
-  ///   (commands, [GlyphPathResult.positionX], [GlyphPathResult.advanceWidth],
-  ///   [GlyphPathResult.bounds]) are multiplied by `fontSize / unitsPerEm`.
-  /// - When [fontSize] is `null`, coordinates are returned in raw font design
-  ///   units (scale factor = 1.0). This is intended for layout engines and
-  ///   morphing workflows that need scale-independent shape data.
-  /// - Passing `fontSize: 1.0` yields em-normalized (0..1) coordinates because
-  ///   the scale factor equals `1.0 / unitsPerEm`.
+  /// All coordinate values (commands, [GlyphPathResult.positionX],
+  /// [GlyphPathResult.advanceWidth], [GlyphPathResult.bounds]) are in pixel
+  /// units scaled by `fontSize / unitsPerEm`.
   ///
   /// When [normalizeToCubic] is `true` (the default), all [QuadTo] commands are
   /// converted to geometrically equivalent [CubicTo] commands using the
   /// 2/3-interpolation formula, making TrueType and CFF output type-uniform.
   /// Pass `normalizeToCubic: false` to retain the original quadratic commands.
+  ///
+  /// For design-unit (scale-independent) output use [generateRawGlyphPaths].
   TextPathResult generateGlyphPaths(
     String text, {
-    double? fontSize,
+    required double fontSize,
     bool kerning = true,
     bool ligatures = true,
     bool normalizeToCubic = true,
   }) {
-    if (fontSize != null && (!fontSize.isFinite || fontSize <= 0.0)) {
+    if (!fontSize.isFinite || fontSize <= 0.0) {
       throw ArgumentError.value(
         fontSize,
         'fontSize',
         'must be finite and positive',
       );
     }
-    final double scale = fontSize != null
-        ? fontSize / _head.unitsPerEm.toDouble()
-        : 1.0;
+    return _generatePaths(
+      text,
+      fontSize / _head.unitsPerEm.toDouble(),
+      kerning: kerning,
+      ligatures: ligatures,
+      normalizeToCubic: normalizeToCubic,
+    );
+  }
 
+  /// Generates per-glyph path data for [text] in raw font design units.
+  ///
+  /// Returns a [TextPathResult] with [TextPathResult.scale] == `1.0` and all
+  /// coordinate values in unscaled design units. Intended for layout engines
+  /// and morphing workflows that need scale-independent shape data.
+  TextPathResult generateRawGlyphPaths(
+    String text, {
+    bool kerning = true,
+    bool ligatures = true,
+    bool normalizeToCubic = true,
+  }) {
+    return _generatePaths(
+      text,
+      1.0,
+      kerning: kerning,
+      ligatures: ligatures,
+      normalizeToCubic: normalizeToCubic,
+    );
+  }
+
+  TextPathResult _generatePaths(
+    String text,
+    double scale, {
+    required bool kerning,
+    required bool ligatures,
+    required bool normalizeToCubic,
+  }) {
     if (text.isEmpty) {
       return TextPathResult(
         glyphs: const <GlyphPathResult>[],
@@ -539,11 +551,6 @@ class Font {
 
     final List<({int glyphId, String sourceText})> glyphsWithSource =
         _resolveGlyphIdsWithSource(text, ligatures: ligatures);
-
-    final Uint8List? glyfData = _glyfData;
-    final BinaryReader? sharedReader = glyfData != null
-        ? BinaryReader(glyfData)
-        : null;
 
     for (int i = 0; i < glyphsWithSource.length; i++) {
       final int glyphId = glyphsWithSource[i].glyphId;
@@ -565,20 +572,16 @@ class Font {
         normalizeToCubic,
       );
       if (cached != null) {
-        _debugShapeCacheHitCount++;
         contours = cached.contours;
         bounds = cached.bounds;
       } else {
-        final List<PathCommand> rawCommands = _buildRawScaledCommands(
-          glyphId,
+        final List<PathCommand> pixelCmds = _applyPixelScale(
+          _getOrFetchFontUnitCommands(glyphId),
           scale,
-          sharedReader,
+          0.0,
         );
 
-        final _GlyphShape built = _buildGlyphShape(
-          rawCommands,
-          normalizeToCubic,
-        );
+        final _GlyphShape built = _buildGlyphShape(pixelCmds, normalizeToCubic);
         contours = built.contours;
         bounds = built.bounds;
         _writeShapeCache(glyphId, scale, normalizeToCubic, (
@@ -588,13 +591,12 @@ class Font {
       }
 
       final double glyphAdvance = _hmtx.advanceWidthForGlyph(glyphId) * scale;
-      final double advanceWidth = glyphAdvance;
 
       results.add(
         GlyphPathResult(
           contours: contours,
           positionX: cursorX,
-          advanceWidth: advanceWidth,
+          advanceWidth: glyphAdvance,
           bounds: bounds,
           sourceText: sourceText,
         ),
@@ -813,303 +815,71 @@ class Font {
     return result;
   }
 
-  List<PathCommand> _buildRawScaledCommands(
-    int glyphId,
-    double scale,
-    BinaryReader? reader,
-  ) {
-    if (glyphId >= _numGlyphs) return const <PathCommand>[];
+  // Applies a composite affine transform (a,b,c,d,dx,dy) to font-unit commands.
+  // Does NOT apply pixel scale; used by TrueTypeFont for component matrix composition.
+  static List<PathCommand> _applyCompositeTransform(
+    List<PathCommand> cmds,
+    double a,
+    double b,
+    double c,
+    double d,
+    double dx,
+    double dy,
+  ) => cmds.map((PathCommand cmd) {
+    return switch (cmd) {
+      MoveTo() => MoveTo(
+        a * cmd.x + c * cmd.y + dx,
+        b * cmd.x + d * cmd.y + dy,
+      ),
+      LineTo() => LineTo(
+        a * cmd.x + c * cmd.y + dx,
+        b * cmd.x + d * cmd.y + dy,
+      ),
+      QuadTo() => QuadTo(
+        a * cmd.controlX + c * cmd.controlY + dx,
+        b * cmd.controlX + d * cmd.controlY + dy,
+        a * cmd.x + c * cmd.y + dx,
+        b * cmd.x + d * cmd.y + dy,
+      ),
+      CubicTo() => CubicTo(
+        a * cmd.control1X + c * cmd.control1Y + dx,
+        b * cmd.control1X + d * cmd.control1Y + dy,
+        a * cmd.control2X + c * cmd.control2Y + dx,
+        b * cmd.control2X + d * cmd.control2Y + dy,
+        a * cmd.x + c * cmd.y + dx,
+        b * cmd.x + d * cmd.y + dy,
+      ),
+      ClosePath() => cmd,
+    };
+  }).toList();
 
-    final CffFont? cff = _cffFont;
-    if (cff != null) {
-      if (glyphId >= cff.charstrings.length) return const <PathCommand>[];
-
-      List<PathCommand> fontUnitCmds;
-      final List<PathCommand>? cachedFontUnit = _glyphCache.get(glyphId);
-      if (cachedFontUnit != null) {
-        fontUnitCmds = cachedFontUnit;
-      } else {
-        final List<int> cs = cff.charstrings[glyphId];
-        fontUnitCmds = interpretCharstring(
-          cs,
-          1.0,
-          0.0,
-          globalSubrs: cff.globalSubrs,
-          localSubrs: cff.localSubrsForGlyph(glyphId),
-          defaultWidthX: cff.defaultWidthXForGlyph(glyphId),
-          nominalWidthX: cff.nominalWidthXForGlyph(glyphId),
-        );
-        _glyphCache.set(glyphId, fontUnitCmds);
-      }
-      return _applyScaleOffset(fontUnitCmds, scale, 0.0);
-    } else {
-      final List<PathCommand> cmds = <PathCommand>[];
-      _renderTrueTypeGlyph(
-        commands: cmds,
-        reader: reader!,
-        glyphId: glyphId,
-        offsetX: 0.0,
-        scale: scale,
-        a: 1.0,
-        b: 0.0,
-        c: 0.0,
-        d: 1.0,
-        dx: 0.0,
-        dy: 0.0,
-        visited: <int>{},
-        depth: 0,
-      );
-      return cmds;
-    }
-  }
-
-  void _renderTrueTypeGlyph({
-    required List<PathCommand> commands,
-    required BinaryReader reader,
-    required int glyphId,
-    required double offsetX,
-    required double scale,
-    required double a,
-    required double b,
-    required double c,
-    required double d,
-    required double dx,
-    required double dy,
-    required Set<int> visited,
-    int depth = 0,
-  }) {
-    if (depth > ResourceLimits.maxCompositeDepth) {
-      throw FontParseException(
-        'Composite glyph nesting depth $depth exceeds maximum of '
-        '${ResourceLimits.maxCompositeDepth}.',
-      );
-    }
-    if (visited.contains(glyphId) || glyphId >= _numGlyphs) return;
-    visited.add(glyphId);
-
-    final List<int> locaOffsets = _locaOffsets!;
-    final int start = locaOffsets[glyphId];
-    final int end = locaOffsets[glyphId + 1];
-    if (start == end) {
-      visited.remove(glyphId);
-      return;
-    }
-    if (start > end) {
-      throw FontParseException(
-        'Glyph $glyphId: loca offset range is descending (start=$start > end=$end), '
-        'indicating corrupt font data.',
-      );
-    }
-
-    if (start > reader.length || end > reader.length) {
-      throw FontParseException(
-        'Glyph $glyphId: loca offset range $start..$end exceeds glyf '
-        'data length ${reader.length}.',
-      );
-    }
-
-    final List<PathCommand>? fontUnitCached = _glyphCache.get(glyphId);
-    if (fontUnitCached != null) {
-      commands.addAll(
-        _applyScaleOffset(
-          fontUnitCached,
-          scale,
-          offsetX,
-          a: a,
-          b: b,
-          c: c,
-          d: d,
-          dx: dx,
-          dy: dy,
-        ),
-      );
-      visited.remove(glyphId);
-      return;
-    }
-
-    final GlyphData glyph;
-    try {
-      glyph = parseGlyph(reader.slice(start, end - start));
-    } on RangeError {
-      throw FontParseException(
-        'Glyph $glyphId: data extends past declared loca range $start..$end.',
-      );
-    }
-
-    if (glyph is SimpleGlyph) {
-      final List<PathCommand> fontUnitCmds = _parseSimpleGlyphToFontUnits(
-        glyph,
-      );
-      _glyphCache.set(glyphId, fontUnitCmds);
-      commands.addAll(
-        _applyScaleOffset(
-          fontUnitCmds,
-          scale,
-          offsetX,
-          a: a,
-          b: b,
-          c: c,
-          d: d,
-          dx: dx,
-          dy: dy,
-        ),
-      );
-    } else if (glyph is CompositeGlyph) {
-      // Skip caching for composite glyphs; components are cached independently.
-      for (final CompositeComponent comp in glyph.components) {
-        // Compose current accumulated transform with component's transform.
-        // Matrix multiplication: current × comp
-        final double newA = a * comp.a + c * comp.b;
-        final double newB = b * comp.a + d * comp.b;
-        final double newC = a * comp.c + c * comp.d;
-        final double newD = b * comp.c + d * comp.d;
-        // Apply current matrix to component's translation offset
-        final double newDx = dx + a * comp.dx + c * comp.dy;
-        final double newDy = dy + b * comp.dx + d * comp.dy;
-
-        _renderTrueTypeGlyph(
-          commands: commands,
-          reader: reader,
-          glyphId: comp.glyphIndex,
-          offsetX: offsetX,
-          scale: scale,
-          a: newA,
-          b: newB,
-          c: newC,
-          d: newD,
-          dx: newDx,
-          dy: newDy,
-          visited: visited,
-          depth: depth + 1,
-        );
-      }
-    }
-
-    visited.remove(glyphId);
-  }
-
-  // Contour-to-command conversion in font units (scale=1, offsetX=0, identity matrix).
-  List<PathCommand> _parseSimpleGlyphToFontUnits(SimpleGlyph glyph) {
-    final List<PathCommand> cmds = <PathCommand>[];
-    for (final List<GlyphPoint> contour in glyph.contours) {
-      _contourToCommands(cmds, contour, 0.0, 1.0);
-    }
-    return cmds;
-  }
-
-  // Transforms font-unit commands to render coordinates.
-  // Applies composite matrix (a,b,c,d,dx,dy) followed by scale and offsetX.
-  // For CFF (no matrix) call with defaults; for TrueType pass the component matrix.
-  List<PathCommand> _applyScaleOffset(
+  // Converts font-unit commands to pixel coordinates by applying scale and offsetX.
+  // No matrix transform; used by the base-class pipeline after _getOrFetchFontUnitCommands.
+  static List<PathCommand> _applyPixelScale(
     List<PathCommand> cmds,
     double scale,
-    double offsetX, {
-    double a = 1.0,
-    double b = 0.0,
-    double c = 0.0,
-    double d = 1.0,
-    double dx = 0.0,
-    double dy = 0.0,
-  }) {
-    _debugScaleOffsetCallCount++;
-    return cmds.map((PathCommand cmd) {
-      return switch (cmd) {
-        MoveTo() => MoveTo(
-          offsetX + (a * cmd.x + c * cmd.y + dx) * scale,
-          (b * cmd.x + d * cmd.y + dy) * scale,
-        ),
-        LineTo() => LineTo(
-          offsetX + (a * cmd.x + c * cmd.y + dx) * scale,
-          (b * cmd.x + d * cmd.y + dy) * scale,
-        ),
-        QuadTo() => QuadTo(
-          offsetX + (a * cmd.controlX + c * cmd.controlY + dx) * scale,
-          (b * cmd.controlX + d * cmd.controlY + dy) * scale,
-          offsetX + (a * cmd.x + c * cmd.y + dx) * scale,
-          (b * cmd.x + d * cmd.y + dy) * scale,
-        ),
-        CubicTo() => CubicTo(
-          offsetX + (a * cmd.control1X + c * cmd.control1Y + dx) * scale,
-          (b * cmd.control1X + d * cmd.control1Y + dy) * scale,
-          offsetX + (a * cmd.control2X + c * cmd.control2Y + dx) * scale,
-          (b * cmd.control2X + d * cmd.control2Y + dy) * scale,
-          offsetX + (a * cmd.x + c * cmd.y + dx) * scale,
-          (b * cmd.x + d * cmd.y + dy) * scale,
-        ),
-        ClosePath() => cmd,
-      };
-    }).toList();
-  }
-
-  void _contourToCommands(
-    List<PathCommand> commands,
-    List<GlyphPoint> contour,
     double offsetX,
-    double scale,
-  ) {
-    if (contour.isEmpty) return;
-
-    // TrueType quadratic curve decomposition:
-    // - on-curve points are actual endpoints
-    // - consecutive off-curve points have implicit on-curve midpoints between them
-    final List<GlyphPoint> points = _expandImplicitOnCurve(contour);
-    if (points.isEmpty) return;
-
-    // Find first on-curve point as starting point
-    int firstOn = points.indexWhere((GlyphPoint p) => p.onCurve);
-    if (firstOn == -1) {
-      // All off-curve: use midpoint of first two as start
-      firstOn = 0;
-    }
-
-    final GlyphPoint start = points[firstOn];
-    commands.add(MoveTo(offsetX + start.x * scale, start.y * scale));
-
-    int i = (firstOn + 1) % points.length;
-    int count = 0;
-    while (count < points.length) {
-      final GlyphPoint p = points[i];
-      if (p.onCurve) {
-        commands.add(LineTo(offsetX + p.x * scale, p.y * scale));
-        i = (i + 1) % points.length;
-        count++;
-      } else {
-        // Quadratic curve: collect off-curve points
-        final GlyphPoint ctrl = p;
-        i = (i + 1) % points.length;
-        count++;
-        final GlyphPoint next = points[i];
-        if (next.onCurve) {
-          commands.add(
-            QuadTo(
-              offsetX + ctrl.x * scale,
-              ctrl.y * scale,
-              offsetX + next.x * scale,
-              next.y * scale,
-            ),
-          );
-          i = (i + 1) % points.length;
-          count++;
-        } else {
-          // Implicit on-curve between two off-curve points
-          final double midX = (ctrl.x + next.x) / 2.0;
-          final double midY = (ctrl.y + next.y) / 2.0;
-          commands.add(
-            QuadTo(
-              offsetX + ctrl.x * scale,
-              ctrl.y * scale,
-              offsetX + midX * scale,
-              midY * scale,
-            ),
-          );
-          // next will be processed as control in next iteration
-        }
-      }
-      if (i == firstOn) break;
-    }
-
-    commands.add(ClosePath());
-  }
+  ) => cmds.map((PathCommand cmd) {
+    return switch (cmd) {
+      MoveTo() => MoveTo(offsetX + cmd.x * scale, cmd.y * scale),
+      LineTo() => LineTo(offsetX + cmd.x * scale, cmd.y * scale),
+      QuadTo() => QuadTo(
+        offsetX + cmd.controlX * scale,
+        cmd.controlY * scale,
+        offsetX + cmd.x * scale,
+        cmd.y * scale,
+      ),
+      CubicTo() => CubicTo(
+        offsetX + cmd.control1X * scale,
+        cmd.control1Y * scale,
+        offsetX + cmd.control2X * scale,
+        cmd.control2Y * scale,
+        offsetX + cmd.x * scale,
+        cmd.y * scale,
+      ),
+      ClosePath() => cmd,
+    };
+  }).toList();
 
   // Validates that [offset]..[offset+length] lies within [bufferLength].
   // Throws [FontParseException] if the range is out of bounds.
@@ -1126,6 +896,164 @@ class Font {
       );
     }
   }
+}
+
+// TrueType (`glyf`-based) font implementation.
+class _TrueTypeFont extends Font {
+  _TrueTypeFont._({
+    required List<int> locaOffsets,
+    required Uint8List glyfData,
+    required super.head,
+    required super.hhea,
+    required super.charToGlyph,
+    required super.hmtx,
+    required super.numGlyphs,
+    required super.kernPairs,
+    super.gsubTable,
+    super.maxGlyphCacheSize,
+    super.maxShapeCacheSize,
+  }) : _locaOffsets = locaOffsets,
+       _glyfData = glyfData,
+       super._();
+
+  final List<int> _locaOffsets;
+  final Uint8List _glyfData;
+
+  // Tracks the current composite-glyph fetch stack for cycle detection and depth limiting.
+  // Dart is single-threaded so an instance field is safe here.
+  final Set<int> _currentlyFetching = <int>{};
+  int _fetchDepth = 0;
+
+  @override
+  List<PathCommand> _fetchRawCommands(int glyphId) {
+    if (_fetchDepth > ResourceLimits.maxCompositeDepth) {
+      throw FontParseException(
+        'Composite glyph nesting depth $_fetchDepth exceeds maximum of '
+        '${ResourceLimits.maxCompositeDepth}.',
+      );
+    }
+    if (glyphId >= _numGlyphs) return const <PathCommand>[];
+    if (_currentlyFetching.contains(glyphId)) return const <PathCommand>[];
+
+    final int start = _locaOffsets[glyphId];
+    final int end = _locaOffsets[glyphId + 1];
+    if (start == end) return const <PathCommand>[];
+    if (start > end) {
+      throw FontParseException(
+        'Glyph $glyphId: loca offset range is descending (start=$start > end=$end), '
+        'indicating corrupt font data.',
+      );
+    }
+
+    // A new BinaryReader is created per call for re-entrant safety during composite recursion.
+    final BinaryReader reader = BinaryReader(_glyfData);
+    if (start > reader.length || end > reader.length) {
+      throw FontParseException(
+        'Glyph $glyphId: loca offset range $start..$end exceeds glyf '
+        'data length ${reader.length}.',
+      );
+    }
+
+    _currentlyFetching.add(glyphId);
+    _fetchDepth++;
+    try {
+      final GlyphData glyph;
+      try {
+        glyph = parseGlyph(reader.slice(start, end - start));
+      } on RangeError {
+        throw FontParseException(
+          'Glyph $glyphId: data extends past declared loca range $start..$end.',
+        );
+      }
+
+      if (glyph is SimpleGlyph) {
+        return _parseSimpleGlyphToFontUnits(glyph);
+      } else if (glyph is CompositeGlyph) {
+        final List<PathCommand> cmds = <PathCommand>[];
+        for (final CompositeComponent comp in glyph.components) {
+          // Mutual recursion through base-class cache for shared-component reuse.
+          final List<PathCommand> compCmds = _getOrFetchFontUnitCommands(
+            comp.glyphIndex,
+          );
+          cmds.addAll(
+            Font._applyCompositeTransform(
+              compCmds,
+              comp.a,
+              comp.b,
+              comp.c,
+              comp.d,
+              comp.dx,
+              comp.dy,
+            ),
+          );
+        }
+        return cmds;
+      }
+      return const <PathCommand>[];
+    } finally {
+      _currentlyFetching.remove(glyphId);
+      _fetchDepth--;
+    }
+  }
+
+  List<PathCommand> _parseSimpleGlyphToFontUnits(SimpleGlyph glyph) {
+    final List<PathCommand> cmds = <PathCommand>[];
+    for (final List<GlyphPoint> contour in glyph.contours) {
+      _contourToCommands(cmds, contour);
+    }
+    return cmds;
+  }
+
+  void _contourToCommands(
+    List<PathCommand> commands,
+    List<GlyphPoint> contour,
+  ) {
+    if (contour.isEmpty) return;
+
+    // TrueType quadratic curve decomposition:
+    // - on-curve points are actual endpoints
+    // - consecutive off-curve points have implicit on-curve midpoints between them
+    final List<GlyphPoint> points = _expandImplicitOnCurve(contour);
+    if (points.isEmpty) return;
+
+    // Find first on-curve point as starting point
+    int firstOn = points.indexWhere((GlyphPoint p) => p.onCurve);
+    if (firstOn == -1) {
+      firstOn = 0;
+    }
+
+    final GlyphPoint start = points[firstOn];
+    commands.add(MoveTo(start.x, start.y));
+
+    int i = (firstOn + 1) % points.length;
+    int count = 0;
+    while (count < points.length) {
+      final GlyphPoint p = points[i];
+      if (p.onCurve) {
+        commands.add(LineTo(p.x, p.y));
+        i = (i + 1) % points.length;
+        count++;
+      } else {
+        final GlyphPoint ctrl = p;
+        i = (i + 1) % points.length;
+        count++;
+        final GlyphPoint next = points[i];
+        if (next.onCurve) {
+          commands.add(QuadTo(ctrl.x, ctrl.y, next.x, next.y));
+          i = (i + 1) % points.length;
+          count++;
+        } else {
+          final double midX = (ctrl.x + next.x) / 2.0;
+          final double midY = (ctrl.y + next.y) / 2.0;
+          commands.add(QuadTo(ctrl.x, ctrl.y, midX, midY));
+          // next will be processed as control in next iteration
+        }
+      }
+      if (i == firstOn) break;
+    }
+
+    commands.add(ClosePath());
+  }
 
   List<GlyphPoint> _expandImplicitOnCurve(List<GlyphPoint> contour) {
     if (contour.isEmpty) return <GlyphPoint>[];
@@ -1135,12 +1063,46 @@ class Font {
       final GlyphPoint next = contour[(i + 1) % contour.length];
       result.add(curr);
       if (!curr.onCurve && !next.onCurve) {
-        // Insert implicit on-curve midpoint
         result.add(
           GlyphPoint((curr.x + next.x) / 2, (curr.y + next.y) / 2, true),
         );
       }
     }
     return result;
+  }
+}
+
+// CFF (`CFF `-based) font implementation.
+class _CffFont extends Font {
+  _CffFont._({
+    required CffFont cffFont,
+    required super.head,
+    required super.hhea,
+    required super.charToGlyph,
+    required super.hmtx,
+    required super.numGlyphs,
+    required super.kernPairs,
+    super.gsubTable,
+    super.maxGlyphCacheSize,
+    super.maxShapeCacheSize,
+  }) : _cffFont = cffFont,
+       super._();
+
+  final CffFont _cffFont;
+
+  @override
+  List<PathCommand> _fetchRawCommands(int glyphId) {
+    if (glyphId >= _numGlyphs) return const <PathCommand>[];
+    if (glyphId >= _cffFont.charstrings.length) return const <PathCommand>[];
+    final List<int> cs = _cffFont.charstrings[glyphId];
+    return interpretCharstring(
+      cs,
+      1.0,
+      0.0,
+      globalSubrs: _cffFont.globalSubrs,
+      localSubrs: _cffFont.localSubrsForGlyph(glyphId),
+      defaultWidthX: _cffFont.defaultWidthXForGlyph(glyphId),
+      nominalWidthX: _cffFont.nominalWidthXForGlyph(glyphId),
+    );
   }
 }

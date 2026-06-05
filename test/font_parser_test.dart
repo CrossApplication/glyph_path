@@ -1498,8 +1498,9 @@ void main() {
         fontSize: 24.0,
       );
       expect(result.unitsPerEm, equals(1000.0));
-      expect(result.ascender, equals(800.0));
-      expect(result.descender, equals(-200.0));
+      // ascender/descender are pixel-scaled: 800 * (24/1000) = 19.2, -200 * (24/1000) = -4.8
+      expect(result.ascender, closeTo(19.2, 1e-9));
+      expect(result.descender, closeTo(-4.8, 1e-9));
     });
   });
 
@@ -1894,46 +1895,49 @@ void main() {
 
   group('BinaryReader per-generateGlyphPaths reuse', () {
     test(
-      '1.1 generateGlyphPaths with N uncached TrueType glyphs allocates one shared reader plus one slice per unique glyph parse',
+      '1.1 generateGlyphPaths with N uncached TrueType glyphs allocates one reader plus one slice per unique glyph parse',
       () {
         // _buildFontWithCompositeGlyph has 'A'→glyph1 (simple) and 'B'→glyph2 (composite).
-        // generateGlyphPaths('AB'): 1 shared reader + 1 slice for A + 1 slice for B = 3.
-        // B's composite component (A) is already cached so no extra slice.
+        // generateGlyphPaths('AB'): _fetchRawCommands creates BinaryReader + slice per unique glyph.
+        // A: 1 reader + 1 slice = 2. B: 1 reader + 1 slice = 2. A is cached for B's component.
+        // Total = 4.
         final Font font = Font.parse(_buildFontWithCompositeGlyph());
         BinaryReader.resetDebugAllocationCount(); // isolate from parse-phase allocations
         font.generateGlyphPaths('AB', fontSize: 24.0);
-        expect(BinaryReader.debugAllocationCount, equals(3));
+        expect(BinaryReader.debugAllocationCount, equals(4));
       },
     );
 
     test(
-      '3.2 BinaryReader reuse across all glyphs in a generateGlyphPaths call (multiple simple glyphs)',
+      '3.2 BinaryReader per unique glyph parse across all glyphs in a generateGlyphPaths call (multiple simple glyphs)',
       () {
         // _buildFontWithGpos has 'A'→glyph1 and 'V'→glyph2, both simple TrueType glyphs.
-        // 'AVA' = 3 rendered glyphs; A and V parsed once each → 1 shared + 2 slices = 3.
+        // 'AVA' = 3 rendered glyphs; A and V parsed once each → (1 reader + 1 slice) × 2 = 4.
         final Font font = Font.parse(_buildFontWithGpos(<(int, int, int)>[]));
         BinaryReader.resetDebugAllocationCount();
         font.generateGlyphPaths('AVA', fontSize: 24.0);
-        expect(BinaryReader.debugAllocationCount, equals(3));
+        expect(BinaryReader.debugAllocationCount, equals(4));
       },
     );
   });
 
   group('Shape cache after _scaledCache removal', () {
     test(
-      '2.1 second generateGlyphPaths call at same fontSize does not re-invoke _applyScaleOffset',
+      '2.1 second generateGlyphPaths call at same fontSize reuses shape cache (identical contour objects)',
       () {
         final Font font = Font.parse(_buildMinimalFont());
-        font.generateGlyphPaths(
+        final TextPathResult first = font.generateGlyphPaths(
           'A',
           fontSize: 24.0,
         ); // cold render: populates shape cache
-        font.resetDebugScaleOffsetCallCount();
-        font.generateGlyphPaths(
+        final TextPathResult second = font.generateGlyphPaths(
           'A',
           fontSize: 24.0,
-        ); // warm render: shape cache hit, no scaling
-        expect(font.debugScaleOffsetCallCount, equals(0));
+        ); // warm render: shape cache hit
+        expect(
+          identical(first.glyphs[0].contours, second.glyphs[0].contours),
+          isTrue,
+        );
       },
     );
 

@@ -491,22 +491,28 @@ void main() {
       expect(font.metrics.unitsPerEm, equals(result.unitsPerEm));
     });
 
-    test('metrics.ascender matches TextPathResult.ascender', () {
+    test('metrics.ascender * scale matches TextPathResult.ascender', () {
       final Font font = Font.parse(_buildCurvedFont());
       final TextPathResult result = font.generateGlyphPaths(
         'A',
         fontSize: 16.0,
       );
-      expect(font.metrics.ascender, equals(result.ascender));
+      expect(
+        font.metrics.ascender * result.scale,
+        closeTo(result.ascender, 1e-9),
+      );
     });
 
-    test('metrics.descender matches TextPathResult.descender', () {
+    test('metrics.descender * scale matches TextPathResult.descender', () {
       final Font font = Font.parse(_buildCurvedFont());
       final TextPathResult result = font.generateGlyphPaths(
         'A',
         fontSize: 16.0,
       );
-      expect(font.metrics.descender, equals(result.descender));
+      expect(
+        font.metrics.descender * result.scale,
+        closeTo(result.descender, 1e-9),
+      );
     });
 
     test('metrics is accessible without calling generateGlyphPaths first', () {
@@ -870,52 +876,55 @@ void main() {
   });
 
   // -------------------------------------------------------------------------
-  // Group: fontSize: null (font-unit coordinates)
+  // Group: generateRawGlyphPaths (font-unit coordinates)
   // -------------------------------------------------------------------------
-  group('generateGlyphPaths fontSize null', () {
-    test('fontSize: null returns font-unit coordinates (scale = 1.0)', () {
+  group('generateRawGlyphPaths', () {
+    test('returns font-unit coordinates (scale = 1.0)', () {
       // unitsPerEm = 1000, advance = 600 → advanceWidth should equal 600.0
       final Font font = Font.parse(_buildCurvedFont());
       final List<GlyphPathResult> results = font
-          .generateGlyphPaths('A', fontSize: null)
+          .generateRawGlyphPaths('A')
           .glyphs;
       expect(results.length, equals(1));
       expect(results[0].advanceWidth, closeTo(600.0, 0.001));
     });
 
-    test('fontSize: null and fontSize: unitsPerEm yield equal coordinates', () {
-      final Font font = Font.parse(_buildCurvedFont());
-      final List<GlyphPathResult> withNull = font
-          .generateGlyphPaths('A', fontSize: null, normalizeToCubic: false)
-          .glyphs;
-      final List<GlyphPathResult> withUnitsPerEm = font
-          .generateGlyphPaths(
-            'A',
-            fontSize: font.metrics.unitsPerEm,
-            normalizeToCubic: false,
-          )
-          .glyphs;
-      expect(
-        withNull[0].advanceWidth,
-        closeTo(withUnitsPerEm[0].advanceWidth, 0.001),
-      );
-      expect(
-        withNull[0].bounds.maxX,
-        closeTo(withUnitsPerEm[0].bounds.maxX, 0.001),
-      );
-      expect(
-        withNull[0].bounds.maxY,
-        closeTo(withUnitsPerEm[0].bounds.maxY, 0.001),
-      );
-    });
+    test(
+      'yields same coordinates as generateGlyphPaths(fontSize: unitsPerEm)',
+      () {
+        final Font font = Font.parse(_buildCurvedFont());
+        final List<GlyphPathResult> fromRaw = font
+            .generateRawGlyphPaths('A', normalizeToCubic: false)
+            .glyphs;
+        final List<GlyphPathResult> withUnitsPerEm = font
+            .generateGlyphPaths(
+              'A',
+              fontSize: font.metrics.unitsPerEm,
+              normalizeToCubic: false,
+            )
+            .glyphs;
+        expect(
+          fromRaw[0].advanceWidth,
+          closeTo(withUnitsPerEm[0].advanceWidth, 0.001),
+        );
+        expect(
+          fromRaw[0].bounds.maxX,
+          closeTo(withUnitsPerEm[0].bounds.maxX, 0.001),
+        );
+        expect(
+          fromRaw[0].bounds.maxY,
+          closeTo(withUnitsPerEm[0].bounds.maxY, 0.001),
+        );
+      },
+    );
 
     test(
-      'fontSize: null coordinates scaled by fontSize/unitsPerEm match explicit fontSize',
+      'raw coordinates scaled by fontSize/unitsPerEm match explicit fontSize',
       () {
         const double fontSize = 24.0;
         final Font font = Font.parse(_buildCurvedFont());
-        final List<GlyphPathResult> fromNull = font
-            .generateGlyphPaths('A', fontSize: null, normalizeToCubic: false)
+        final List<GlyphPathResult> fromRaw = font
+            .generateRawGlyphPaths('A', normalizeToCubic: false)
             .glyphs;
         final List<GlyphPathResult> fromExplicit = font
             .generateGlyphPaths(
@@ -926,11 +935,11 @@ void main() {
             .glyphs;
         final double scale = fontSize / font.metrics.unitsPerEm;
         expect(
-          fromNull[0].advanceWidth * scale,
+          fromRaw[0].advanceWidth * scale,
           closeTo(fromExplicit[0].advanceWidth, 0.001),
         );
         expect(
-          fromNull[0].bounds.maxX * scale,
+          fromRaw[0].bounds.maxX * scale,
           closeTo(fromExplicit[0].bounds.maxX, 0.001),
         );
       },
@@ -1049,10 +1058,10 @@ void main() {
     });
 
     test(
-      'fontSize: null returns raw design-unit TextPathResult without throwing',
+      'generateRawGlyphPaths returns design-unit TextPathResult without throwing',
       () {
-        expect(() => font.generateGlyphPaths('A'), returnsNormally);
-        final TextPathResult result = font.generateGlyphPaths('A');
+        expect(() => font.generateRawGlyphPaths('A'), returnsNormally);
+        final TextPathResult result = font.generateRawGlyphPaths('A');
         expect(result.glyphs, isNotEmpty);
       },
     );
