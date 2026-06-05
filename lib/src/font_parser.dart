@@ -1,4 +1,5 @@
 /// High-level font parser that converts TrueType/OpenType font bytes into path commands.
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:cacherine/cacherine.dart';
@@ -273,7 +274,7 @@ abstract class Font {
        _kernPairs = kernPairs,
        _gsubTable = gsubTable,
        _glyphCache = SimpleLRUCache<int, List<PathCommand>>(maxGlyphCacheSize),
-       _shapeCache = SimpleLRUCache<(int, double, bool), _GlyphShape>(
+       _shapeCache = SimpleLRUCache<(int, bool), _GlyphShape>(
          maxShapeCacheSize,
        );
 
@@ -290,9 +291,9 @@ abstract class Font {
   // Tracks glyph IDs currently being fetched to detect composite cycles.
   final Set<int> _currentlyFetching = <int>{};
 
-  // Shape cache: maps (glyphId, scale, normalizeToCubic) → _GlyphShape.
+  // Shape cache: maps (glyphId, normalizeToCubic) → _GlyphShape in font-unit coords.
   // Bounded by maxCacheSize with LRU eviction.
-  final SimpleLRUCache<(int, double, bool), _GlyphShape> _shapeCache;
+  final SimpleLRUCache<(int, bool), _GlyphShape> _shapeCache;
 
   /// Number of entries currently in the glyph outline cache.
   @visibleForTesting
@@ -602,32 +603,33 @@ abstract class Font {
         cursorX += kernValue * scale;
       }
 
-      final List<Contour> contours;
-      final GlyphBounds bounds;
-
-      final _GlyphShape? cached = _lookupShapeCache(
-        glyphId,
-        scale,
-        normalizeToCubic,
-      );
+      final _GlyphShape? cached = _lookupShapeCache(glyphId, normalizeToCubic);
+      final _GlyphShape fontUnitShape;
       if (cached != null) {
-        contours = cached.contours;
-        bounds = cached.bounds;
+        fontUnitShape = cached;
       } else {
-        final List<PathCommand> pixelCmds = _applyPixelScale(
-          _getOrFetchFontUnitCommands(glyphId),
-          scale,
-          0.0,
+        final List<PathCommand> fontUnitCmds = _getOrFetchFontUnitCommands(
+          glyphId,
         );
-
-        final _GlyphShape built = _buildGlyphShape(pixelCmds, normalizeToCubic);
-        contours = built.contours;
-        bounds = built.bounds;
-        _writeShapeCache(glyphId, scale, normalizeToCubic, (
-          contours: contours,
-          bounds: bounds,
-        ));
+        final _GlyphShape built = _buildGlyphShape(
+          fontUnitCmds,
+          normalizeToCubic,
+        );
+        _writeShapeCache(glyphId, normalizeToCubic, built);
+        fontUnitShape = built;
       }
+
+      // Apply pixel scale to the font-unit shape at result-construction time.
+      final List<Contour> contours = fontUnitShape.contours
+          .map(
+            (Contour c) => Contour(
+              commands: c.commands.scale(scale),
+              winding: c.winding,
+              signedArea: c.signedArea * scale * scale,
+            ),
+          )
+          .toList();
+      final GlyphBounds bounds = fontUnitShape.bounds.scale(scale);
 
       final double glyphAdvance = _hmtx.advanceWidthForGlyph(glyphId) * scale;
 
@@ -653,16 +655,11 @@ abstract class Font {
     );
   }
 
-  _GlyphShape? _lookupShapeCache(int glyphId, double scale, bool normalize) =>
-      _shapeCache.get((glyphId, scale, normalize));
+  _GlyphShape? _lookupShapeCache(int glyphId, bool normalize) =>
+      _shapeCache.get((glyphId, normalize));
 
-  void _writeShapeCache(
-    int glyphId,
-    double scale,
-    bool normalize,
-    _GlyphShape shape,
-  ) {
-    _shapeCache.set((glyphId, scale, normalize), shape);
+  void _writeShapeCache(int glyphId, bool normalize, _GlyphShape shape) {
+    _shapeCache.set((glyphId, normalize), shape);
   }
 
   // Converts rawCommands into a _GlyphShape in a single pass.
@@ -686,6 +683,84 @@ abstract class Font {
       if (y < minY) minY = y;
       if (x > maxX) maxX = x;
       if (y > maxY) maxY = y;
+    }
+
+    void updateBoundsX(double x) {
+      hasPoints = true;
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+    }
+
+    void updateBoundsY(double y) {
+      hasPoints = true;
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+    }
+
+    // Evaluates cubic Bézier B(t) for one axis and updates the corresponding bound.
+    // p0=current, p1=ctrl1, p2=ctrl2, p3=endpoint. Solves B'(t)=0 via quadratic.
+    void updateCubicExtrema(
+      double p0,
+      double p1,
+      double p2,
+      double p3,
+      void Function(double) updateAxis,
+    ) {
+      const double eps = 1e-10;
+      final double a = -p0 + 3 * p1 - 3 * p2 + p3;
+      final double b = 2 * (p0 - 2 * p1 + p2);
+      final double c = -p0 + p1;
+      if (a.abs() < eps) {
+        if (b.abs() >= eps) {
+          final double t = -c / b;
+          if (t > 0 && t < 1) {
+            final double mt = 1 - t;
+            updateAxis(
+              mt * mt * mt * p0 +
+                  3 * mt * mt * t * p1 +
+                  3 * mt * t * t * p2 +
+                  t * t * t * p3,
+            );
+          }
+        }
+      } else {
+        final double disc = b * b - 4 * a * c;
+        if (disc >= 0) {
+          final double sq = math.sqrt(disc);
+          for (final double t in <double>[
+            (-b + sq) / (2 * a),
+            (-b - sq) / (2 * a),
+          ]) {
+            if (t > 0 && t < 1) {
+              final double mt = 1 - t;
+              updateAxis(
+                mt * mt * mt * p0 +
+                    3 * mt * mt * t * p1 +
+                    3 * mt * t * t * p2 +
+                    t * t * t * p3,
+              );
+            }
+          }
+        }
+      }
+    }
+
+    // Evaluates quadratic Bézier B(t) for one axis and updates the bound.
+    // p0=current, ctrl=control, p2=endpoint. Solves B'(t)=0 analytically.
+    void updateQuadraticExtremum(
+      double p0,
+      double ctrl,
+      double p2,
+      void Function(double) updateAxis,
+    ) {
+      const double eps = 1e-10;
+      final double denom = p0 - 2 * ctrl + p2;
+      if (denom.abs() < eps) return;
+      final double t = (p0 - ctrl) / denom;
+      if (t > 0 && t < 1) {
+        final double mt = 1 - t;
+        updateAxis(mt * mt * p0 + 2 * mt * t * ctrl + t * t * p2);
+      }
     }
 
     // Inline shoelace tracking for winding + signedArea.
@@ -759,11 +834,12 @@ abstract class Font {
             final double c2x = cmd.x + 2.0 * (cmd.controlX - cmd.x) / 3.0;
             final double c2y = cmd.y + 2.0 * (cmd.controlY - cmd.y) / 3.0;
             current.add(CubicTo(c1x, c1y, c2x, c2y, cmd.x, cmd.y));
-            updateBounds(c1x, c1y);
-            updateBounds(c2x, c2y);
+            updateCubicExtrema(curX, c1x, c2x, cmd.x, updateBoundsX);
+            updateCubicExtrema(curY, c1y, c2y, cmd.y, updateBoundsY);
           } else {
             current.add(cmd);
-            updateBounds(cmd.controlX, cmd.controlY);
+            updateQuadraticExtremum(curX, cmd.controlX, cmd.x, updateBoundsX);
+            updateQuadraticExtremum(curY, cmd.controlY, cmd.y, updateBoundsY);
           }
           updateBounds(cmd.x, cmd.y);
           addToShoelace(cmd.x, cmd.y);
@@ -771,8 +847,20 @@ abstract class Font {
           curY = cmd.y;
         case CubicTo():
           current.add(cmd);
-          updateBounds(cmd.control1X, cmd.control1Y);
-          updateBounds(cmd.control2X, cmd.control2Y);
+          updateCubicExtrema(
+            curX,
+            cmd.control1X,
+            cmd.control2X,
+            cmd.x,
+            updateBoundsX,
+          );
+          updateCubicExtrema(
+            curY,
+            cmd.control1Y,
+            cmd.control2Y,
+            cmd.y,
+            updateBoundsY,
+          );
           updateBounds(cmd.x, cmd.y);
           addToShoelace(cmd.x, cmd.y);
           curX = cmd.x;
@@ -887,34 +975,6 @@ abstract class Font {
         b * cmd.control2X + d * cmd.control2Y + dy,
         a * cmd.x + c * cmd.y + dx,
         b * cmd.x + d * cmd.y + dy,
-      ),
-      ClosePath() => cmd,
-    };
-  }).toList();
-
-  // Converts font-unit commands to pixel coordinates by applying scale and offsetX.
-  // No matrix transform; used by the base-class pipeline after _getOrFetchFontUnitCommands.
-  static List<PathCommand> _applyPixelScale(
-    List<PathCommand> cmds,
-    double scale,
-    double offsetX,
-  ) => cmds.map((PathCommand cmd) {
-    return switch (cmd) {
-      MoveTo() => MoveTo(offsetX + cmd.x * scale, cmd.y * scale),
-      LineTo() => LineTo(offsetX + cmd.x * scale, cmd.y * scale),
-      QuadTo() => QuadTo(
-        offsetX + cmd.controlX * scale,
-        cmd.controlY * scale,
-        offsetX + cmd.x * scale,
-        cmd.y * scale,
-      ),
-      CubicTo() => CubicTo(
-        offsetX + cmd.control1X * scale,
-        cmd.control1Y * scale,
-        offsetX + cmd.control2X * scale,
-        cmd.control2Y * scale,
-        offsetX + cmd.x * scale,
-        cmd.y * scale,
       ),
       ClosePath() => cmd,
     };

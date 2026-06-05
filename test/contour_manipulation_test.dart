@@ -223,10 +223,16 @@ void main() {
       }
     });
 
-    test('command count is preserved', () {
-      final Contour c = _cwSquare();
-      expect(c.rotated(1).commands.length, equals(c.commands.length));
-    });
+    test(
+      'command count increases by 1 for non-zero shift (explicit wrap segment)',
+      () {
+        // The rotated interior keeps the pivot as its last element, and adds an
+        // explicit LineTo(p0) as the wrap segment that was previously implicit
+        // in ClosePath. This increases the count by 1 for any non-zero shift.
+        final Contour c = _cwSquare();
+        expect(c.rotated(1).commands.length, equals(c.commands.length + 1));
+      },
+    );
 
     test('starts with MoveTo and ends with ClosePath', () {
       final Contour r = _cwSquare().rotated(2);
@@ -259,5 +265,51 @@ void main() {
         expect(m4.y, closeTo(m0.y, 1e-9));
       },
     );
+
+    test('rotated() preserves CubicTo when pivot is a CubicTo', () {
+      // Contour: MoveTo(0,0) CubicTo(c1,c2,p1) ClosePath
+      // vertexCount=2; rotated(1) pivots on the CubicTo endpoint.
+      final List<PathCommand> cmds = <PathCommand>[
+        MoveTo(0.0, 0.0),
+        CubicTo(10.0, 20.0, 30.0, 40.0, 50.0, 0.0),
+        ClosePath(),
+      ];
+      final ({double signedArea, WindingDirection winding}) r =
+          computeWindingResult(cmds);
+      final Contour c = Contour(
+        commands: List<PathCommand>.unmodifiable(cmds),
+        winding: r.winding,
+        signedArea: r.signedArea,
+      );
+      final Contour rotated = c.rotated(1);
+      expect(
+        rotated.commands.whereType<CubicTo>(),
+        isNotEmpty,
+        reason: 'CubicTo at the pivot must be retained in the rotated contour',
+      );
+    });
+
+    test('rotated() preserves QuadTo when pivot is a QuadTo', () {
+      // Contour: MoveTo(0,0) QuadTo(ctrl,p1) ClosePath
+      // vertexCount=2; rotated(1) pivots on the QuadTo endpoint.
+      final List<PathCommand> cmds = <PathCommand>[
+        MoveTo(0.0, 0.0),
+        QuadTo(25.0, 50.0, 50.0, 0.0),
+        ClosePath(),
+      ];
+      final ({double signedArea, WindingDirection winding}) r =
+          computeWindingResult(cmds);
+      final Contour c = Contour(
+        commands: List<PathCommand>.unmodifiable(cmds),
+        winding: r.winding,
+        signedArea: r.signedArea,
+      );
+      final Contour rotated = c.rotated(1);
+      expect(
+        rotated.commands.whereType<QuadTo>(),
+        isNotEmpty,
+        reason: 'QuadTo at the pivot must be retained in the rotated contour',
+      );
+    });
   });
 }

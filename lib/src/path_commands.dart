@@ -234,14 +234,11 @@ class Contour {
       ...expanded.sublist(0, splitAt),
     ];
 
-    // Remove the trailing element if it became a LineTo to the new start
-    // (i.e. the explicit close-to-newStart is redundant when we add ClosePath).
-    // Actually: the last element is the segment that arrives at the new start,
-    // which is now the MoveTo. Remove it.
-    final List<PathCommand> newInterior = rotatedInterior.sublist(
-      0,
-      rotatedInterior.length - 1,
-    );
+    // The pivot segment is the last element of rotatedInterior and must be
+    // retained so that curve topology (QuadTo, CubicTo) is preserved.
+    // ClosePath then closes from the new start back to itself — a degenerate
+    // no-op that is safe for SVG, Flutter Canvas, and Skia.
+    final List<PathCommand> newInterior = rotatedInterior;
 
     final List<PathCommand> newCommands = <PathCommand>[
       MoveTo(newStartX, newStartY),
@@ -507,6 +504,49 @@ extension PathCommandListTransform on List<PathCommand> {
     ).toList();
   }
 
+  /// Returns a new list with all coordinates multiplied by [factor].
+  ///
+  /// [ClosePath] commands are returned unchanged. The original list is not
+  /// mutated; each method returns a new list.
+  List<PathCommand> scale(double factor) {
+    return map(
+      (PathCommand cmd) => switch (cmd) {
+        MoveTo(:final double x, :final double y) => MoveTo(
+          x * factor,
+          y * factor,
+        ),
+        LineTo(:final double x, :final double y) => LineTo(
+          x * factor,
+          y * factor,
+        ),
+        QuadTo(
+          :final double controlX,
+          :final double controlY,
+          :final double x,
+          :final double y,
+        ) =>
+          QuadTo(controlX * factor, controlY * factor, x * factor, y * factor),
+        CubicTo(
+          :final double control1X,
+          :final double control1Y,
+          :final double control2X,
+          :final double control2Y,
+          :final double x,
+          :final double y,
+        ) =>
+          CubicTo(
+            control1X * factor,
+            control1Y * factor,
+            control2X * factor,
+            control2Y * factor,
+            x * factor,
+            y * factor,
+          ),
+        ClosePath() => ClosePath(),
+      },
+    ).toList();
+  }
+
   /// Returns a new list with all Y coordinates negated (X unchanged).
   ///
   /// Useful for converting from font Y-up coordinates to screen Y-down
@@ -561,6 +601,10 @@ class GlyphBounds {
 
   /// Maximum y-coordinate across all command points (including control points).
   final double maxY;
+
+  /// Returns a new [GlyphBounds] with each field multiplied by [factor].
+  GlyphBounds scale(double factor) =>
+      GlyphBounds(minX * factor, minY * factor, maxX * factor, maxY * factor);
 }
 
 /// Path data and metrics for a single rendered glyph.

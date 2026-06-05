@@ -239,10 +239,10 @@ void main() {
         font.generateGlyphPaths('A', fontSize: 12.0);
         font.generateGlyphPaths('B', fontSize: 12.0);
         font.generateGlyphPaths('C', fontSize: 12.0);
-        // Access A again at a different scale to move it to MRU in the glyph cache.
-        // Using a different fontSize forces a scaled-cache miss, causing _renderTrueTypeGlyph
-        // to call _glyphCache.get(1), which promotes A to MRU.
-        font.generateGlyphPaths('A', fontSize: 24.0);
+        // Access A again with a different normalizeToCubic to force a shape-cache
+        // miss, which causes _getOrFetchFontUnitCommands to be called and promotes
+        // A to MRU in the glyph cache.
+        font.generateGlyphPaths('A', fontSize: 12.0, normalizeToCubic: false);
         // Insert D — should evict B (now LRU) but keep A.
         font.generateGlyphPaths('D', fontSize: 12.0);
         expect(

@@ -798,23 +798,20 @@ void main() {
   // Group 4: Bounding box calculation (tasks 4.1–4.3)
   // -------------------------------------------------------------------------
   group('generateGlyphPaths bounds', () {
-    test(
-      'bounds encompass all command coordinates (including control point)',
-      () {
-        // Glyph: MoveTo(0,0), QuadTo(50,100, 100,0), ClosePath at scale=1
-        // Using normalizeToCubic: false to retain QuadTo for this bounds test.
-        // minX=0, maxX=100, minY=0, maxY=100 (QuadTo control at y=100)
-        final Font font = Font.parse(_buildCurvedFont());
-        final List<GlyphPathResult> results = font
-            .generateGlyphPaths('A', fontSize: 1000.0, normalizeToCubic: false)
-            .glyphs;
-        final GlyphBounds b = results[0].bounds;
-        expect(b.minX, closeTo(0.0, 0.001));
-        expect(b.maxX, closeTo(100.0, 0.001));
-        expect(b.minY, closeTo(0.0, 0.001));
-        expect(b.maxY, closeTo(100.0, 0.001));
-      },
-    );
+    test('bounds reflect curve extrema for all on-curve endpoints', () {
+      // Glyph: MoveTo(0,0), QuadTo(50,100, 100,0), ClosePath at scale=1.
+      // Endpoints: (0,0) and (100,0). Curve extremum Y at t=0.5: B_y(0.5)=50.
+      // maxX=100 (endpoint), maxY=50 (extremum), minY=0 (endpoints).
+      final Font font = Font.parse(_buildCurvedFont());
+      final List<GlyphPathResult> results = font
+          .generateGlyphPaths('A', fontSize: 1000.0, normalizeToCubic: false)
+          .glyphs;
+      final GlyphBounds b = results[0].bounds;
+      expect(b.minX, closeTo(0.0, 0.001));
+      expect(b.maxX, closeTo(100.0, 0.001));
+      expect(b.minY, closeTo(0.0, 0.001));
+      expect(b.maxY, closeTo(50.0, 0.001));
+    });
 
     test('empty glyph (space) returns GlyphBounds.zero', () {
       final Font font = Font.parse(_buildCurvedFont());
@@ -827,34 +824,37 @@ void main() {
       expect(results[0].bounds.maxY, equals(0.0));
     });
 
-    test('control point is included in AABB (maxY reflects QuadTo control)', () {
-      // Using normalizeToCubic: false to retain QuadTo; control point at y=100.
-      // Without control point, maxY would be 0 (both endpoints at y=0).
-      final Font font = Font.parse(_buildCurvedFont());
-      final List<GlyphPathResult> results = font
-          .generateGlyphPaths('A', fontSize: 1000.0, normalizeToCubic: false)
-          .glyphs;
-      expect(results[0].bounds.maxY, closeTo(100.0, 0.001));
-    });
-
     test(
-      'normalizeToCubic: true bounds use CubicTo control points, not original QuadTo',
+      'extrema-based AABB: maxY reflects actual curve peak, not control point',
       () {
-        // Glyph: MoveTo(0,0), QuadTo(50,100, 100,0) → converted CubicTo(33.3,66.7, 66.7,66.7, 100,0)
-        // With normalizeToCubic: true, maxY = 2/3 * 100 ≈ 66.67 (cubic control points).
-        // This differs from normalizeToCubic: false where maxY = 100 (QuadTo control).
+        // QuadTo(50,100, 100,0) from (0,0): control Y=100, actual extremum Y=50.
+        // Bounds must use the extremum (tight AABB), not the control-point envelope.
         final Font font = Font.parse(_buildCurvedFont());
         final List<GlyphPathResult> results = font
-            .generateGlyphPaths('A', fontSize: 1000.0, normalizeToCubic: true)
+            .generateGlyphPaths('A', fontSize: 1000.0, normalizeToCubic: false)
             .glyphs;
-        expect(results[0].bounds.maxY, closeTo(200.0 / 3.0, 0.001));
+        expect(results[0].bounds.maxY, closeTo(50.0, 0.001));
       },
     );
 
     test(
-      'fused path: normalizeToCubic: false bounds equal normalizeToCubic: true bounds scaled by control point geometry',
+      'normalizeToCubic: true and false produce the same extrema-based maxY',
       () {
-        // Both modes should include control points in bounds. Verify both are non-zero.
+        // QuadTo→CubicTo conversion does not change the geometric curve extent.
+        // Both modes should report the same actual curve peak maxY ≈ 50.
+        final Font font = Font.parse(_buildCurvedFont());
+        final List<GlyphPathResult> results = font
+            .generateGlyphPaths('A', fontSize: 1000.0, normalizeToCubic: true)
+            .glyphs;
+        expect(results[0].bounds.maxY, closeTo(50.0, 0.001));
+      },
+    );
+
+    test(
+      'both normalizeToCubic modes produce non-zero, equal extrema-based bounds',
+      () {
+        // Extrema are geometry-based: QuadTo and its CubicTo equivalent share the
+        // same actual curve peak, so maxY is equal across both modes.
         final Font font = Font.parse(_buildCurvedFont());
         final GlyphBounds quadBounds = font
             .generateGlyphPaths('A', fontSize: 1000.0, normalizeToCubic: false)
@@ -866,11 +866,9 @@ void main() {
             .glyphs
             .first
             .bounds;
-        // Both modes produce non-zero bounds.
         expect(quadBounds.maxY, greaterThan(0.0));
         expect(cubicBounds.maxY, greaterThan(0.0));
-        // QuadTo control (y=100) > CubicTo control points (y≈66.67).
-        expect(quadBounds.maxY, greaterThan(cubicBounds.maxY));
+        expect(quadBounds.maxY, closeTo(cubicBounds.maxY, 0.001));
       },
     );
   });
