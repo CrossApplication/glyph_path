@@ -331,6 +331,12 @@ List<int> _parseFdSelect(
       );
     }
     for (int i = 0; i < nRanges; i++) {
+      if (i > 0 && rangeStarts[i] <= rangeStarts[i - 1]) {
+        throw FontParseException(
+          'FDSelect format 3: range[$i].first (${rangeStarts[i]}) '
+          'must be greater than range[${i - 1}].first (${rangeStarts[i - 1]}).',
+        );
+      }
       if (rangeStarts[i] >= sentinel) {
         throw FontParseException(
           'FDSelect format 3: range[$i].first (${rangeStarts[i]}) '
@@ -399,6 +405,11 @@ void _skipIndex(BinaryReader reader) {
   final int count = reader.readUint16();
   if (count == 0) return;
   final int offSize = reader.readUint8();
+  if (offSize < 1 || offSize > 4) {
+    throw FontParseException(
+      'CFF INDEX offSize $offSize is outside the valid range 1–4.',
+    );
+  }
   // Read all count+1 offsets and skip past the data
   int lastOffset = 0;
   for (int i = 0; i <= count; i++) {

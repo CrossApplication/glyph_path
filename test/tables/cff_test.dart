@@ -25,6 +25,16 @@ Uint8List _topDictOffSizeBytes(int offSize) => Uint8List.fromList(<int>[
   offSize, // offSize field under test
 ]);
 
+/// Minimal 7-byte CFF buffer where the Name INDEX has [offSize] as its offSize
+/// field.  Used to test that [_skipIndex] rejects invalid offSize values.
+///
+/// Layout: CFF header | Name INDEX count=1 | offSize byte
+Uint8List _nameIndexOffSizeBytes(int offSize) => Uint8List.fromList(<int>[
+  1, 0, 4, 1, // CFF header: major=1, minor=0, hdrSize=4, globalOffSize=1
+  0, 1, // Name INDEX: count=1 (non-zero so _skipIndex reads offSize)
+  offSize, // offSize field under test
+]);
+
 /// Minimal valid CFF buffer with Top DICT INDEX offSize = 1.
 ///
 /// charstrings at offset 17, one glyph (endchar).
@@ -155,6 +165,29 @@ void main() {
     });
   });
 
+  group('_skipIndex offSize validation', () {
+    test('throws FontParseException for offSize = 0 in Name INDEX', () {
+      expect(
+        () => parseCff(BinaryReader(_nameIndexOffSizeBytes(0))),
+        throwsA(isA<FontParseException>()),
+      );
+    });
+
+    test('throws FontParseException for offSize = 5 in Name INDEX', () {
+      expect(
+        () => parseCff(BinaryReader(_nameIndexOffSizeBytes(5))),
+        throwsA(isA<FontParseException>()),
+      );
+    });
+
+    test('throws FontParseException for offSize = 255 in Name INDEX', () {
+      expect(
+        () => parseCff(BinaryReader(_nameIndexOffSizeBytes(255))),
+        throwsA(isA<FontParseException>()),
+      );
+    });
+  });
+
   group('CFF FDSelect format 3 sentinel validation', () {
     test('throws FontParseException when range.first > sentinel', () {
       // range0=(0,fd=0), range1=(4,fd=0) — first=4 > sentinel=3
@@ -207,6 +240,42 @@ void main() {
         0, 3, // sentinel=3
       ]);
       expect(() => parseCff(BinaryReader(bytes)), returnsNormally);
+    });
+
+    test('throws FontParseException when range[1].first == range[0].first', () {
+      // range0=(0,fd=0), range1=(0,fd=0) — duplicate first values (non-monotonic)
+      final Uint8List bytes = _buildFdSelectBuffer(<int>[
+        3, 0, 2,
+        0, 0, 0, // range0: first=0, fd=0
+        0, 0, 0, // range1: first=0 == range0.first (duplicate)
+        0, 3, // sentinel=3
+      ]);
+      expect(
+        () => parseCff(BinaryReader(bytes)),
+        throwsA(isA<FontParseException>()),
+      );
+    });
+
+    test('throws FontParseException when range[1].first < range[0].first', () {
+      // 3 ranges needed since range[0].first must be 0:
+      //   range0=(0,fd=0), range1=(2,fd=0), range2=(1,fd=0) — range2 reverses.
+      // FDSelect payload is 14 bytes, longer than the 11-byte window baked into
+      // _fdSelectBase, so we build the buffer manually. The monotonicity check
+      // fires during FDSelect parsing — before FDArray is reached — so the
+      // mismatched FDArray offset never matters.
+      final List<int> raw = <int>[
+        ..._fdSelectBase,
+        3, 0, 3, // format=3, nRanges=3
+        0, 0, 0, // range0: first=0, fd=0
+        0, 2, 0, // range1: first=2, fd=0
+        0, 1, 0, // range2: first=1 < range1.first=2 → should throw
+        0, 3, // sentinel=3
+        0, 1, 1, 1, 2, 0, // dummy FDArray (unreachable)
+      ];
+      expect(
+        () => parseCff(BinaryReader(Uint8List.fromList(raw))),
+        throwsA(isA<FontParseException>()),
+      );
     });
   });
 
