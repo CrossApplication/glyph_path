@@ -11,8 +11,13 @@ echo "Running pre-commit hooks for Dart..."
 
 if command -v fvm >/dev/null 2>&1; then
   DART="fvm dart"
-else
+elif [ -x "$HOME/fvm/versions/stable/bin/dart" ]; then
+  DART="$HOME/fvm/versions/stable/bin/dart"
+elif command -v dart >/dev/null 2>&1; then
   DART="dart"
+else
+  echo "dart not found, skipping Dart pre-commit hooks"
+  exit 0
 fi
 
 # dart fix only accepts one path at a time; iterate over staged files.
