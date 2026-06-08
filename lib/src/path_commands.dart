@@ -590,16 +590,20 @@ class GlyphBounds {
   /// Creates a zero [GlyphBounds] with all fields set to `0.0`.
   const GlyphBounds.zero() : minX = 0.0, minY = 0.0, maxX = 0.0, maxY = 0.0;
 
-  /// Minimum x-coordinate across all command points (including control points).
+  /// Minimum x-coordinate of the geometrically tight Bézier extrema (always
+  /// contained within or equal to the control-point envelope).
   final double minX;
 
-  /// Minimum y-coordinate across all command points (including control points).
+  /// Minimum y-coordinate of the geometrically tight Bézier extrema (always
+  /// contained within or equal to the control-point envelope).
   final double minY;
 
-  /// Maximum x-coordinate across all command points (including control points).
+  /// Maximum x-coordinate of the geometrically tight Bézier extrema (always
+  /// contained within or equal to the control-point envelope).
   final double maxX;
 
-  /// Maximum y-coordinate across all command points (including control points).
+  /// Maximum y-coordinate of the geometrically tight Bézier extrema (always
+  /// contained within or equal to the control-point envelope).
   final double maxY;
 
   /// Returns a new [GlyphBounds] with each field multiplied by [factor].
