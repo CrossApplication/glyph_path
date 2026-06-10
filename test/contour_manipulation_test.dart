@@ -312,4 +312,64 @@ void main() {
       );
     });
   });
+
+  // -------------------------------------------------------------------------
+  // flipY()
+  // -------------------------------------------------------------------------
+  group('Contour.flipY()', () {
+    test('CW contour becomes CCW', () {
+      final Contour c = _cwTriangle();
+      expect(c.winding, WindingDirection.clockwise);
+      expect(c.flipY().winding, WindingDirection.counterClockwise);
+    });
+
+    test('CCW contour becomes CW', () {
+      final Contour c = _ccwTriangle();
+      expect(c.winding, WindingDirection.counterClockwise);
+      expect(c.flipY().winding, WindingDirection.clockwise);
+    });
+
+    test('signedArea is negated', () {
+      final Contour c = _cwTriangle();
+      expect(c.flipY().signedArea, closeTo(-c.signedArea, 1e-9));
+    });
+
+    test('Y coordinates are negated', () {
+      final Contour c = _cwTriangle();
+      final Contour f = c.flipY();
+      // MoveTo(0,0) → (0, 0); LineTo(10,0) → (10, 0); LineTo(0,10) → (0, -10)
+      expect((f.commands[0] as MoveTo).y, closeTo(0.0, 1e-9));
+      expect((f.commands[1] as LineTo).y, closeTo(0.0, 1e-9));
+      expect((f.commands[2] as LineTo).y, closeTo(-10.0, 1e-9));
+    });
+
+    test('X coordinates are unchanged', () {
+      final Contour c = _cwTriangle();
+      final Contour f = c.flipY();
+      expect((f.commands[0] as MoveTo).x, closeTo(0.0, 1e-9));
+      expect((f.commands[1] as LineTo).x, closeTo(10.0, 1e-9));
+      expect((f.commands[2] as LineTo).x, closeTo(0.0, 1e-9));
+    });
+
+    test('command count is unchanged', () {
+      final Contour c = _cwSquare();
+      expect(c.flipY().commands.length, equals(c.commands.length));
+    });
+
+    test('commands list is unmodifiable', () {
+      final List<PathCommand> cmds = _cwTriangle().flipY().commands;
+      expect(() => cmds.add(ClosePath()), throwsUnsupportedError);
+    });
+
+    test('double flipY restores original winding', () {
+      final Contour c = _cwTriangle();
+      expect(c.flipY().flipY().winding, equals(c.winding));
+    });
+
+    test('double flipY restores original Y coordinates', () {
+      final Contour c = _cwTriangle();
+      final Contour restored = c.flipY().flipY();
+      expect((restored.commands[2] as LineTo).y, closeTo(10.0, 1e-9));
+    });
+  });
 }

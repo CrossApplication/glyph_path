@@ -1,11 +1,26 @@
 /// Core path command types and result structure for text-to-path conversion.
 
-/// Orientation of a closed contour outline.
+/// Orientation of a closed contour outline, computed in font coordinate space (Y-axis up).
+///
+/// Font coordinates use Y-up, so a contour that appears clockwise in a screen
+/// rendering (Y-axis down) has a **negative** shoelace sum in font space and is
+/// therefore classified as [counterClockwise] here.
+///
+/// If you flip coordinates for screen rendering (e.g. via
+/// [PathCommandListTransform.flipY]), use [Contour.flipY] instead of applying
+/// flipY to the raw command list so that [Contour.winding] is updated to
+/// reflect the new orientation.
 enum WindingDirection {
-  /// Clockwise orientation (positive signed area in screen coordinates, Y-axis down).
+  /// Clockwise orientation in font coordinate space (positive shoelace sum, Y-axis up).
+  ///
+  /// In a typical Y-down screen rendering these contours appear counter-clockwise.
+  /// Use [Contour.flipY] to obtain a contour with correctly updated [Contour.winding].
   clockwise,
 
-  /// Counter-clockwise orientation (negative signed area in screen coordinates).
+  /// Counter-clockwise orientation in font coordinate space (negative shoelace sum, Y-axis up).
+  ///
+  /// In a typical Y-down screen rendering these contours appear clockwise.
+  /// Use [Contour.flipY] to obtain a contour with correctly updated [Contour.winding].
   counterClockwise,
 }
 
@@ -37,6 +52,22 @@ class Contour {
   /// absolute area than inner counters (holes). This is useful for morphing workflows
   /// that need to match corresponding contours across glyphs.
   final double signedArea;
+
+  /// Returns a new [Contour] with all Y coordinates negated and [winding] flipped.
+  ///
+  /// Use this instead of [PathCommandListTransform.flipY] when working with
+  /// [Contour] objects so that [winding] and [signedArea] remain consistent
+  /// with the transformed coordinates. [signedArea] is negated because Y-flip
+  /// reverses orientation.
+  Contour flipY() {
+    return Contour(
+      commands: List<PathCommand>.unmodifiable(commands.flipY()),
+      winding: winding == WindingDirection.clockwise
+          ? WindingDirection.counterClockwise
+          : WindingDirection.clockwise,
+      signedArea: -signedArea,
+    );
+  }
 
   /// Returns a new [Contour] that traces the same closed outline in the opposite
   /// direction.
@@ -662,7 +693,7 @@ class GlyphPathResult {
   /// use [positionX] instead.
   final double advanceWidth;
 
-  /// Tight axis-aligned bounding box of all coordinate and control points in [commands].
+  /// Geometrically tight axis-aligned bounding box computed via Bézier extrema.
   ///
   /// Equals [GlyphBounds.zero] when [commands] is empty (e.g., the space character).
   final GlyphBounds bounds;
