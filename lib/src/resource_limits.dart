@@ -76,6 +76,14 @@ abstract final class ResourceLimits {
   /// CPU-exhaustion from crafted segments with enormous declared ranges.
   static const int maxCmapIterations = 65536;
 
+  /// Maximum cumulative code-point span across all groups in a cmap format 12 table.
+  ///
+  /// Equals [maxUnicodeCodePoint] + 1 (the total count of valid Unicode scalar
+  /// values, U+0000–U+10FFFF). A format 12 table whose group spans sum to more
+  /// than this is rejected before any inner-loop iteration, preventing
+  /// CPU-exhaustion from crafted fonts with overlapping or redundant groups.
+  static const int maxCmapFormat12Span = maxUnicodeCodePoint + 1;
+
   /// Maximum CFF Type 2 subroutine call nesting depth.
   ///
   /// Real-world fonts rarely exceed 3–5 levels. This limit provides ample

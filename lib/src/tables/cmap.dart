@@ -207,12 +207,16 @@ Map<int, int> parseCmapFormat12(BinaryReader reader) {
     );
   }
 
-  final Map<int, int> result = <int, int>{};
+  // Pre-read all group headers so the cumulative span can be validated before
+  // any inner-loop iteration begins (mirrors the format 4 pre-check pattern).
+  final List<(int, int, int)> groups = <(int, int, int)>[];
   for (int i = 0; i < numGroups; i++) {
-    final int startCharCode = reader.readUint32();
-    final int endCharCode = reader.readUint32();
-    final int startGlyphId = reader.readUint32();
+    groups.add((reader.readUint32(), reader.readUint32(), reader.readUint32()));
+  }
 
+  int totalSpan = 0;
+  for (int i = 0; i < numGroups; i++) {
+    final (int startCharCode, int endCharCode, _) = groups[i];
     if (startCharCode > endCharCode) {
       throw FontParseException(
         'cmap format 12 group $i has inverted range: '
@@ -221,7 +225,23 @@ Map<int, int> parseCmapFormat12(BinaryReader reader) {
         offset: base,
       );
     }
+    final int effectiveEnd = min(
+      endCharCode,
+      ResourceLimits.maxUnicodeCodePoint,
+    );
+    totalSpan += effectiveEnd - startCharCode + 1;
+    if (totalSpan > ResourceLimits.maxCmapFormat12Span) {
+      throw FontParseException(
+        'cmap format 12 cumulative code point span ($totalSpan) exceeds '
+        'ResourceLimits.maxCmapFormat12Span '
+        '(${ResourceLimits.maxCmapFormat12Span})',
+        offset: base,
+      );
+    }
+  }
 
+  final Map<int, int> result = <int, int>{};
+  for (final (int startCharCode, int endCharCode, int startGlyphId) in groups) {
     final int effectiveEnd = min(
       endCharCode,
       ResourceLimits.maxUnicodeCodePoint,

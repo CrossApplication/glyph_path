@@ -125,4 +125,31 @@ void main() {
       expect(result.containsKey(0x110000), isFalse);
     });
   });
+
+  group('parseCmapFormat12: cumulative span guard', () {
+    test(
+      'two full-Unicode groups exceed maxCmapFormat12Span and throw FontParseException',
+      () {
+        // Group 1: U+0000..U+10FFFF (0x110000 iterations = exactly the limit).
+        // Group 2: U+0000..U+0000   (1 more → total exceeds limit).
+        // The pre-check must throw before any inner-loop iteration.
+        final Uint8List bytes = _buildFormat12(<(int, int, int)>[
+          (0x0000, 0x10FFFF, 1),
+          (0x0000, 0x0000, 2),
+        ]);
+        expect(
+          () => parseCmapFormat12(BinaryReader(bytes)),
+          throwsA(isA<FontParseException>()),
+        );
+      },
+    );
+
+    test('group span below maxCmapFormat12Span parses normally', () {
+      // Span = 0x5A - 0x41 + 1 = 26 << maxCmapFormat12Span → span guard must not fire.
+      final Uint8List bytes = _buildFormat12(<(int, int, int)>[
+        (0x41, 0x5A, 1),
+      ]);
+      expect(() => parseCmapFormat12(BinaryReader(bytes)), returnsNormally);
+    });
+  });
 }
