@@ -625,12 +625,12 @@ class GlyphPathResult {
   /// [commands] is computed lazily on first access; construction does not
   /// allocate the flat command list.
   GlyphPathResult({
-    required this.contours,
+    required List<Contour> contours,
     required this.positionX,
     required this.advanceWidth,
     required this.bounds,
     required this.sourceText,
-  });
+  }) : contours = List<Contour>.unmodifiable(contours);
 
   /// Closed sub-paths of this glyph in glyph-local coordinates.
   ///
@@ -652,7 +652,9 @@ class GlyphPathResult {
 
   List<PathCommand> _buildCommands() {
     if (contours.isEmpty) return const <PathCommand>[];
-    return <PathCommand>[for (final Contour c in contours) ...c.commands];
+    return List<PathCommand>.unmodifiable(<PathCommand>[
+      for (final Contour c in contours) ...c.commands,
+    ]);
   }
 
   /// Glyph's own horizontal advance in scaled units, excluding kerning.

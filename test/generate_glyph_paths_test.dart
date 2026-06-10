@@ -1066,6 +1066,46 @@ void main() {
   });
 
   // -------------------------------------------------------------------------
+  // Group: GlyphPathResult immutability
+  // -------------------------------------------------------------------------
+  group('GlyphPathResult immutability', () {
+    late Font font;
+
+    setUp(() {
+      font = Font.parse(_buildCurvedFont());
+    });
+
+    test('contours.clear() throws UnsupportedError', () {
+      final GlyphPathResult g = font
+          .generateGlyphPaths('A', fontSize: 24.0)
+          .glyphs[0];
+      expect(() => g.contours.clear(), throwsUnsupportedError);
+    });
+
+    test('contours.add(...) throws UnsupportedError', () {
+      final GlyphPathResult g = font
+          .generateGlyphPaths('A', fontSize: 24.0)
+          .glyphs[0];
+      final Contour dummy = g.contours[0];
+      expect(() => g.contours.add(dummy), throwsUnsupportedError);
+    });
+
+    test('commands.add(MoveTo(0, 0)) throws UnsupportedError', () {
+      final GlyphPathResult g = font
+          .generateGlyphPaths('A', fontSize: 24.0)
+          .glyphs[0];
+      expect(() => g.commands.add(MoveTo(0, 0)), throwsUnsupportedError);
+    });
+
+    test('commands.clear() throws UnsupportedError', () {
+      final GlyphPathResult g = font
+          .generateGlyphPaths('A', fontSize: 24.0)
+          .glyphs[0];
+      expect(() => g.commands.clear(), throwsUnsupportedError);
+    });
+  });
+
+  // -------------------------------------------------------------------------
   // Group 7: measureText fontSize validation
   // -------------------------------------------------------------------------
   group('measureText fontSize validation', () {
