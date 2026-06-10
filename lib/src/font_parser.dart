@@ -763,48 +763,23 @@ abstract class Font {
       }
     }
 
-    // Inline shoelace tracking for winding + signedArea.
-    double? firstX, firstY, prevX, prevY;
-    double shoelaceSum = 0.0;
     double curX = 0.0, curY = 0.0;
-
-    void addToShoelace(double x, double y) {
-      if (prevX != null) {
-        shoelaceSum += prevX! * y - x * prevY!;
-      }
-      prevX = x;
-      prevY = y;
-    }
 
     void flushContour() {
       if (current.isEmpty || current.first is! MoveTo) {
         current = <PathCommand>[];
-        firstX = null;
-        firstY = null;
-        prevX = null;
-        prevY = null;
-        shoelaceSum = 0.0;
         return;
       }
-      if (prevX != null && firstX != null) {
-        shoelaceSum += prevX! * firstY! - firstX! * prevY!;
-      }
-      final double area = shoelaceSum / 2.0;
+      final ({WindingDirection winding, double signedArea}) wResult =
+          computeWindingResult(current);
       contours.add(
         Contour(
           commands: List<PathCommand>.unmodifiable(current),
-          winding: shoelaceSum >= 0
-              ? WindingDirection.clockwise
-              : WindingDirection.counterClockwise,
-          signedArea: area,
+          winding: wResult.winding,
+          signedArea: wResult.signedArea,
         ),
       );
       current = <PathCommand>[];
-      firstX = null;
-      firstY = null;
-      prevX = null;
-      prevY = null;
-      shoelaceSum = 0.0;
     }
 
     for (final PathCommand cmd in rawCommands) {
@@ -815,16 +790,11 @@ abstract class Font {
           }
           current.add(cmd);
           updateBounds(cmd.x, cmd.y);
-          firstX = cmd.x;
-          firstY = cmd.y;
-          prevX = cmd.x;
-          prevY = cmd.y;
           curX = cmd.x;
           curY = cmd.y;
         case LineTo():
           current.add(cmd);
           updateBounds(cmd.x, cmd.y);
-          addToShoelace(cmd.x, cmd.y);
           curX = cmd.x;
           curY = cmd.y;
         case QuadTo():
@@ -842,7 +812,6 @@ abstract class Font {
             updateQuadraticExtremum(curY, cmd.controlY, cmd.y, updateBoundsY);
           }
           updateBounds(cmd.x, cmd.y);
-          addToShoelace(cmd.x, cmd.y);
           curX = cmd.x;
           curY = cmd.y;
         case CubicTo():
@@ -862,7 +831,6 @@ abstract class Font {
             updateBoundsY,
           );
           updateBounds(cmd.x, cmd.y);
-          addToShoelace(cmd.x, cmd.y);
           curX = cmd.x;
           curY = cmd.y;
         case ClosePath():
