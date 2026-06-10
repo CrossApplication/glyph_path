@@ -89,10 +89,15 @@ class TextLayoutResult {
   /// Number of design units per em square.
   final double unitsPerEm;
 
-  /// Typographic ascender in design units.
+  /// Typographic ascender height in the same pixel coordinate space as [TextLineResult.baselineY].
+  ///
+  /// Equals `font.ascender * (fontSize / unitsPerEm)`. Use `ascender / (fontSize / unitsPerEm)`
+  /// to recover the design-unit value if needed.
   final double ascender;
 
-  /// Typographic descender in design units (typically negative).
+  /// Typographic descender depth in the same pixel coordinate space as [TextLineResult.baselineY].
+  ///
+  /// Equals `font.descender * (fontSize / unitsPerEm)`. Typically negative.
   final double descender;
 
   /// The alignment used when this result was produced.
@@ -233,8 +238,8 @@ class TextLayout {
       lines: lines,
       totalHeight: wrappedLines.length * lineHeight,
       unitsPerEm: _font.unitsPerEm,
-      ascender: _font.ascender,
-      descender: _font.descender,
+      ascender: _font.ascender * scale,
+      descender: _font.descender * scale,
       alignment: alignment,
     );
   }

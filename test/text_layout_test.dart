@@ -558,6 +558,27 @@ void main() {
     });
   });
 
+  group('TextLayoutResult ascender/descender units', () {
+    // font: unitsPerEm=1000, ascender=800, descender=-200
+    // fontSize=500 → scale=0.5 → ascender=400px, descender=-100px
+    test('ascender is in scaled pixel units matching baselineY', () {
+      final TextLayoutResult result = layout.layout('A', fontSize: 500.0);
+      expect(result.ascender, closeTo(400.0, 1e-9));
+    });
+
+    test('descender is in scaled pixel units matching baselineY', () {
+      final TextLayoutResult result = layout.layout('A', fontSize: 500.0);
+      expect(result.descender, closeTo(-100.0, 1e-9));
+    });
+
+    test('ascender/descender scale proportionally with fontSize', () {
+      final TextLayoutResult r1 = layout.layout('A', fontSize: 1000.0);
+      final TextLayoutResult r2 = layout.layout('A', fontSize: 500.0);
+      expect(r1.ascender / r2.ascender, closeTo(2.0, 1e-9));
+      expect(r1.descender / r2.descender, closeTo(2.0, 1e-9));
+    });
+  });
+
   group('TextLayout explicit newline splitting', () {
     test('"A\\nA" produces 2 lines', () {
       final TextLayoutResult result = layout.layout('A\nA', fontSize: 1000.0);
