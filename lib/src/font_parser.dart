@@ -20,6 +20,7 @@ import 'tables/cff.dart';
 import 'tables/kern.dart';
 import 'tables/gpos.dart';
 import 'tables/gsub_table.dart';
+import 'tables/os2.dart';
 export 'font_header.dart' show FontParseException;
 
 // Pre-computed shape data for a single glyph at one (scale, normalizeToCubic) pair.
@@ -219,6 +220,32 @@ abstract class Font {
       }
     }
 
+    // OS/2 is Non-Fatal: corrupt or absent table → fall back to hhea values.
+    Os2Metrics? os2Metrics;
+    final TableEntry? os2Entry = tableDir['OS/2'];
+    if (os2Entry != null) {
+      try {
+        os2Metrics = parseOs2(reader.slice(os2Entry.offset, os2Entry.length));
+      } on FontParseException {
+        // OS/2 is Non-Fatal: corrupt table → use hhea.
+      } on RangeError {
+        // OS/2 is Non-Fatal: truncated table → use hhea.
+      }
+    }
+
+    final int resolvedAscender;
+    final int resolvedDescender;
+    final int resolvedLineGap;
+    if (os2Metrics != null && os2Metrics.useTypoMetrics) {
+      resolvedAscender = os2Metrics.sTypoAscender;
+      resolvedDescender = os2Metrics.sTypoDescender;
+      resolvedLineGap = os2Metrics.sTypoLineGap;
+    } else {
+      resolvedAscender = hhea.ascender;
+      resolvedDescender = hhea.descender;
+      resolvedLineGap = hhea.lineGap;
+    }
+
     // Route to CFF or TrueType based on which outline table is present.
     if (tableDir.containsKey('CFF ')) {
       return _parseCffFont(
@@ -231,6 +258,9 @@ abstract class Font {
         numGlyphs: numGlyphs,
         kernPairs: kernPairs,
         gsubTable: gsubTable,
+        resolvedAscender: resolvedAscender,
+        resolvedDescender: resolvedDescender,
+        resolvedLineGap: resolvedLineGap,
         maxGlyphCacheSize: maxGlyphCacheSize,
         maxShapeCacheSize: maxShapeCacheSize,
       );
@@ -247,6 +277,9 @@ abstract class Font {
         numGlyphs: numGlyphs,
         kernPairs: kernPairs,
         gsubTable: gsubTable,
+        resolvedAscender: resolvedAscender,
+        resolvedDescender: resolvedDescender,
+        resolvedLineGap: resolvedLineGap,
         maxGlyphCacheSize: maxGlyphCacheSize,
         maxShapeCacheSize: maxShapeCacheSize,
       );
@@ -258,16 +291,20 @@ abstract class Font {
   }
   Font._({
     required HeadTable head,
-    required HheaTable hhea,
     required Map<int, int> charToGlyph,
     required HmtxTable hmtx,
     required int numGlyphs,
     required Map<int, int> kernPairs,
+    required int resolvedAscender,
+    required int resolvedDescender,
+    required int resolvedLineGap,
     GsubTable? gsubTable,
     int maxGlyphCacheSize = 256,
     int maxShapeCacheSize = 256,
   }) : _head = head,
-       _hhea = hhea,
+       _resolvedAscender = resolvedAscender,
+       _resolvedDescender = resolvedDescender,
+       _resolvedLineGap = resolvedLineGap,
        _charToGlyph = charToGlyph,
        _hmtx = hmtx,
        _numGlyphs = numGlyphs,
@@ -279,7 +316,9 @@ abstract class Font {
        );
 
   final HeadTable _head;
-  final HheaTable _hhea;
+  final int _resolvedAscender;
+  final int _resolvedDescender;
+  final int _resolvedLineGap;
   final Map<int, int> _charToGlyph;
   final HmtxTable _hmtx;
   final int _numGlyphs;
@@ -351,6 +390,9 @@ abstract class Font {
     required HmtxTable hmtx,
     required int numGlyphs,
     required Map<int, int> kernPairs,
+    required int resolvedAscender,
+    required int resolvedDescender,
+    required int resolvedLineGap,
     GsubTable? gsubTable,
     int maxGlyphCacheSize = 256,
     int maxShapeCacheSize = 256,
@@ -374,12 +416,14 @@ abstract class Font {
 
     return _TrueTypeFont._(
       head: head,
-      hhea: hhea,
       charToGlyph: charToGlyph,
       hmtx: hmtx,
       numGlyphs: numGlyphs,
       kernPairs: kernPairs,
       gsubTable: gsubTable,
+      resolvedAscender: resolvedAscender,
+      resolvedDescender: resolvedDescender,
+      resolvedLineGap: resolvedLineGap,
       locaOffsets: locaOffsets,
       glyfData: glyfData,
       maxGlyphCacheSize: maxGlyphCacheSize,
@@ -396,6 +440,9 @@ abstract class Font {
     required HmtxTable hmtx,
     required int numGlyphs,
     required Map<int, int> kernPairs,
+    required int resolvedAscender,
+    required int resolvedDescender,
+    required int resolvedLineGap,
     GsubTable? gsubTable,
     int maxGlyphCacheSize = 256,
     int maxShapeCacheSize = 256,
@@ -411,12 +458,14 @@ abstract class Font {
     }
     return _CffFont._(
       head: head,
-      hhea: hhea,
       charToGlyph: charToGlyph,
       hmtx: hmtx,
       numGlyphs: numGlyphs,
       kernPairs: kernPairs,
       gsubTable: gsubTable,
+      resolvedAscender: resolvedAscender,
+      resolvedDescender: resolvedDescender,
+      resolvedLineGap: resolvedLineGap,
       cffFont: cffFont,
       maxGlyphCacheSize: maxGlyphCacheSize,
       maxShapeCacheSize: maxShapeCacheSize,
@@ -427,19 +476,28 @@ abstract class Font {
   double get unitsPerEm => _head.unitsPerEm.toDouble();
 
   /// Typographic ascender in design units.
-  double get ascender => _hhea.ascender.toDouble();
+  ///
+  /// Reflects `OS/2.sTypoAscender` when the `USE_TYPO_METRICS` flag is set;
+  /// falls back to `hhea.ascender` otherwise.
+  double get ascender => _resolvedAscender.toDouble();
 
   /// Typographic descender in design units (typically negative).
-  double get descender => _hhea.descender.toDouble();
+  ///
+  /// Reflects `OS/2.sTypoDescender` when the `USE_TYPO_METRICS` flag is set;
+  /// falls back to `hhea.descender` otherwise.
+  double get descender => _resolvedDescender.toDouble();
 
   /// Typographic line gap in design units.
-  double get lineGap => _hhea.lineGap.toDouble();
+  ///
+  /// Reflects `OS/2.sTypoLineGap` when the `USE_TYPO_METRICS` flag is set;
+  /// falls back to `hhea.lineGap` otherwise.
+  double get lineGap => _resolvedLineGap.toDouble();
 
   /// Returns the typographic metrics for this font.
   FontMetrics get metrics => FontMetrics(
     unitsPerEm: _head.unitsPerEm.toDouble(),
-    ascender: _hhea.ascender.toDouble(),
-    descender: _hhea.descender.toDouble(),
+    ascender: _resolvedAscender.toDouble(),
+    descender: _resolvedDescender.toDouble(),
   );
 
   /// Returns the advance width and typographic metrics of [text] at [fontSize] points
@@ -458,7 +516,7 @@ abstract class Font {
       throw ArgumentError.value(
         text.length,
         'text',
-        'must not exceed ${ResourceLimits.maxInputTextLength} characters',
+        'must not exceed ${ResourceLimits.maxInputTextLength} UTF-16 code units',
       );
     }
     if (!fontSize.isFinite || fontSize <= 0.0) {
@@ -469,8 +527,8 @@ abstract class Font {
       );
     }
     final double scale = fontSize / _head.unitsPerEm.toDouble();
-    final double ascent = _hhea.ascender * scale;
-    final double descent = _hhea.descender * scale;
+    final double ascent = _resolvedAscender * scale;
+    final double descent = _resolvedDescender * scale;
     if (text.isEmpty) {
       return TextMeasurement(width: 0.0, ascent: ascent, descent: descent);
     }
@@ -521,7 +579,7 @@ abstract class Font {
       throw ArgumentError.value(
         text.length,
         'text',
-        'must not exceed ${ResourceLimits.maxInputTextLength} characters',
+        'must not exceed ${ResourceLimits.maxInputTextLength} UTF-16 code units',
       );
     }
     if (!fontSize.isFinite || fontSize <= 0.0) {
@@ -558,7 +616,7 @@ abstract class Font {
       throw ArgumentError.value(
         text.length,
         'text',
-        'must not exceed ${ResourceLimits.maxInputTextLength} characters',
+        'must not exceed ${ResourceLimits.maxInputTextLength} UTF-16 code units',
       );
     }
     return _generatePaths(
@@ -581,8 +639,8 @@ abstract class Font {
       return TextPathResult(
         glyphs: const <GlyphPathResult>[],
         unitsPerEm: _head.unitsPerEm.toDouble(),
-        ascender: _hhea.ascender.toDouble(),
-        descender: _hhea.descender.toDouble(),
+        ascender: _resolvedAscender.toDouble(),
+        descender: _resolvedDescender.toDouble(),
         scale: scale,
       );
     }
@@ -649,8 +707,8 @@ abstract class Font {
     return TextPathResult(
       glyphs: results,
       unitsPerEm: _head.unitsPerEm.toDouble(),
-      ascender: _hhea.ascender.toDouble(),
-      descender: _hhea.descender.toDouble(),
+      ascender: _resolvedAscender.toDouble(),
+      descender: _resolvedDescender.toDouble(),
       scale: scale,
     );
   }
@@ -971,11 +1029,13 @@ class _TrueTypeFont extends Font {
     required List<int> locaOffsets,
     required Uint8List glyfData,
     required super.head,
-    required super.hhea,
     required super.charToGlyph,
     required super.hmtx,
     required super.numGlyphs,
     required super.kernPairs,
+    required super.resolvedAscender,
+    required super.resolvedDescender,
+    required super.resolvedLineGap,
     super.gsubTable,
     super.maxGlyphCacheSize,
     super.maxShapeCacheSize,
@@ -1146,11 +1206,13 @@ class _CffFont extends Font {
   _CffFont._({
     required CffFont cffFont,
     required super.head,
-    required super.hhea,
     required super.charToGlyph,
     required super.hmtx,
     required super.numGlyphs,
     required super.kernPairs,
+    required super.resolvedAscender,
+    required super.resolvedDescender,
+    required super.resolvedLineGap,
     super.gsubTable,
     super.maxGlyphCacheSize,
     super.maxShapeCacheSize,
