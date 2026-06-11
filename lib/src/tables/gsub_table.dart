@@ -241,7 +241,7 @@ List<GsubLookup> _parseLookupList(
         ligatureSets.update(
           firstGlyph,
           (List<LigatureRule> existing) => existing..addAll(rules),
-          ifAbsent: () => rules,
+          ifAbsent: () => rules.toList(),
         );
       }
     }

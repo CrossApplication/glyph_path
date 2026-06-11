@@ -505,6 +505,132 @@ void main() {
       expect(() => parseGsub(reader), returnsNormally);
     });
   });
+
+  group('parseGsub – multiple subtables accumulate rules for the same firstGlyph', () {
+    // Build a GSUB table with ONE lookup that has TWO subtables, both covering
+    // firstGlyph=5. Subtable 1 contributes rule (components=[6], ligGlyph=10);
+    // subtable 2 contributes rule (components=[7], ligGlyph=11).
+    // After parsing, ligatureSets[5] must contain both rules.
+    //
+    // This test guards against the ifAbsent: () => rules (shared-reference) bug:
+    // if ifAbsent stores the live `rules` list and a later subtable mutates it
+    // via ..addAll, the accumulated result must still be correct.
+
+    Uint8List _buildGsubTwoSubtablesSameKey() {
+      // Layout (all offsets absolute from buffer start):
+      //   0: GSUB header (10)
+      //  10: ScriptList (2) — count=0
+      //  12: FeatureList (8) — 'liga'→featureTable
+      //  20: FeatureTable (6) — lookupIndex=0
+      //  26: LookupList (6) — count=1, offset→LookupTable
+      //  32: LookupTable (10) — type=4, flag=0, subtableCount=2, off1, off2
+      //  42: Subtable1 (24) — covers firstGlyph=5, rule: [6]→10
+      //  66: Subtable2 (24) — covers firstGlyph=5, rule: [7]→11
+      // Total: 90 bytes
+
+      const int totalSize = 90;
+      final Uint8List bytes = Uint8List(totalSize);
+      final ByteData v = ByteData.sublistView(bytes);
+
+      // GSUB header
+      v.setUint16(0, 1, Endian.big); // majorVersion
+      v.setUint16(2, 0, Endian.big); // minorVersion
+      v.setUint16(4, 10, Endian.big); // scriptListOffset
+      v.setUint16(6, 12, Endian.big); // featureListOffset
+      v.setUint16(8, 26, Endian.big); // lookupListOffset
+
+      // ScriptList: 0 scripts
+      v.setUint16(10, 0, Endian.big);
+
+      // FeatureList: 1 'liga' feature
+      v.setUint16(12, 1, Endian.big); // featureCount
+      bytes[14] = 0x6c;
+      bytes[15] = 0x69;
+      bytes[16] = 0x67;
+      bytes[17] = 0x61; // 'liga'
+      v.setUint16(
+        18,
+        20 - 12,
+        Endian.big,
+      ); // featureOffset relative to featureList
+
+      // FeatureTable
+      v.setUint16(20, 0, Endian.big); // featureParams
+      v.setUint16(22, 1, Endian.big); // lookupIndexCount
+      v.setUint16(24, 0, Endian.big); // lookupIndex=0
+
+      // LookupList
+      v.setUint16(26, 1, Endian.big); // count
+      v.setUint16(28, 32 - 26, Endian.big); // offset to LookupTable
+
+      // LookupTable: type=4, flag=0, subtableCount=2
+      v.setUint16(32, 4, Endian.big); // type
+      v.setUint16(34, 0, Endian.big); // flag
+      v.setUint16(36, 2, Endian.big); // subtableCount
+      v.setUint16(
+        38,
+        42 - 32,
+        Endian.big,
+      ); // offset to Subtable1 (relative to lookup)
+      v.setUint16(40, 66 - 32, Endian.big); // offset to Subtable2
+
+      // Helper: write a 24-byte ligature subtable at [base] covering firstGlyph=[glyph]
+      // with one rule: (components=[comp], ligGlyph=[lig]).
+      // Layout within subtable:
+      //   0: substFormat=1 (2)
+      //   2: coverageOffset=8 (2)   → coverage at base+8
+      //   4: ligSetCount=1 (2)
+      //   6: ligSetOffset=14 (2)    → ligSet at base+14
+      //   8: coverage: fmt=1,cnt=1,[glyph] (6)
+      //  14: ligSet: cnt=1, off=4 (4) + record: ligGlyph,compCount=2,comp (6) → 10
+      void writeSubtable(int base, int glyph, int comp, int lig) {
+        v.setUint16(base, 1, Endian.big); // substFormat
+        v.setUint16(base + 2, 8, Endian.big); // coverageOffset (relative)
+        v.setUint16(base + 4, 1, Endian.big); // ligSetCount
+        v.setUint16(base + 6, 14, Endian.big); // ligSetOffset (relative)
+        // Coverage Format 1
+        v.setUint16(base + 8, 1, Endian.big);
+        v.setUint16(base + 10, 1, Endian.big);
+        v.setUint16(base + 12, glyph, Endian.big);
+        // LigatureSet
+        v.setUint16(base + 14, 1, Endian.big); // ligCount
+        v.setUint16(
+          base + 16,
+          4,
+          Endian.big,
+        ); // offset to LigRecord (relative to ligSet)
+        // LigRecord at base+18
+        v.setUint16(base + 18, lig, Endian.big); // ligGlyph
+        v.setUint16(base + 20, 2, Endian.big); // compCount (incl. first glyph)
+        v.setUint16(base + 22, comp, Endian.big); // component[0]
+      }
+
+      writeSubtable(42, 5, 6, 10); // firstGlyph=5, comp=[6], lig=10
+      writeSubtable(66, 5, 7, 11); // firstGlyph=5, comp=[7], lig=11
+
+      return bytes;
+    }
+
+    test(
+      'both rules from two subtables are accumulated in ligatureSets[5]',
+      () {
+        final Uint8List bytes = _buildGsubTwoSubtablesSameKey();
+        final GsubTable result = parseGsub(BinaryReader(bytes))!;
+        expect(result.lookups, hasLength(1));
+        final List<LigatureRule>? rules = result.lookups[0].ligatureSets[5];
+        expect(rules, isNotNull);
+        expect(rules, hasLength(2));
+        expect(
+          rules!.map((LigatureRule r) => r.ligGlyph),
+          containsAll(<int>[10, 11]),
+        );
+        expect(
+          rules.map((LigatureRule r) => r.components.first),
+          containsAll(<int>[6, 7]),
+        );
+      },
+    );
+  });
 }
 
 /// Builds a GSUB table with one feature tagged 'calt' (not 'liga'), so
