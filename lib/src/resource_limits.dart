@@ -76,6 +76,16 @@ abstract final class ResourceLimits {
   /// CPU-exhaustion from crafted segments with enormous declared ranges.
   static const int maxCmapIterations = 65536;
 
+  /// Maximum number of groups allowed in a cmap format 12 subtable.
+  ///
+  /// Unicode has 17 planes with various block structures. Legitimate fonts
+  /// rarely exceed a few hundred groups; 10,000 provides headroom for
+  /// synthetic/CJK fonts while bounding the O(numGroups) pre-read allocation
+  /// before any span check can fire. Exceeding this limit throws
+  /// [FontParseException] immediately after reading [numGroups], before any
+  /// group data is allocated or iterated (Fatal: cmap is a required table).
+  static const int maxCmapGroups = 10000;
+
   /// Maximum cumulative code-point span across all groups in a cmap format 12 table.
   ///
   /// Equals [maxUnicodeCodePoint] + 1 (the total count of valid Unicode scalar

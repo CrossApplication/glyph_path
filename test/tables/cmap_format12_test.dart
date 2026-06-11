@@ -126,6 +126,45 @@ void main() {
     });
   });
 
+  group('parseCmapFormat12: out-of-range startCharCode handling', () {
+    test(
+      'group with startCharCode > 0x10FFFF is skipped: no mapping produced',
+      () {
+        // startCharCode=0x110000 is one past the last valid scalar.
+        // The inner loop must not execute and the result must be empty.
+        final Uint8List bytes = _buildFormat12(<(int, int, int)>[
+          (0x110000, 0x110000, 1),
+        ]);
+        final Map<int, int> result = parseCmapFormat12(BinaryReader(bytes));
+        expect(result, isEmpty);
+      },
+    );
+
+    test('out-of-range startCharCode does not corrupt totalSpan: '
+        'span guard still fires when valid groups exceed the limit', () {
+      // startCharCode=0x200000 gives effectiveEnd - startCharCode + 1 = -983040.
+      // That negative delta offsets 983040 / 16384 ≈ 60 groups worth of span,
+      // keeping the apparent total below maxCmapFormat12Span even though
+      // 69 × 16384 = 1,130,496 > 1,114,112 real code-point slots are covered.
+      //
+      // 70 valid groups all map 0x0000..0x3FFF (same range; the map only ever
+      // reaches 16384 unique entries, well below maxGlyphs = 65535, so no
+      // inner-loop exception fires before the span guard gets a chance).
+      //
+      // WITHOUT the fix: totalSpan = -983040 + 70*16384 = 163840 → no throw.
+      // WITH the fix:    group 0 is skipped, totalSpan = 69*16384 = 1130496 > 1114112 → throws.
+      final List<(int, int, int)> groups = <(int, int, int)>[
+        (0x200000, 0x200000, 999), // invalid (startCharCode > 0x10FFFF)
+        for (int k = 1; k <= 70; k++) (0x0000, 0x3FFF, k),
+      ];
+      final Uint8List bytes = _buildFormat12(groups);
+      expect(
+        () => parseCmapFormat12(BinaryReader(bytes)),
+        throwsA(isA<FontParseException>()),
+      );
+    });
+  });
+
   group('parseCmapFormat12: cumulative span guard', () {
     test(
       'two full-Unicode groups exceed maxCmapFormat12Span and throw FontParseException',

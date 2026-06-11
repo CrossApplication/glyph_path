@@ -113,7 +113,7 @@ Map<int, int> parseCmapFormat4(BinaryReader reader) {
 
   int totalIterations = 0;
   for (int i = 0; i < segCount; i++) {
-    if (startCodes[i] == 0xFFFF) continue;
+    if (startCodes[i] == 0xFFFF) break;
     if (startCodes[i] > endCodes[i]) {
       throw FontParseException(
         'cmap format 4 segment $i has startCode '
@@ -191,6 +191,14 @@ Map<int, int> parseCmapFormat12(BinaryReader reader) {
   reader.readUint32(); // language
   final int numGroups = reader.readUint32();
 
+  if (numGroups > ResourceLimits.maxCmapGroups) {
+    throw FontParseException(
+      'cmap format 12 numGroups ($numGroups) exceeds '
+      'ResourceLimits.maxCmapGroups (${ResourceLimits.maxCmapGroups})',
+      offset: base,
+    );
+  }
+
   if (base + length > reader.length) {
     throw FontParseException(
       'cmap format 12 length exceeds buffer',
@@ -217,6 +225,7 @@ Map<int, int> parseCmapFormat12(BinaryReader reader) {
   int totalSpan = 0;
   for (int i = 0; i < numGroups; i++) {
     final (int startCharCode, int endCharCode, _) = groups[i];
+    if (startCharCode > ResourceLimits.maxUnicodeCodePoint) continue;
     if (startCharCode > endCharCode) {
       throw FontParseException(
         'cmap format 12 group $i has inverted range: '
@@ -242,6 +251,7 @@ Map<int, int> parseCmapFormat12(BinaryReader reader) {
 
   final Map<int, int> result = <int, int>{};
   for (final (int startCharCode, int endCharCode, int startGlyphId) in groups) {
+    if (startCharCode > ResourceLimits.maxUnicodeCodePoint) continue;
     final int effectiveEnd = min(
       endCharCode,
       ResourceLimits.maxUnicodeCodePoint,

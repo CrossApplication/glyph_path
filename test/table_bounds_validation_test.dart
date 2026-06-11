@@ -263,4 +263,92 @@ void main() {
       expect(result, isEmpty);
     });
   });
+
+  group('cmap format 12: numGroups upper-bound guard', () {
+    // Build a structurally valid format 12 with [numGroups] single-code-point
+    // groups. All existing checks (minLength, buffer bounds, span) pass;
+    // only the new maxCmapGroups guard should reject it.
+    Uint8List _buildFormat12WithGroups(int numGroups) {
+      final int bufSize = 16 + 12 * numGroups;
+      final Uint8List bytes = Uint8List(bufSize);
+      final ByteData v = ByteData.sublistView(bytes);
+      v.setUint16(0, 12, Endian.big); // format
+      v.setUint16(2, 0, Endian.big); // reserved
+      v.setUint32(4, bufSize, Endian.big); // length
+      v.setUint32(8, 0, Endian.big); // language
+      v.setUint32(12, numGroups, Endian.big);
+      for (int i = 0; i < numGroups; i++) {
+        final int base = 16 + i * 12;
+        v.setUint32(base, i + 1, Endian.big); // startCharCode
+        v.setUint32(base + 4, i + 1, Endian.big); // endCharCode (single point)
+        v.setUint32(base + 8, i + 1, Endian.big); // startGlyphID
+      }
+      return bytes;
+    }
+
+    test('numGroups=10001 (> maxCmapGroups) throws FontParseException', () {
+      // Without the guard, this parses successfully (all existing checks pass).
+      // With the guard (numGroups > 10000), it must throw FontParseException.
+      final Uint8List bytes = _buildFormat12WithGroups(10001);
+      expect(
+        () => parseCmapFormat12(BinaryReader(bytes)),
+        throwsA(isA<FontParseException>()),
+      );
+    });
+
+    test('numGroups=10000 (== maxCmapGroups) parses successfully', () {
+      final Uint8List bytes = _buildFormat12WithGroups(10000);
+      expect(() => parseCmapFormat12(BinaryReader(bytes)), returnsNormally);
+    });
+  });
+
+  group('cmap format 4: non-terminal 0xFFFF sentinel handling', () {
+    // Build a format 4 with a 0xFFFF segment in the middle (not the last).
+    // Segment layout (segCount=3):
+    //   [0] start=0x0041 end=0x005A (A-Z, 26 code points)
+    //   [1] start=0xFFFF end=0xFFFF (sentinel in the middle – spec violation)
+    //   [2] start=0x0000 end=0xFFFE (65535 code points – beyond the BMP)
+    //
+    // With continue (current): totalIterations = 26 + 65535 = 65561 > 65536 → throws
+    // With break   (fix)     : totalIterations = 26                           → no throw
+    Uint8List _buildFormat4NonTerminalSentinel() {
+      const int segCount = 3;
+      // header(14) + endCodes(6) + pad(2) + startCodes(6) + deltas(6) + rangeOffsets(6) = 40
+      final Uint8List bytes = Uint8List(40);
+      final ByteData v = ByteData.sublistView(bytes);
+      v.setUint16(0, 4, Endian.big); // format
+      v.setUint16(2, 40, Endian.big); // length
+      v.setUint16(4, 0, Endian.big); // language
+      v.setUint16(6, segCount * 2, Endian.big); // segCountX2
+      // searchRange / entrySelector / rangeShift left as 0
+      // endCodes at offset 14
+      v.setUint16(14, 0x005A, Endian.big); // seg[0] end
+      v.setUint16(16, 0xFFFF, Endian.big); // seg[1] end
+      v.setUint16(18, 0xFFFE, Endian.big); // seg[2] end
+      v.setUint16(20, 0, Endian.big); // reservedPad
+      // startCodes at offset 22
+      v.setUint16(22, 0x0041, Endian.big); // seg[0] start = 'A'
+      v.setUint16(24, 0xFFFF, Endian.big); // seg[1] start = sentinel
+      v.setUint16(26, 0x0000, Endian.big); // seg[2] start (after sentinel)
+      // idDeltas at offset 28 (all 1)
+      v.setInt16(28, 1, Endian.big);
+      v.setInt16(30, 1, Endian.big);
+      v.setInt16(32, 1, Endian.big);
+      // idRangeOffsets at offset 34 (all 0)
+      v.setUint16(34, 0, Endian.big);
+      v.setUint16(36, 0, Endian.big);
+      v.setUint16(38, 0, Endian.big);
+      return bytes;
+    }
+
+    test(
+      'non-terminal 0xFFFF: iteration count stops at sentinel (returnsNormally)',
+      () {
+        // With break, only seg[0] (26 iters) is counted; seg[2] is ignored.
+        // With continue (current code), 26 + 65535 = 65561 > maxCmapIterations → throws.
+        final Uint8List bytes = _buildFormat4NonTerminalSentinel();
+        expect(() => parseCmapFormat4(BinaryReader(bytes)), returnsNormally);
+      },
+    );
+  });
 }
