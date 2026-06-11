@@ -147,7 +147,7 @@ class TextLayout {
       throw ArgumentError.value(
         text.length,
         'text',
-        'must not exceed ${ResourceLimits.maxInputTextLength} characters',
+        'must not exceed ${ResourceLimits.maxInputTextLength} UTF-16 code units',
       );
     }
     final double scale = fontSize / _font.unitsPerEm;

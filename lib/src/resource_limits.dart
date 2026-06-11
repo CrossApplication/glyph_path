@@ -134,11 +134,15 @@ abstract final class ResourceLimits {
   /// exception disables ligatures without propagating to the caller (Non-Fatal).
   static const int maxLigaRules = 10000;
 
-  /// Maximum number of Unicode code units (UTF-16 code units, i.e.
-  /// `String.length`) accepted by the public text-processing API.
+  /// Maximum number of UTF-16 code units (`String.length`) accepted by the
+  /// public text-processing API.
   ///
-  /// Callers that need to render longer strings must split the input into
-  /// chunks of at most this length and call the API once per chunk.
+  /// Dart's [String.length] counts UTF-16 code units, not Unicode scalar values.
+  /// Characters in the supplementary planes (emoji, some CJK extensions) occupy
+  /// 2 code units each, so the effective character limit for such text is lower
+  /// than this value. Callers that need to render longer strings must split the
+  /// input into chunks and call the API once per chunk.
+  ///
   /// Exceeding this limit causes [ArgumentError] to be thrown before any
   /// parsing or glyph-resolution work begins (DoS guard).
   static const int maxInputTextLength = 4096;

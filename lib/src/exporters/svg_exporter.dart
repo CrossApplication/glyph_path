@@ -7,6 +7,16 @@ extension SvgExporter on TextPathResult {
   /// Returns the SVG path data string (`d` attribute value) for all commands.
   ///
   /// Returns an empty string if [commands] is empty.
+  ///
+  /// **Coordinate system**: coordinates are in font space (Y increases upward,
+  /// baseline at Y = 0). To render correctly in SVG (Y-down), wrap the `<path>`
+  /// in a group with a Y-flip transform:
+  /// ```xml
+  /// <g transform="translate(tx, baselineY) scale(1, -1)">
+  ///   <path d="..." />
+  /// </g>
+  /// ```
+  /// See the `writeSvg` utility in the `example/` directory for a complete example.
   String toSvgPathData() {
     final List<PathCommand> cmds = commands;
     if (cmds.isEmpty) return '';
