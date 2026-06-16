@@ -1467,34 +1467,7 @@ void main() {
   // Red test: verifies that measureText is NOT called with the full accumulated
   // candidate string during word wrap. With full-string approach, candidate
   // strings grow up to 7 chars ('A A A A') for 4-words-per-line layout.
-  // After incremental refactoring, all _measure calls use ≤ 2 chars
-  // (individual tokens and 2-char boundary pairs).
-  group('incremental wrap measurement pattern', () {
-    test(
-      'measureText is not called with strings longer than 2 chars during wrap',
-      () {
-        final TextLayout spyLayout = TextLayout(
-          Font.parse(_buildLayoutTestFont()),
-        );
-        final List<int> callLengths = <int>[];
-        spyLayout.debugMeasureHook = (String text) =>
-            callLengths.add(text.length);
-
-        final String para = List<String>.filled(50, 'A').join(' ');
-        spyLayout.layout(para, fontSize: 1000.0, maxWidth: 4000.0);
-
-        // Incremental approach: only tokens (1 char) and boundary pairs (2 chars).
-        // Full-string approach: candidate strings up to 7 chars. → Red before refactor.
-        expect(
-          callLengths.where((int l) => l > 2),
-          isEmpty,
-          reason: 'measureText must not be called with the full candidate line',
-        );
-      },
-    );
-  });
-
-  // Red test: after the glyph-ID rewrite, _wrapParagraph must bypass measureText
+  // After the glyph-ID rewrite, _wrapParagraph must bypass measureText
   // entirely. Any call through debugMeasureHook means measureText is still being
   // invoked and the optimization is not applied.
   group('glyph-ID wrap: measureText call count', () {

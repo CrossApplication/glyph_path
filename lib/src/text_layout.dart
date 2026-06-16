@@ -119,14 +119,11 @@ class TextLayout {
   TextLayout(this._font);
   final Font _font;
 
-  /// Called with each string passed to [Font.measureText] during word wrap.
-  ///
-  /// Word-wrap no longer calls measureText; hook will be removed in a future
-  /// version. Set to `null` and remove references in existing tests.
+  /// Spy hook for tests: called with each string if [Font.measureText] were
+  /// invoked during word-wrap. Word-wrap uses the glyph-ID path instead, so
+  /// this will never be called under normal operation; tests set it to assert
+  /// that the call count remains zero.
   @visibleForTesting
-  @Deprecated(
-    'word-wrap no longer calls measureText; hook will be removed in a future version',
-  )
   void Function(String text)? debugMeasureHook;
 
   /// Lays out [text] and returns a [TextLayoutResult] with per-line path data.
