@@ -38,4 +38,55 @@ void main() {
       expect(font.metrics, isA<FontMetrics>());
     });
   });
+
+  // Red: computeLineWidthForGlyphs must produce the same width as measureText
+  // for the same string at the same scale.
+  group('Font.computeLineWidthForGlyphs', () {
+    const double fontSize = 24.0;
+
+    test('equals measureText width for a single glyph (no kern)', () {
+      const String text = 'A';
+      final double scale = fontSize / font.unitsPerEm;
+      final List<int> glyphIds = font
+          .resolveGlyphIdsForLayout(text, ligatures: false)
+          .map((final ({int glyphId, String sourceText}) g) => g.glyphId)
+          .toList();
+      final double fromGlyphs = font.computeLineWidthForGlyphs(
+        glyphIds,
+        scale,
+        kerning: false,
+      );
+      final double fromMeasure = font
+          .measureText(text, fontSize: fontSize, kerning: false)
+          .width;
+      expect(fromGlyphs, closeTo(fromMeasure, 1e-9));
+    });
+
+    test('equals measureText width for a multi-glyph string with kerning', () {
+      const String text = 'Hello';
+      final double scale = fontSize / font.unitsPerEm;
+      final List<int> glyphIds = font
+          .resolveGlyphIdsForLayout(text, ligatures: false)
+          .map((final ({int glyphId, String sourceText}) g) => g.glyphId)
+          .toList();
+      final double fromGlyphs = font.computeLineWidthForGlyphs(
+        glyphIds,
+        scale,
+        kerning: true,
+      );
+      final double fromMeasure = font
+          .measureText(text, fontSize: fontSize, kerning: true)
+          .width;
+      expect(fromGlyphs, closeTo(fromMeasure, 1e-9));
+    });
+
+    test('returns 0.0 for an empty glyph list', () {
+      final double result = font.computeLineWidthForGlyphs(
+        <int>[],
+        1.0,
+        kerning: true,
+      );
+      expect(result, closeTo(0.0, 1e-9));
+    });
+  });
 }

@@ -500,6 +500,48 @@ abstract class Font {
     descender: _resolvedDescender.toDouble(),
   );
 
+  /// Returns the total advance width for [glyphIds] at [scale] pixels per design unit.
+  ///
+  /// Accumulates advance widths from `hmtx` and, when [kerning] is `true`, adds
+  /// kern pair adjustments from `kern`/`GPOS` data in a single O(N) pass.
+  /// Produces the same numeric result as [measureText] for the same string and
+  /// scale, but accepts pre-resolved glyph IDs to avoid repeated
+  /// character-to-glyph resolution in tight loops such as word-wrap.
+  ///
+  /// Intended for use by [TextLayout] and tests; prefer [measureText] for
+  /// general string width queries.
+  double computeLineWidthForGlyphs(
+    List<int> glyphIds,
+    double scale, {
+    required bool kerning,
+  }) {
+    double total = 0.0;
+    for (int i = 0; i < glyphIds.length; i++) {
+      final int glyphId = glyphIds[i];
+      if (kerning && i > 0) {
+        total += (_kernPairs[(glyphIds[i - 1] << 16) | glyphId] ?? 0) * scale;
+      }
+      total += _hmtx.advanceWidthForGlyph(glyphId) * scale;
+    }
+    return total;
+  }
+
+  /// Resolves [text] to glyph IDs with per-glyph source-text mapping.
+  ///
+  /// Applies ligature substitution when [ligatures] is `true`. Each element in
+  /// the returned list carries the resolved glyph ID and the original source
+  /// characters that produced it, allowing callers to map glyph spans back to
+  /// token boundaries without re-parsing the string.
+  ///
+  /// Used internally by [TextLayout] for single-pass glyph resolution in the
+  /// word-wrap algorithm.
+  List<({int glyphId, String sourceText})> resolveGlyphIdsForLayout(
+    String text, {
+    bool ligatures = true,
+  }) {
+    return _resolveGlyphIdsWithSource(text, ligatures: ligatures);
+  }
+
   /// Returns the advance width and typographic metrics of [text] at [fontSize] points
   /// without emitting path commands.
   ///

@@ -1494,6 +1494,28 @@ void main() {
     );
   });
 
+  // Red test: after the glyph-ID rewrite, _wrapParagraph must bypass measureText
+  // entirely. Any call through debugMeasureHook means measureText is still being
+  // invoked and the optimization is not applied.
+  group('glyph-ID wrap: measureText call count', () {
+    test('measureText is not called at all during word-wrap after rewrite', () {
+      final TextLayout spyLayout = TextLayout(
+        Font.parse(_buildLayoutTestFont()),
+      );
+      int callCount = 0;
+      spyLayout.debugMeasureHook = (String _) => callCount++;
+
+      final String para = List<String>.filled(50, 'A').join(' ');
+      spyLayout.layout(para, fontSize: 1000.0, maxWidth: 4000.0);
+
+      expect(
+        callCount,
+        equals(0),
+        reason: 'word-wrap must not call measureText after glyph-ID rewrite',
+      );
+    });
+  });
+
   group('TextLayout – maxInputTextLength guard', () {
     late TextLayout engine;
 

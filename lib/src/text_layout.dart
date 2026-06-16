@@ -120,8 +120,13 @@ class TextLayout {
   final Font _font;
 
   /// Called with each string passed to [Font.measureText] during word wrap.
-  /// Null in production; set in tests to observe measurement call patterns.
+  ///
+  /// Word-wrap no longer calls measureText; hook will be removed in a future
+  /// version. Set to `null` and remove references in existing tests.
   @visibleForTesting
+  @Deprecated(
+    'word-wrap no longer calls measureText; hook will be removed in a future version',
+  )
   void Function(String text)? debugMeasureHook;
 
   /// Lays out [text] and returns a [TextLayoutResult] with per-line path data.
@@ -253,187 +258,134 @@ class TextLayout {
   }) {
     if (para.isEmpty) return <_WrappedLine>[(text: '')];
 
-    final List<String> tokens = RegExp(
+    final double scale = fontSize / _font.unitsPerEm;
+
+    // Resolve glyph IDs for the entire paragraph in a single pass.
+    final List<({int glyphId, String sourceText})> allGlyphs = _font
+        .resolveGlyphIdsForLayout(para, ligatures: ligatures);
+
+    // Tokenize, then map each token to its contiguous glyph span using rune counts.
+    final List<String> tokenStrings = RegExp(
       r'(\s+|\S+)',
     ).allMatches(para).map((RegExpMatch m) => m.group(0)!).toList();
 
+    final List<List<int>> tokenGlyphIds = <List<int>>[];
+    int glyphIdx = 0;
+    for (final String token in tokenStrings) {
+      final List<int> ids = <int>[];
+      int runesLeft = token.runes.length;
+      while (runesLeft > 0 && glyphIdx < allGlyphs.length) {
+        final ({int glyphId, String sourceText}) entry = allGlyphs[glyphIdx];
+        ids.add(entry.glyphId);
+        runesLeft -= entry.sourceText.runes.length;
+        glyphIdx++;
+      }
+      tokenGlyphIds.add(ids);
+    }
+
     final List<_WrappedLine> lines = <_WrappedLine>[];
     final StringBuffer currentLine = StringBuffer();
-
-    // Incremental width tracking: avoids remeasuring the full accumulated line.
     double currentWidth = 0.0;
-    String?
-    lastChar; // last character of currentLine content (for boundary kern)
+    int? lastGlyphId;
+    int? pendingSpaceIdx;
 
-    // Whitespace token waiting to be prepended when the next word is placed.
-    String? pendingSpace;
-
-    for (final String token in tokens) {
+    for (int ti = 0; ti < tokenStrings.length; ti++) {
+      final String token = tokenStrings[ti];
+      final List<int> tGlyphs = tokenGlyphIds[ti];
       final bool isWhitespace = token.trimLeft().isEmpty;
 
       if (isWhitespace) {
         if (currentLine.isEmpty) {
-          // Leading whitespace: write directly so it anchors the line.
+          // Leading whitespace: anchor at line start.
           currentLine.write(token);
-          currentWidth = _measure(
-            token,
-            fontSize: fontSize,
+          currentWidth = _font.computeLineWidthForGlyphs(
+            tGlyphs,
+            scale,
             kerning: kerning,
-            ligatures: ligatures,
           );
-          lastChar = String.fromCharCode(token.runes.last);
+          lastGlyphId = tGlyphs.isEmpty ? null : tGlyphs.last;
         } else {
-          pendingSpace = token;
+          pendingSpaceIdx = ti;
         }
       } else {
         if (currentLine.isEmpty) {
-          // First word on a fresh line (no leading whitespace).
+          // First word on a fresh line.
           currentLine.write(token);
-          currentWidth = _measure(
-            token,
-            fontSize: fontSize,
+          currentWidth = _font.computeLineWidthForGlyphs(
+            tGlyphs,
+            scale,
             kerning: kerning,
-            ligatures: ligatures,
           );
-          lastChar = String.fromCharCode(token.runes.last);
+          lastGlyphId = tGlyphs.isEmpty ? null : tGlyphs.last;
         } else {
-          final double delta = _measureDelta(
-            lastChar,
-            pendingSpace,
-            token,
-            fontSize: fontSize,
+          final double delta = _glyphDelta(
+            prevLastGlyphId: lastGlyphId,
+            spaceGlyphs: pendingSpaceIdx != null
+                ? tokenGlyphIds[pendingSpaceIdx]
+                : <int>[],
+            wordGlyphs: tGlyphs,
+            scale: scale,
             kerning: kerning,
-            ligatures: ligatures,
           );
           if (currentWidth + delta > maxWidth) {
-            // Line break: discard pending separator and start new line.
+            // Line break: flush current line, start fresh.
             lines.add((text: currentLine.toString()));
             currentLine.clear();
-            pendingSpace = null;
+            pendingSpaceIdx = null;
             currentLine.write(token);
-            currentWidth = _measure(
-              token,
-              fontSize: fontSize,
+            currentWidth = _font.computeLineWidthForGlyphs(
+              tGlyphs,
+              scale,
               kerning: kerning,
-              ligatures: ligatures,
             );
-            lastChar = String.fromCharCode(token.runes.last);
+            lastGlyphId = tGlyphs.isEmpty ? null : tGlyphs.last;
           } else {
-            // Place word on current line.
-            if (pendingSpace != null) {
-              currentLine.write(pendingSpace);
-              pendingSpace = null;
+            if (pendingSpaceIdx != null) {
+              currentLine.write(tokenStrings[pendingSpaceIdx]);
+              pendingSpaceIdx = null;
             }
             currentLine.write(token);
             currentWidth += delta;
-            lastChar = String.fromCharCode(token.runes.last);
+            lastGlyphId = tGlyphs.isEmpty ? null : tGlyphs.last;
           }
         }
       }
     }
 
-    // Flush any trailing whitespace token before closing the last line.
-    if (pendingSpace != null) {
-      currentLine.write(pendingSpace);
+    if (pendingSpaceIdx != null) {
+      currentLine.write(tokenStrings[pendingSpaceIdx]);
     }
     lines.add((text: currentLine.toString()));
     return lines;
   }
 
-  double _measure(
-    String text, {
-    required double fontSize,
+  // Computes the width delta for appending (spaceGlyphs, wordGlyphs) to a line
+  // ending at prevLastGlyphId. Cross-boundary kern is captured by prepending
+  // prevLastGlyphId to the combined sequence.
+  double _glyphDelta({
+    required int? prevLastGlyphId,
+    required List<int> spaceGlyphs,
+    required List<int> wordGlyphs,
+    required double scale,
     required bool kerning,
-    required bool ligatures,
   }) {
-    debugMeasureHook?.call(text);
-    return _font
-        .measureText(
-          text,
-          fontSize: fontSize,
-          kerning: kerning,
-          ligatures: ligatures,
-        )
-        .width;
-  }
-
-  // Computes kern(a, b) = measure(ab) - measure(a) - measure(b).
-  double _kernBetween(
-    String a,
-    String b, {
-    required double fontSize,
-    required bool ligatures,
-  }) {
-    return _measure(
-          a + b,
-          fontSize: fontSize,
-          kerning: true,
-          ligatures: ligatures,
-        ) -
-        _measure(a, fontSize: fontSize, kerning: true, ligatures: ligatures) -
-        _measure(b, fontSize: fontSize, kerning: true, ligatures: ligatures);
-  }
-
-  // Width delta for adding (spaceToken, wordToken) to a line ending with lastChar.
-  // spaceToken may be null (word follows immediately with no pending space).
-  double _measureDelta(
-    String? lastChar,
-    String? spaceToken,
-    String wordToken, {
-    required double fontSize,
-    required bool kerning,
-    required bool ligatures,
-  }) {
-    double delta = 0.0;
-    if (spaceToken != null && spaceToken.isNotEmpty) {
-      delta += _measure(
-        spaceToken,
-        fontSize: fontSize,
+    if (prevLastGlyphId == null) {
+      return _font.computeLineWidthForGlyphs(
+        <int>[...spaceGlyphs, ...wordGlyphs],
+        scale,
         kerning: kerning,
-        ligatures: ligatures,
-      );
-      if (kerning) {
-        if (lastChar != null) {
-          final String firstSpaceChar = String.fromCharCode(
-            spaceToken.runes.first,
-          );
-          delta += _kernBetween(
-            lastChar,
-            firstSpaceChar,
-            fontSize: fontSize,
-            ligatures: ligatures,
-          );
-        }
-        if (wordToken.isNotEmpty) {
-          final String lastSpaceChar = String.fromCharCode(
-            spaceToken.runes.last,
-          );
-          final String firstWordChar = String.fromCharCode(
-            wordToken.runes.first,
-          );
-          delta += _kernBetween(
-            lastSpaceChar,
-            firstWordChar,
-            fontSize: fontSize,
-            ligatures: ligatures,
-          );
-        }
-      }
-    } else if (kerning && lastChar != null && wordToken.isNotEmpty) {
-      final String firstWordChar = String.fromCharCode(wordToken.runes.first);
-      delta += _kernBetween(
-        lastChar,
-        firstWordChar,
-        fontSize: fontSize,
-        ligatures: ligatures,
       );
     }
-    delta += _measure(
-      wordToken,
-      fontSize: fontSize,
-      kerning: kerning,
-      ligatures: ligatures,
-    );
-    return delta;
+    final List<int> combined = <int>[
+      prevLastGlyphId,
+      ...spaceGlyphs,
+      ...wordGlyphs,
+    ];
+    return _font.computeLineWidthForGlyphs(combined, scale, kerning: kerning) -
+        _font.computeLineWidthForGlyphs(
+          <int>[prevLastGlyphId],
+          scale,
+          kerning: false,
+        );
   }
 }
