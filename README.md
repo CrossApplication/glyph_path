@@ -21,22 +21,41 @@ vector path commands — no Flutter, no native code, no external dependencies.
 
 ## Features
 
-- **TrueType glyph parsing** — reads `glyf`/`loca` tables from `.ttf` files
-- **CFF/OpenType glyph parsing** — reads compact font format outlines from `.otf` files
-- **Kerning** — applies `kern` table and GPOS pair adjustments between glyphs
-- **Ligature substitution** — applies GSUB `liga` feature (e.g. `fi` → fi-ligature)
-- **Multi-line layout with word-wrap** — `TextLayout` wraps text at a `maxWidth` boundary
-- **Text alignment** — left, center, and right alignment via `TextAlign`
-- **`measureText`** — returns the advance width of a string without generating paths
-- **SVG export helper** — `writeSvgFromLayout` utility in the example utilities
-- **PDF content stream export** — `toPdfContentStream()` emits PDF path operators
-- **JSON export** — `toJson()` serialises all path commands to JSON-encodable maps
-- **Per-glyph path generation** — `generateGlyphPaths()` returns one `GlyphPathResult` per glyph with glyph-local commands (origin at 0, 0 per glyph), `positionX` for text-line placement, `advanceWidth`, tight `bounds`, and `sourceText` (useful for morphing, hit-testing, and layout)
-- **Contour decomposition with winding direction and signed area** — `GlyphPathResult.contours` is a `List<Contour>` where each `Contour` groups a closed sub-path with its pre-computed `WindingDirection` and `signedArea` (a `double` — shoelace sum / 2; use `signedArea.abs()` to distinguish outer from inner contours by size)
-- **`splitIntoContours`** — public top-level function that splits any `List<PathCommand>` (not just font glyph output) into `List<Contour>`, supporting both closed sub-paths (ending with `ClosePath`) and open sub-paths (terminated by the next `MoveTo` or end of list)
-- **Per-glyph access in multi-line layout** — `TextLineResult.glyphs` exposes one `GlyphPathResult` per rendered glyph in glyph-local coordinates; `TextLineResult.alignmentOffset` carries the alignment X shift so consumers can reconstruct absolute positions without reverse-engineering baked coordinates
-- **Font metrics** — `Font.metrics` returns a `FontMetrics` instance with `unitsPerEm`, `ascender`, and `descender` in design units, available without generating paths
-- **CJK / full Unicode support** — any character present in the font's cmap is rendered
+**Core parsing**
+- TrueType (`glyf`/`loca`) and CFF/OpenType outline parsing
+- cmap format 4 & 12 — full Unicode and CJK support
+- Typographic metrics resolved from OS/2 `USE_TYPO_METRICS` flag, falling back to `hhea`
+- `normalizeToCubic` — uniform cubic output across TTF and OTF fonts
+
+**Layout & measurement**
+- Kerning — `kern` table (format 0) and GPOS pair adjustments
+- Ligature substitution — GSUB `liga` feature (`fi` → fi-ligature)
+- Multi-line layout with word-wrap — `TextLayout` wraps at a configurable `maxWidth`
+- Text alignment — left, center, right via `TextAlign`
+- `measureText` — returns a `TextMeasurement` (width, ascent, descent) without generating path data
+- `Font.metrics` — `FontMetrics` (unitsPerEm, ascender, descender) without generating paths
+- `Font.lineGap` — typographic line gap in design units (from OS/2 or `hhea`)
+
+**Contour tools**
+- `generateGlyphPaths()` — per-glyph `GlyphPathResult` with commands, tight bounds (Bézier extrema), advance width, and source text
+- `GlyphPathResult.contours` — `List<Contour>` with pre-computed `WindingDirection` and signed area
+- `Contour.flipY()` — Y-flip that keeps `winding` and `signedArea` consistent
+- `Contour.reversed()` — reverses the tracing direction of a closed outline
+- `Contour.rotated(int shift)` — rotates the start vertex of a closed outline
+- `splitIntoContours` — splits any `List<PathCommand>` into `List<Contour>`
+- `PathCommandListTransform` — `translate()`, `scale()`, and `flipY()` on any command list
+
+**Export**
+- SVG path data — `toSvgPathData()` emits an SVG `d` attribute string
+- PDF content stream — `toPdfContentStream()` emits PDF path operators (PDF 1.7 §8.5.2)
+- JSON — `toJson()` serialises all commands to `List<Map<String, dynamic>>`
+- Flutter `ui.Path` — `toUiPath()` via conditional export; Pure Dart stub included
+
+**Safety**
+- `ResourceLimits` — hard caps on table count, glyph count, cmap entries, kern pairs,
+  composite depth, CFF subroutine nesting, and input text length (DoS prevention)
+- Scoped `BinaryReader.slice()` — cross-table reads are structurally impossible
+- `FontParseException` — all parse errors surface as a single typed exception
 
 ## Installation
 
@@ -44,7 +63,7 @@ vector path commands — no Flutter, no native code, no external dependencies.
 dart pub add glyph_path
 ```
 
-Or add manually to `pubspec.yaml`:
+Or add to `pubspec.yaml` manually:
 
 ```yaml
 dependencies:
@@ -90,118 +109,103 @@ void main() {
 }
 ```
 
-### Error handling
-
-`Font.parse()` throws `FontParseException` when the font data is malformed,
-too short, or exceeds a resource limit. Always wrap the call in a try-catch when
-processing fonts from untrusted sources:
+`Font.parse()` throws `FontParseException` for malformed input or exceeded resource limits.
+Always wrap it in a try-catch when processing fonts from untrusted sources:
 
 ```dart
-import 'package:glyph_path/glyph_path.dart';
-
-void loadFont(Uint8List fontBytes) {
-  try {
-    final font = Font.parse(fontBytes);
-    // use font …
-  } on FontParseException catch (e) {
-    // e.message describes what went wrong; e.offset may point to the problem byte
-    print('Failed to parse font: ${e.message}');
-  }
+try {
+  final font = Font.parse(untrustedBytes);
+} on FontParseException catch (e) {
+  print('Font rejected: ${e.message}');
 }
 ```
 
-`FontParseException` is also thrown by `generateGlyphPaths()` if a composite glyph
-exceeds the nesting-depth limit (`ResourceLimits.maxCompositeDepth`).
+### Text measurement
+
+`measureText` returns a `TextMeasurement` with the advance width and typographic metrics
+of a string at the requested font size — without generating any path data:
+
+```dart
+final TextMeasurement m = font.measureText('Hello', fontSize: 48.0);
+print('width:   ${m.width}');   // advance width in scaled pixels
+print('ascent:  ${m.ascent}');  // positive, above baseline
+print('descent: ${m.descent}'); // negative, below baseline
+```
+
+To get typographic metrics for the font itself (without a specific string), use
+`Font.metrics` and `Font.lineGap`:
+
+```dart
+final FontMetrics metrics = font.metrics; // unitsPerEm, ascender, descender
+final double gap     = font.lineGap;      // typographic line gap in design units
+```
 
 ### Per-glyph path generation
 
-`generateGlyphPaths()` decomposes a string into individual `GlyphPathResult` entries —
-one per rendered glyph in visual left-to-right order. Each entry carries its drawing
-commands, a tight bounding box (`bounds`), horizontal advance (`advanceWidth`), and the
-original source characters (`sourceText`). Because the result is glyph-level rather than
-string-level, this API is well suited for **morphing across different font formats
-(TTF/OTF)**, per-glyph animation, hit-testing, and custom layout engines.
+`generateGlyphPaths()` decomposes a string into one `GlyphPathResult` per rendered glyph.
+Each entry carries drawing commands in **glyph-local coordinates** (origin at 0, 0), a
+tight bounding box computed from Bézier curve extrema, advance width, and source text.
 
 ```
 "Hi!" → generateGlyphPaths()
         │
-        ├─ GlyphPathResult { sourceText: "H", advanceWidth: 34.6,
-        │    bounds: GlyphBounds(minX:0, minY:0, maxX:33, maxY:47),
+        ├─ GlyphPathResult { sourceText: "H", positionX: 0.0,
+        │    advanceWidth: 34.6, bounds: GlyphBounds(0, 0, 33, 47),
         │    commands: [MoveTo, LineTo, …] }
         │
-        ├─ GlyphPathResult { sourceText: "i", advanceWidth: 14.2,
-        │    bounds: GlyphBounds(minX:0, minY:0, maxX:13, maxY:47),
+        ├─ GlyphPathResult { sourceText: "i", positionX: 34.6,
+        │    advanceWidth: 14.2, bounds: GlyphBounds(0, 0, 13, 47),
         │    commands: [MoveTo, LineTo, …] }
         │
-        └─ GlyphPathResult { sourceText: "!", advanceWidth: 15.1,
-             bounds: GlyphBounds(minX:0, minY:0, maxX:14, maxY:47),
+        └─ GlyphPathResult { sourceText: "!", positionX: 48.8,
+             advanceWidth: 15.1, bounds: GlyphBounds(0, 0, 14, 47),
              commands: [MoveTo, LineTo, …] }
 ```
 
-Each glyph's `commands` use **glyph-local coordinates** — the origin is at (0, 0) for every
-glyph regardless of its position in the text line. Use `positionX` to get the absolute X
-offset of the glyph's origin within the rendered text line; translate by that value when
-compositing glyphs or performing hit-testing.
-
-`normalizeToCubic` defaults to `true`, converting all `QuadTo` commands to `CubicTo` for
-uniform output across TTF (quadratic) and OTF/CFF (cubic) fonts — this is what enables
-cross-format glyph morphing.
+Use `positionX` to place a glyph's local commands at its absolute X offset in the line.
+`normalizeToCubic` (default `true`) converts all `QuadTo` to `CubicTo` — enabling
+cross-format glyph morphing between TTF and OTF fonts.
 
 ```dart
-import 'dart:io';
-import 'dart:typed_data';
-import 'package:glyph_path/glyph_path.dart';
+final TextPathResult result = font.generateGlyphPaths(
+  'Hi!',
+  fontSize: 48.0,   // pass null for raw design-unit coordinates (scale = 1.0)
+  kerning: true,
+  ligatures: true,
+);
 
-void main() {
-  final Uint8List fontBytes = File('assets/MyFont.ttf').readAsBytesSync();
-  final font = Font.parse(fontBytes);
-
-  // normalizeToCubic defaults to true; pass false to keep native QuadTo curves.
-  // fontSize is double? — pass null to get raw font-unit coordinates (scale = 1.0),
-  // useful for layout engines and glyph-morphing workflows.
-  final TextPathResult result = font.generateGlyphPaths(
-    'Hi!',
-    fontSize: 48.0,   // or null for raw font-unit coordinates
-    kerning: true,
-    ligatures: true,
-  );
-
-  for (final GlyphPathResult glyph in result.glyphs) {
-    print('glyph: "${glyph.sourceText}"');
-    print('  positionX : ${glyph.positionX}');  // absolute X offset in the text line
-    print('  advance   : ${glyph.advanceWidth}');
-    print('  bounds    : minX=${glyph.bounds.minX}, minY=${glyph.bounds.minY}'
-        ', maxX=${glyph.bounds.maxX}, maxY=${glyph.bounds.maxY}');
-    print('  commands  : ${glyph.commands.length}');
-
-    // Each Contour groups a closed sub-path with its pre-computed WindingDirection
-    // and signedArea (shoelace / 2); use signedArea.abs() to match outer/inner contours.
-    for (final contour in glyph.contours) {
-      print('  contour: ${contour.commands.length} cmds, '
-          'winding=${contour.winding}, '       // WindingDirection.clockwise / .counterClockwise
-          'signedArea=${contour.signedArea}');  // negative = clockwise, positive = CCW
-    }
-  }
+for (final GlyphPathResult glyph in result.glyphs) {
+  print('glyph: "${glyph.sourceText}" at x=${glyph.positionX}');
+  print('  advance: ${glyph.advanceWidth}');
+  print('  bounds:  minX=${glyph.bounds.minX} maxX=${glyph.bounds.maxX}');
 }
 ```
 
-> **Tip — `fontSize: null` for raw font units:** Omitting or passing `null` for `fontSize`
-> returns coordinates in the font's own design units (scale factor = 1.0). This is ideal
-> when you need to feed raw outlines into a custom layout engine, perform
-> resolution-independent measurements, or morph glyphs before applying a scale at render
-> time.
+> **`fontSize: null` for raw font units:** Returns coordinates in the font's design-unit
+> space (scale = 1.0). Useful for layout engines, resolution-independent measurement, or
+> glyph morphing before applying a scale at render time. The same result is available via
+> `generateRawGlyphPaths()`.
+
+#### Contour decomposition
+
+Each `GlyphPathResult` exposes a `contours` list where every `Contour` groups a closed
+sub-path with its pre-computed `WindingDirection` and `signedArea` (shoelace / 2).
+Use `signedArea.abs()` to distinguish outer outlines from inner counters (holes) by area:
+
+```dart
+for (final contour in glyph.contours) {
+  print('  winding=${contour.winding}');      // .clockwise / .counterClockwise
+  print('  area=${contour.signedArea.abs()}'); // larger = outer outline
+}
+```
 
 ### Multi-line layout
 
-`TextLayout` handles explicit `\n` newlines and optional word-wrap.
+`TextLayout` handles explicit `\n` newlines and optional word-wrap:
 
 ```dart
-import 'package:glyph_path/glyph_path.dart';
-
-final font = Font.parse(fontBytes);
 final engine = TextLayout(font);
 
-// Word-wrap at 400 units, centred
 final TextLayoutResult result = engine.layout(
   'The quick brown fox jumps over the lazy dog.',
   fontSize: 36.0,
@@ -209,63 +213,84 @@ final TextLayoutResult result = engine.layout(
   alignment: TextAlign.center,
 );
 
-// Each line carries its own path commands and baseline position
 for (final line in result.lines) {
   print('baseline y=${line.baselineY}, width=${line.lineWidth}');
-  // line.commands — List<PathCommand> with alignment baked in; render or export directly
 
-  // Per-glyph access: commands in glyph-local coordinates, unaffected by alignment
-  // Absolute x of a glyph: glyph.positionX + line.alignmentOffset
+  // Per-glyph access in glyph-local coordinates:
+  // absolute x = glyph.positionX + line.alignmentOffset
   for (final glyph in line.glyphs) {
     final double absoluteX = glyph.positionX + line.alignmentOffset;
-    print('  glyph "${glyph.sourceText}" at x=$absoluteX');
+    print('  "${glyph.sourceText}" at x=$absoluteX');
   }
 }
 ```
 
 Available alignment values: `TextAlign.left`, `TextAlign.center`, `TextAlign.right`.
 
-`TextLineResult.glyphs` holds the same `GlyphPathResult` list produced by `generateGlyphPaths` for the same line text and `fontSize`, with commands in glyph-local coordinates. `TextLineResult.alignmentOffset` is `0.0` for `TextAlign.left`; for center/right it is the shift applied to `commands` so that `glyph.positionX + line.alignmentOffset` gives the absolute X of each glyph.
+### Path manipulation
 
-#### Splitting arbitrary path data into contours
-
-`splitIntoContours` converts any `List<PathCommand>` into `List<Contour>`, independently of font parsing. It handles both closed sub-paths (ending with `ClosePath`) and open sub-paths:
+`PathCommandListTransform` provides geometric transforms on any `List<PathCommand>`:
 
 ```dart
-import 'package:glyph_path/glyph_path.dart';
-
-final List<Contour> contours = splitIntoContours(<PathCommand>[
-  MoveTo(0, 0), LineTo(100, 0), LineTo(50, 100), ClosePath(),  // closed triangle
-  MoveTo(200, 0), LineTo(300, 0),                               // open sub-path
-]);
-// contours[0].commands.last is ClosePath — closed
-// contours[1].commands.last is LineTo  — open; winding/signedArea use implicit close
+final commands = glyph.commands;
+final shifted  = commands.translate(10.0, -5.0); // shift by (dx, dy)
+final scaled   = commands.scale(2.0);            // uniform scale
+final flipped  = commands.flipY();               // negate all Y (font→screen)
 ```
 
-For open contours, `winding` and `signedArea` are computed by the shoelace formula with an implicit closing segment assumed (last point → `MoveTo` point).
-
-### PDF content stream export
-
-`toPdfContentStream()` converts a `TextPathResult` into PDF path construction operators
-(PDF 1.7 §8.5.2). Quadratic Bézier curves are automatically elevated to cubic.
+When working with `Contour` objects, prefer the contour-aware variants so that
+`winding` and `signedArea` stay consistent with the transformed coordinates:
 
 ```dart
-import 'package:glyph_path/glyph_path.dart';
+final flippedContour   = contour.flipY();          // flips winding too
+final reversedContour  = contour.reversed();       // reverses tracing direction
+final rotatedContour   = contour.rotated(1);       // shifts start vertex by 1
+```
 
-final result = font.generateGlyphPaths('Hello PDF', fontSize: 48.0);
+`splitIntoContours` splits any `List<PathCommand>` into `List<Contour>`, including open
+sub-paths (flushed at the next `MoveTo` or end of list):
 
-// Embed directly in a PDF content stream
+```dart
+final List<Contour> contours = splitIntoContours(<PathCommand>[
+  MoveTo(0, 0), LineTo(100, 0), LineTo(50, 100), ClosePath(), // closed
+  MoveTo(200, 0), LineTo(300, 0),                              // open
+]);
+```
+
+### Exporters
+
+#### SVG
+
+```dart
+final result = font.generateGlyphPaths('Hello SVG', fontSize: 48.0);
+final String d = result.toSvgPathData(); // SVG <path d="…"> attribute value
+```
+
+Font coordinates are Y-up; SVG is Y-down. Wrap the `<path>` in a `<g transform="scale(1,-1)">` to render correctly (see the example `02_svg_export.dart` for a complete snippet).
+
+#### PDF content stream
+
+```dart
 final String pdfOps = result.toPdfContentStream();
 // e.g. "100 700 m 148 700 l … h"
 ```
 
-### Flutter integration
+Quadratic Bézier curves are automatically elevated to cubic (PDF 1.7 §8.5.2).
 
-Add `glyph_path` to your Flutter project's `pubspec.yaml`, then use `toUiPath()` to
-convert path commands into a `dart:ui` `Path` that can be drawn directly on a `Canvas`.
+#### JSON
 
 ```dart
-import 'dart:typed_data';
+final String json = const JsonEncoder.withIndent('  ')
+    .convert(result.toJson());
+// [{ "type": "MoveTo", "x": 0.0, "y": 0.0 }, …]
+```
+
+#### Flutter (`dart:ui`)
+
+Add `glyph_path` to your Flutter project's `pubspec.yaml`, then use `toUiPath()` to
+draw directly on a `Canvas`:
+
+```dart
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:glyph_path/glyph_path.dart';
@@ -276,171 +301,93 @@ class GlyphPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    // Flip y-axis: font coordinates grow upward, Canvas grows downward.
+    // Flip Y: font coordinates grow upward, Canvas grows downward.
     canvas.translate(0, size.height);
     canvas.scale(1, -1);
-    canvas.drawPath(
-      result.toUiPath(),
-      Paint()..color = Colors.black,
-    );
+    canvas.drawPath(result.toUiPath(), Paint()..color = Colors.black);
   }
 
   @override
   bool shouldRepaint(GlyphPainter old) => old.result != result;
-}
-
-// Load font and generate path commands
-Future<TextPathResult> loadGlyphPath() async {
-  final ByteData data = await rootBundle.load('assets/fonts/MyFont.ttf');
-  final font = Font.parse(data.buffer.asUint8List());
-  return font.generateGlyphPaths('Hello Flutter', fontSize: 64.0);
 }
 ```
 
 See [`example/06_flutter_canvas.dart`](example/06_flutter_canvas.dart) for a complete
 `StatefulWidget` + `FutureBuilder` integration example.
 
-> **IDE dead-code warning**
->
-> Dart Analysis Server resolves [conditional exports][ce] using the standalone Dart SDK
-> (no `dart:ui`), so it always sees the stub implementation instead of the real Flutter
-> one. This can cause the IDE to flag code after a `toUiPath()` call as dead code.
->
-> This warning is a **known Dart tooling limitation** and does **not** appear when you
-> build or run the code inside a Flutter project. If the warning bothers you in the
-> meantime, suppress it on the relevant line:
->
-> ```dart
-> // ignore: dead_code
-> canvas.drawPath(result.toUiPath(), paint);
-> ```
->
-> [ce]: https://dart.dev/guides/libraries/create-packages#conditionally-importing-and-exporting-library-files
 
-### JSON export
+## API Reference
 
-`toJson()` serialises all path commands to a `List<Map<String, dynamic>>` that can be
-passed directly to `dart:convert`'s `jsonEncode`.
+### Coordinate system
+
+All path commands use the **font coordinate system**: Y increases upward, baseline at `Y = 0`.
+Glyph outlines span from the descender line (negative Y) to the ascender line (positive Y).
+
+To render in Y-down environments (Flutter Canvas, SVG, HTML canvas), apply a flip at render time:
 
 ```dart
-import 'dart:convert';
-import 'package:glyph_path/glyph_path.dart';
-
-final result = font.generateGlyphPaths('Path Data', fontSize: 48.0);
-
-final List<Map<String, dynamic>> commands = result.toJson();
-final String json = const JsonEncoder.withIndent('  ').convert(commands);
-print(json);
-// [
-//   { "type": "MoveTo", "x": 0.0, "y": 0.0 },
-//   { "type": "LineTo", "x": 14.4, "y": 0.0 },
-//   ...
-// ]
-```
-
-## API Overview
-
-| Class / Extension | Description |
-|---|---|
-| `Font` | Parses a raw `Uint8List` font file (`.ttf`/`.otf`) and exposes `generateGlyphPaths()` and `measureText()`. |
-| `TextLayout` | Multi-line layout engine; wraps a `Font` and exposes `layout()` with word-wrap and alignment. |
-| `TextPathResult` | Output of `Font.generateGlyphPaths()` — holds a `List<GlyphPathResult>` in `glyphs`, a lazily-cached `commands` field (computed once on first access), and font metrics (`unitsPerEm`, `ascender`, `descender`). |
-| `GlyphPathResult` | Output element of `Font.generateGlyphPaths()` — holds per-glyph `commands`, `advanceWidth`, `bounds`, and `sourceText`. |
-| `GlyphBounds` | Tight axis-aligned bounding box (`minX`, `minY`, `maxX`, `maxY`) of all coordinate and control points in a glyph's path commands. |
-| `FontMetrics` | Typographic metric values (`unitsPerEm`, `ascender`, `descender`) in design units; obtained via `Font.metrics` without generating paths. |
-| `Contour` | A closed sub-path of a glyph outline, grouping its `List<PathCommand>` with a pre-computed `WindingDirection` (`winding`) and `signedArea` (`double`). `signedArea.abs()` gives the area in font units² — use it to distinguish outer from inner contours by size. |
-| `WindingDirection` | Enum (`clockwise` / `counterClockwise`) indicating the orientation of a `Contour`'s outline, computed via the shoelace formula. |
-| `computeWindingResult` | Low-level function that returns both `WindingDirection` and `signedArea` in a single shoelace pass over a `List<PathCommand>`; used internally to populate each `Contour`. |
-| `splitIntoContours` | Top-level function that splits any `List<PathCommand>` into `List<Contour>`, supporting closed sub-paths (ending with `ClosePath`) and open sub-paths (flushed at the next `MoveTo` or end of list). |
-| `TextLayoutResult` | Output of `TextLayout.layout()` — holds per-line `TextLineResult` objects and the overall `totalHeight`. |
-| `TextLineResult` | One rendered line; exposes `commands` (alignment-baked), `baselineY`, `lineWidth`, `glyphs` (`List<GlyphPathResult>` in glyph-local coordinates), and `alignmentOffset` (absolute x = `glyph.positionX + alignmentOffset`). |
-| `PdfContentStreamExporter` | Extension on `TextPathResult`; `toPdfContentStream()` returns a PDF path operator string. |
-| `JsonExporter` | Extension on `TextPathResult`; `toJson()` returns a JSON-encodable `List<Map<String, dynamic>>`. |
-| `PathCommand` | Sealed base class; concrete subtypes are `MoveTo`, `LineTo`, `QuadTo`, `CubicTo`, and `ClosePath`. |
-
-## Coordinate system
-
-All path commands produced by `generateGlyphPaths()` and `TextLayout.layout()` use the
-**font coordinate system**: Y increases upward, with the text baseline at `Y = 0`.
-Glyph outlines typically span from the descender line (negative Y) to the ascender line
-(positive Y).
-
-This differs from screen/canvas coordinate systems (Flutter, HTML canvas, PDF) where
-Y increases downward. To render correctly, apply a `scale(1, -1)` flip at render time:
-
-```dart
-// Flutter Canvas example
-canvas.translate(offsetX, offsetY + ascenderHeight); // move origin to top-left of text block
-canvas.scale(1, -1);                                 // flip Y axis
+canvas.translate(offsetX, offsetY + ascenderHeight);
+canvas.scale(1, -1);
 canvas.drawPath(result.toUiPath(), paint);
 ```
 
-### Recommended morphing flow
-
-Interpolate glyph shapes in font coordinates (before any scale or flip), then apply
+For **glyph morphing**, interpolate in font coordinates (before any scale or flip), then apply
 `scale(1, -1)` once at render time. This avoids re-inverting normals between keyframes:
 
-1. Obtain per-glyph `commands` via `generateGlyphPaths(..., fontSize: null)` (raw design units)
-2. Interpolate command coordinates between keyframe fonts
+1. Obtain per-glyph commands via `generateGlyphPaths(..., fontSize: null)` (design units)
+2. Interpolate coordinates between keyframe fonts
 3. At render time, scale by `fontSize / unitsPerEm` and flip Y
+
+### Classes and extensions
+
+| Type | Description |
+|---|---|
+| `Font` | Parses a `Uint8List` font (`.ttf`/`.otf`) via `Font.parse()`. Exposes `generateGlyphPaths()`, `generateRawGlyphPaths()`, `measureText()`, `metrics`, and `lineGap`. |
+| `FontMetrics` | Typographic values (`unitsPerEm`, `ascender`, `descender`) in design units; from `Font.metrics`. |
+| `TextMeasurement` | Result of `measureText()` — `width`, `ascent`, and `descent` in scaled pixels. |
+| `TextLayout` | Multi-line layout engine; wraps a `Font` and exposes `layout()` with word-wrap and alignment. |
+| `TextPathResult` | Output of `generateGlyphPaths()` — `glyphs` (`List<GlyphPathResult>`), lazily-cached `commands`, and scaled metrics. |
+| `GlyphPathResult` | Per-glyph result — `commands`, `contours`, `advanceWidth`, tight `bounds`, `positionX`, and `sourceText`. |
+| `GlyphBounds` | Tight axis-aligned bounding box (`minX`, `minY`, `maxX`, `maxY`) computed from Bézier curve extrema. |
+| `Contour` | A closed sub-path with `commands`, `WindingDirection`, and `signedArea` (shoelace / 2). |
+| `WindingDirection` | Enum: `clockwise` / `counterClockwise` in font coordinate space (Y-up). |
+| `computeWindingResult` | Low-level function returning `WindingDirection` and `signedArea` in one shoelace pass. |
+| `splitIntoContours` | Top-level function that splits any `List<PathCommand>` into `List<Contour>`. |
+| `PathCommandListTransform` | Extension on `List<PathCommand>` — `translate()`, `scale()`, `flipY()`. |
+| `TextLayoutResult` | Output of `TextLayout.layout()` — `lines` and `totalHeight`. |
+| `TextLineResult` | One rendered line — `commands`, `baselineY`, `lineWidth`, `glyphs`, and `alignmentOffset`. |
+| `PathCommand` | Sealed base class; subtypes: `MoveTo`, `LineTo`, `QuadTo`, `CubicTo`, `ClosePath`. |
+| `FontParseException` | Thrown by `Font.parse()` and `generateGlyphPaths()` for malformed input or exceeded limits. |
+| `ResourceLimits` | Abstract class of `static const` hard caps on all parsing operations. |
+| `SvgExporter` | Extension on `TextPathResult`; `toSvgPathData()` returns an SVG `d` string. |
+| `PdfContentStreamExporter` | Extension on `TextPathResult`; `toPdfContentStream()` returns PDF path operators. |
+| `JsonExporter` | Extension on `TextPathResult`; `toJson()` returns `List<Map<String, dynamic>>`. |
 
 ## Security
 
-### Built-in resource limits
+`Font.parse()` validates the sfnt magic bytes and all required table headers before any
+further parsing. All structural errors are unified to `FontParseException`.
 
-`ResourceLimits` defines hard upper bounds on all parsing operations — including the
-maximum number of font tables, glyphs, composite nesting depth, contours per glyph,
-and points per glyph. See the `ResourceLimits` class for the exact values. Any font
-that exceeds these limits causes `Font.parse()` to throw `FontParseException`
-rather than consuming unbounded memory or CPU time.
+`ResourceLimits` enforces hard caps across all parsing stages:
 
-### Bounds checking
+- **Font structure** — max tables (64), max glyphs (65535), max composite depth (8), max composite components (64)
+- **Glyph geometry** — max contours per glyph (256), max points per glyph (32768)
+- **cmap** — max format 4 iterations (65536), max format 12 groups (10000), max format 12 code-point span (1114112)
+- **Kerning** — max kern pairs (65535), max GPOS pairs (65535), max GPOS matrix cells (65535)
+- **GSUB** — max ligature rules (10000), max ligature component count (16)
+- **CFF** — max subroutine call depth (10), max charstring stack depth (513)
+- **Input** — max input text length (4096 UTF-16 code units)
 
-Every read operation checks boundaries. While the underlying reader ensures memory
-safety via checked indexes, the parser intercepts out-of-bounds structural metrics —
-such as corrupted table offsets, invalid `loca` pointers, or truncated table data —
-and surfaces them as a controlled `FontParseException` rather than letting a raw
-`RangeError` propagate to your application.
+Each table parser receives a `BinaryReader.slice()` scoped to the table's declared byte
+range, making cross-table reads structurally impossible.
 
-Each table parser (`head`, `hhea`, `maxp`, `cmap`, `loca`, `hmtx`, etc.) receives a
-`BinaryReader` scoped to the table's declared byte count via `BinaryReader.slice()`.
-This makes cross-table reads structurally impossible — a truncated or malformed table
-cannot bleed into adjacent table bytes. A table whose declared length is too short to
-parse raises `FontParseException` immediately at the table boundary, not deep inside
-glyph rendering. The `cmap` subtable offset is validated against the `cmap` table's
-own declared size rather than the full font buffer length, catching subtables that
-point into adjacent tables. Within a cmap format 4 subtable, `segCountX2` is
-validated to be even and `length` is checked against `16 + 8 × segCount` (the
-minimum needed to hold the four segment arrays) before any array reads occur —
-preventing a falsely small `length` or inflated `segCount` from causing reads into
-adjacent table data. The `kern` table parser pre-validates that at least 4 bytes
-remain before reading the table header, and for each subtable it checks that 6 bytes
-remain before reading the subtable header fields; it also rejects any subtable whose
-`length` field is below 6 (the minimum header size), preventing backward seeks and
-ensuring `FontParseException` is raised rather than a raw `RangeError`.
-
-All exception types are unified to `FontParseException`.
-
-### Exception model
-
-`Font.parse()` and `generateGlyphPaths()` throw `FontParseException` for
-malformed input, truncated data, or exceeded resource limits. When processing fonts
-from untrusted sources, wrap the call in a try-catch:
-
-```dart
-try {
-  final font = Font.parse(untrustedBytes);
-} on FontParseException catch (e) {
-  // e.message describes what went wrong; e.offset may point to the problem byte
-  print('Font rejected: ${e.message}');
-}
-```
+For full details on parser-level bounds checks, see [SECURITY.md](SECURITY.md).
 
 ### Reporting vulnerabilities
 
-Please report any security concerns — including potential denial-of-service vectors,
-parser bypasses, or other vulnerabilities — by opening a
-[GitHub Issue](https://github.com/CrossApplication/glyph_path/issues).
+Please report security concerns — including denial-of-service vectors or parser bypasses —
+via a [GitHub Security Advisory](https://github.com/CrossApplication/glyph_path/security/advisories/new).
+Do not open a public issue for security vulnerabilities.
 
 ## Requirements
 
@@ -461,47 +408,45 @@ This package is released under the **BSD 3-Clause** license — see [LICENSE](LI
 
 ### Font licensing
 
-This package ships no fonts. You are responsible for ensuring that any font file
-you supply to `Font.parse()` is used in compliance with its license terms.
+This package ships no fonts. Ensure that any font file you supply to `Font.parse()` is
+used in compliance with its license terms.
 
-- **OFL (e.g., Noto fonts)** and **Apache 2.0 (e.g., Roboto)** are permissive
-  licenses that explicitly allow outline embedding and export.
-- **Commercial font EULAs** may restrict outline export or conversion. Check your
-  font's EULA for *Embedding* and *Conversion* clauses before distributing
-  path data derived from it.
+- **OFL** (e.g., Noto) and **Apache 2.0** (e.g., Roboto) explicitly permit outline
+  embedding and export.
+- **Commercial EULAs** may restrict outline export or conversion. Check the *Embedding*
+  and *Conversion* clauses before distributing path data derived from a commercial font.
 
 ## Examples
 
-The [`example/`](example/) directory contains runnable examples (01–05 via `dart run`; 06 requires a Flutter project).
-
-Each example requires a font file path as a command-line argument. Free fonts are available at [Google Fonts](https://fonts.google.com) and [Noto Fonts](https://notofonts.github.io).
+The [`example/`](example/) directory contains runnable examples (01–05 via `dart run`;
+06 requires a Flutter project). Each requires a font file path as a command-line argument.
+Free fonts are available at [Google Fonts](https://fonts.google.com) and [Noto Fonts](https://notofonts.github.io).
 
 | File | Run command | Description |
 |---|---|---|
 | [`01_basic_usage.dart`](example/01_basic_usage.dart) | `dart run example/01_basic_usage.dart path/to/font.ttf` | Core API: `generateGlyphPaths()` + `PathCommand` iteration + `measureText()` |
-| [`02_svg_export.dart`](example/02_svg_export.dart) | `dart run example/02_svg_export.dart latin.ttf cjk.ttf` | SVG output via `toSvgPathData()` — Latin and CJK text in one script |
-| [`03_pdf_content_stream.dart`](example/03_pdf_content_stream.dart) | `dart run example/03_pdf_content_stream.dart path/to/font.ttf` | Built-in PDF operator export via `toPdfContentStream()` |
-| [`04_multiline_layout.dart`](example/04_multiline_layout.dart) | `dart run example/04_multiline_layout.dart path/to/font.ttf` | Multi-line layout with left / center / right alignment using `TextLayout` |
+| [`02_svg_export.dart`](example/02_svg_export.dart) | `dart run example/02_svg_export.dart latin.ttf cjk.ttf` | SVG output via `toSvgPathData()` — Latin and CJK text |
+| [`03_pdf_content_stream.dart`](example/03_pdf_content_stream.dart) | `dart run example/03_pdf_content_stream.dart path/to/font.ttf` | PDF operator export via `toPdfContentStream()` |
+| [`04_multiline_layout.dart`](example/04_multiline_layout.dart) | `dart run example/04_multiline_layout.dart path/to/font.ttf` | Multi-line layout with left / center / right alignment |
 | [`05_json_export.dart`](example/05_json_export.dart) | `dart run example/05_json_export.dart path/to/font.ttf` | Serialising path commands to JSON via `toJson()` |
 | [`06_flutter_canvas.dart`](example/06_flutter_canvas.dart) | *(copy into a Flutter project)* | Flutter `CustomPainter` integration using `toUiPath()` |
 
 ## Contributing
 
-Contributions are welcome! To maintain code quality, this project uses a strict CI pipeline. 
+Contributions are welcome! To maintain code quality, this project uses a strict CI pipeline.
 
-### Local Setup
+### Local setup
 
-We recommend setting up the pre-commit hook to automate formatting and lint fixes before every commit:
+We recommend setting up the pre-commit hook to automate formatting and lint fixes:
 
 ```sh
 sh scripts/setup-hooks.sh
 ```
 
-This links .git/hooks/pre-commit to scripts/pre-commit, ensuring your changes match the project's style guide automatically.
+This links `.git/hooks/pre-commit` to `scripts/pre-commit`, ensuring your changes match
+the project's style guide automatically.
 
-### Development Workflow
-
-If you prefer to run checks manually, or need to verify your changes before pushing, follow these steps in order:
+### Development workflow
 
 ```sh
 # 1. Apply automated fixes (trailing commas, type annotations, etc.)
@@ -510,17 +455,17 @@ dart fix --apply
 # 2. Format the code
 dart format .
 
-# 3. Run static analysis to catch potential issues
+# 3. Run static analysis
 dart analyze
 
 # 4. Run the test suite
 dart test
 
-# 5. Verify pub.dev publishing checklist and package score
+# 5. Verify pub.dev publishing checklist
 dart pub publish --dry-run
 ```
 
-> **Note**: If you've modified layout or rendering logic, please update the preview SVGs:
+> **Note:** If you've modified layout or rendering logic, regenerate the preview SVGs:
 > ```sh
 > dart run example/generate_preview_svgs.dart
 > ```
