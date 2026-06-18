@@ -169,7 +169,9 @@ class _DemoPageState extends State<DemoPage> {
             ),
             const SizedBox(height: 8),
 
-            // ── Canvas ─────────────────────────────────────────────
+            // ── Path rendering ─────────────────────────────────────
+            Text('Path rendering', style: theme.textTheme.labelSmall),
+            const SizedBox(height: 2),
             Expanded(
               child: Container(
                 decoration: BoxDecoration(
@@ -183,7 +185,7 @@ class _DemoPageState extends State<DemoPage> {
 
             // ── Debug info ─────────────────────────────────────────
             if (_result != null) ...[
-              const SizedBox(height: 6),
+              const SizedBox(height: 4),
               Text(
                 'commands: ${_result!.commands.length}  '
                 'unitsPerEm: ${_result!.unitsPerEm.toStringAsFixed(0)}  '
@@ -191,6 +193,35 @@ class _DemoPageState extends State<DemoPage> {
                 style: theme.textTheme.bodySmall,
               ),
             ],
+            const SizedBox(height: 8),
+
+            // ── Text widget (reference) ────────────────────────────
+            Text(
+              'Text widget (${_selectedFont.label}, ${_fontSize.toStringAsFixed(0)}px)',
+              style: theme.textTheme.labelSmall,
+            ),
+            const SizedBox(height: 2),
+            Expanded(
+              child: Container(
+                decoration: BoxDecoration(
+                  border: Border.all(color: Colors.grey.shade300),
+                  borderRadius: BorderRadius.circular(8),
+                  color: Colors.white,
+                ),
+                child: Center(
+                  child: Text(
+                    _controller.text,
+                    style: TextStyle(
+                      fontFamily: _selectedFont == _Font.notoSans
+                          ? 'NotoSans'
+                          : 'NotoSansJP',
+                      fontSize: _fontSize,
+                      color: Colors.black,
+                    ),
+                  ),
+                ),
+              ),
+            ),
           ],
         ),
       ),
