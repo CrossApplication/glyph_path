@@ -36,3 +36,6 @@ jobs:
 
       - name: Run tests
         run: dart test
+
+      - name: Verify publish readiness
+        run: dart pub publish --dry-run
