@@ -41,17 +41,38 @@ jobs:
       - name: Convert coverage to lcov
         run: dart run coverage:format_coverage --lcov --in=coverage --out=coverage/lcov.info --report-on=lib
 
-      - name: Install lcov
-        if: github.event.pull_request.head.repo.full_name == github.repository && matrix.sdk == 'stable'
-        run: sudo apt-get install -y lcov
-
-      - name: Post coverage comment
-        uses: zgosalvez/github-actions-report-lcov@v3
+      - name: Delete old coverage comment
+        uses: actions/github-script@v7
         if: github.event.pull_request.head.repo.full_name == github.repository && matrix.sdk == 'stable'
         with:
-          coverage-files: coverage/lcov.info
+          script: |
+            // Use paginate to fetch all comments, not just the first 30
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+            });
+            // Match bot comments containing "Coverage" (romeovs/lcov-reporter-action output)
+            const oldComments = comments.filter(c =>
+              c.user.login === 'github-actions[bot]' &&
+              c.body.includes('Coverage')
+            );
+            // Delete all matches to avoid spam if multiple comments accumulated
+            for (const old of oldComments) {
+              await github.rest.issues.deleteComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                comment_id: old.id,
+              });
+            }
+
+      - name: Post coverage comment
+        uses: romeovs/lcov-reporter-action@v0.4.0
+        if: github.event.pull_request.head.repo.full_name == github.repository && matrix.sdk == 'stable'
+        with:
+          lcov-file: coverage/lcov.info
           github-token: ${{ secrets.GITHUB_TOKEN }}
-          update-comment: true
+          filter-changed-files: true
 
       - name: Verify publish readiness
         run: dart pub publish --dry-run
