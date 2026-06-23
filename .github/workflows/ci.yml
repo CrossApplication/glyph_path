@@ -41,11 +41,17 @@ jobs:
       - name: Convert coverage to lcov
         run: dart run coverage:format_coverage --lcov --in=coverage --out=coverage/lcov.info --report-on=lib
 
+      - name: Install lcov
+        if: github.event.pull_request.head.repo.full_name == github.repository && matrix.sdk == 'stable'
+        run: sudo apt-get install -y lcov
+
       - name: Post coverage comment
-        uses: romeovs/lcov-reporter-action@v0.3.1
-        if: github.event.pull_request.head.repo.full_name == github.repository
+        uses: zgosalvez/github-actions-report-lcov@v3
+        if: github.event.pull_request.head.repo.full_name == github.repository && matrix.sdk == 'stable'
         with:
-          lcov-file: coverage/lcov.info
+          coverage-files: coverage/lcov.info
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          update-comment: true
 
       - name: Verify publish readiness
         run: dart pub publish --dry-run
