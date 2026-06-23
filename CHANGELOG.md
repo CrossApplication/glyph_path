@@ -50,6 +50,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 **Examples**
 - Six runnable examples covering basic usage, SVG, PDF, multi-line layout, JSON, and Flutter Canvas integration
 
+**Fuzz testing**
+- `test/fuzz/` — self-contained random-mutation fuzz harness with no external dependencies; targets the whole-font entry point (`Font.parse`) and nine isolated table parsers (cmap, glyf/loca, head, hmtx, kern, GPOS, GSUB, CFF)
+- `test/fuzz/helpers.dart` — shared `runFuzzTarget` helper with `Stopwatch`-bounded loop, `FontParseException`-swallow policy, and automatic crash reproducer saving
+- `test/fuzz/corpus/` — seed corpus derived from existing binary test fixtures; crash reproducers are written here and re-checked on every run
+- `.github/workflows/fuzz.yml` — CI job running all fuzz targets (60 s on PR/push, 600 s on scheduled runs); uploads the corpus as an artifact on failure
+
 ### Fixed
 
 - **`GlyphBounds` now computed from Bézier curve extrema** — previously the bounding box was derived from raw control points, which overestimates bounds for curves that bulge beyond their endpoints
