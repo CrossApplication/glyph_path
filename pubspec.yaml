@@ -29,3 +29,4 @@ dependencies:
   meta: ^1.18.0
 dev_dependencies:
   test: ^1.25.0
+  very_good_cli: ^1.2.0

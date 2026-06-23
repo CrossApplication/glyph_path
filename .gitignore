@@ -19,6 +19,7 @@ doc/api/
 *.pdf
 example/*.svg
 example/*.json
+coverage/
 
 # Project-specific
 CLAUDE.md

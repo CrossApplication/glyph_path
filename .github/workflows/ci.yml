@@ -6,6 +6,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: write  # required by romeovs/lcov-reporter-action to post coverage comments
 
 jobs:
   test:
@@ -35,7 +36,13 @@ jobs:
         run: dart analyze --fatal-infos lib test
 
       - name: Run tests
-        run: dart test
+        run: dart run very_good_cli:very_good dart test --coverage --no-optimization
+
+      - name: Post coverage comment
+        uses: romeovs/lcov-reporter-action@v0.3.1
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        with:
+          lcov-file: coverage/lcov.info
 
       - name: Verify publish readiness
         run: dart pub publish --dry-run

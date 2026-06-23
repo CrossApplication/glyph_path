@@ -448,6 +448,9 @@ the project's style guide automatically.
 
 ### Development workflow
 
+After cloning, `dart pub get` is sufficient to set up all dependencies including the test
+runner — no global tool installation required.
+
 ```sh
 # 1. Apply automated fixes (trailing commas, type annotations, etc.)
 dart fix --apply
@@ -458,8 +461,8 @@ dart format .
 # 3. Run static analysis
 dart analyze
 
-# 4. Run the test suite
-dart test
+# 4. Run the test suite (with coverage)
+dart run very_good_cli:very_good dart test --coverage
 
 # 5. Verify pub.dev publishing checklist
 dart pub publish --dry-run
