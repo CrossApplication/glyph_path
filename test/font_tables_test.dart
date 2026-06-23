@@ -16,13 +16,8 @@ Uint8List _buildHeadTable({
 }) {
   final Uint8List bytes = Uint8List(54);
   final ByteData view = ByteData.sublistView(bytes);
-  // version (4), fontRevision (4), checkSumAdjustment (4), magicNumber (4) = 16 bytes
-  // flags (2) = offset 16
-  // unitsPerEm at offset 18
+  view.setUint32(12, 0x5F0F3CF5, Endian.big); // magicNumber
   view.setUint16(18, unitsPerEm, Endian.big);
-  // created (8), modified (8) at 20-35
-  // xMin (2), yMin (2), xMax (2), yMax (2) at 36-43
-  // macStyle (2), lowestRecPPEM (2), fontDirectionHint (2), indexToLocFormat (2), glyphDataFormat (2)
   view.setInt16(50, indexToLocFormat, Endian.big);
   return bytes;
 }

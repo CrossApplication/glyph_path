@@ -40,11 +40,21 @@ class HeadTable {
 //  40: xMax(2), 42: yMax(2), 44: macStyle(2), 46: lowestRecPPEM(2),
 //  48: fontDirectionHint(2), 50: indexToLocFormat(2), 52: glyphDataFormat(2)
 
+const int _kHeadMagicNumber = 0x5F0F3CF5;
+
 /// Reads the `head` table from [reader] at its current position.
 HeadTable parseHead(BinaryReader reader) {
   final int base = reader.position;
   if (base + 54 > reader.length) {
     throw FontParseException('head table too short', offset: base);
+  }
+  final int magicNumber = reader.readUint32At(base + 12);
+  if (magicNumber != _kHeadMagicNumber) {
+    throw FontParseException(
+      'head table magic number is 0x${magicNumber.toRadixString(16).toUpperCase().padLeft(8, '0')}, '
+      'expected 0x5F0F3CF5',
+      offset: base + 12,
+    );
   }
   final int unitsPerEm = reader.readUint16At(base + 18);
   if (unitsPerEm < 16 || unitsPerEm > 16384) {
@@ -57,6 +67,18 @@ HeadTable parseHead(BinaryReader reader) {
   final int yMin = reader.readInt16At(base + 38);
   final int xMax = reader.readInt16At(base + 40);
   final int yMax = reader.readInt16At(base + 42);
+  if (xMin > xMax) {
+    throw FontParseException(
+      'head table bounding box xMin ($xMin) > xMax ($xMax)',
+      offset: base + 36,
+    );
+  }
+  if (yMin > yMax) {
+    throw FontParseException(
+      'head table bounding box yMin ($yMin) > yMax ($yMax)',
+      offset: base + 38,
+    );
+  }
   final int indexToLocFormat = reader.readInt16At(base + 50);
   reader.seek(base + 54);
   return HeadTable(

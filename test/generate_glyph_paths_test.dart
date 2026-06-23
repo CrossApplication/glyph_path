@@ -80,6 +80,7 @@ Uint8List _buildCffFont() {
   final Uint8List head = Uint8List(54);
   ByteData.sublistView(head)
     ..setUint32(0, 0x00010000, Endian.big)
+    ..setUint32(12, 0x5F0F3CF5, Endian.big)
     ..setUint16(18, 1000, Endian.big);
   tables['head'] = head;
 

@@ -60,6 +60,7 @@ void main() {
       // Provide a valid-length head table so the happy path still works.
       final Uint8List bytes = Uint8List(54);
       final ByteData view = ByteData.sublistView(bytes);
+      view.setUint32(12, 0x5F0F3CF5, Endian.big); // magicNumber
       view.setUint16(18, 2048, Endian.big); // unitsPerEm
       view.setInt16(50, 0, Endian.big); // indexToLocFormat
       final BinaryReader reader = BinaryReader(bytes);

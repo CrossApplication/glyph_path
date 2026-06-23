@@ -257,6 +257,7 @@ Uint8List _buildMinimalOtfFont({int unitsPerEm = 1000}) {
     final Uint8List b = Uint8List(54);
     final ByteData v = ByteData.sublistView(b);
     v.setUint32(0, 0x00010000, Endian.big);
+    v.setUint32(12, 0x5F0F3CF5, Endian.big);
     v.setUint16(18, unitsPerEm, Endian.big);
     v.setInt16(50, 0, Endian.big);
     tableData['head'] = b;
@@ -865,7 +866,9 @@ Uint8List _buildFontWithExplosiveComposite() {
 // Builds a font with neither glyf nor CFF  table.
 Uint8List _buildFontWithNoOutlines() {
   final Uint8List head = Uint8List(54);
-  ByteData.sublistView(head).setUint16(18, 1000, Endian.big);
+  ByteData.sublistView(head)
+    ..setUint32(12, 0x5F0F3CF5, Endian.big)
+    ..setUint16(18, 1000, Endian.big);
   final Uint8List hhea = Uint8List(36);
   ByteData.sublistView(hhea).setUint16(34, 1, Endian.big);
   final Uint8List maxp = Uint8List(6);
