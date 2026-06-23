@@ -112,6 +112,22 @@ abstract final class ResourceLimits {
   /// subroutine recursion.
   static const int maxCffSubrDepth = 10;
 
+  /// Maximum cumulative `callsubr`/`callgsubr` invocations allowed during a
+  /// single CFF glyph interpretation.
+  ///
+  /// Prevents CPU exhaustion from wide subroutine call trees (fanout DoS).
+  /// Real-world fonts rarely exceed ~50 total subroutine calls per glyph;
+  /// 10 000 provides ample headroom while blocking B^10 explosion attacks.
+  static const int maxCffTotalSubrCalls = 10000;
+
+  /// Maximum total [PathCommand] objects that may be appended to the output
+  /// list during a single CFF glyph interpretation.
+  ///
+  /// Mirrors [maxPointsPerGlyph] to prevent memory exhaustion from wide
+  /// subroutine trees that each emit path commands. Complex CJK glyphs
+  /// rarely exceed ~2 000 commands; 32 768 provides ample headroom.
+  static const int maxCffOutputCommands = 32768;
+
   /// Maximum CFF Type 2 charstring operand stack depth.
   ///
   /// Matches the stack limit defined in CFF Type 2 Charstring Format §3.

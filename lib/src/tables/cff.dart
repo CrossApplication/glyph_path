@@ -689,6 +689,8 @@ class _State {
   bool hasWidth = false;
   bool inContour = false;
   int stemCount = 0; // total hint pairs (hstem + vstem) for hintmask byte count
+  int subrCallCount = 0;
+  int outputCommandCount = 0;
 }
 
 void _interpretCs(
@@ -707,11 +709,22 @@ void _interpretCs(
   int i = 0;
   int si = 0; // read index into stack; avoids O(N) removeAt(0)
 
+  void addCmd(PathCommand cmd) {
+    state.outputCommandCount++;
+    if (state.outputCommandCount > ResourceLimits.maxCffOutputCommands) {
+      throw FontParseException(
+        'CFF output command limit '
+        '(${ResourceLimits.maxCffOutputCommands}) exceeded',
+      );
+    }
+    out.add(cmd);
+  }
+
   void doMoveTo(double dx, double dy) {
-    if (state.inContour) out.add(ClosePath());
+    if (state.inContour) addCmd(ClosePath());
     state.x += dx;
     state.y += dy;
-    out.add(MoveTo(offsetX + state.x * scale, state.y * scale));
+    addCmd(MoveTo(offsetX + state.x * scale, state.y * scale));
     state.inContour = true;
   }
 
@@ -864,7 +877,7 @@ void _interpretCs(
         while (stack.length - si >= 2) {
           state.x += stack[si++];
           state.y += stack[si++];
-          out.add(LineTo(offsetX + state.x * scale, state.y * scale));
+          addCmd(LineTo(offsetX + state.x * scale, state.y * scale));
         }
         stack.clear();
         si = 0;
@@ -877,7 +890,7 @@ void _interpretCs(
           } else {
             state.y += stack[si++];
           }
-          out.add(LineTo(offsetX + state.x * scale, state.y * scale));
+          addCmd(LineTo(offsetX + state.x * scale, state.y * scale));
           horizontal = !horizontal;
         }
         stack.clear();
@@ -891,7 +904,7 @@ void _interpretCs(
           } else {
             state.x += stack[si++];
           }
-          out.add(LineTo(offsetX + state.x * scale, state.y * scale));
+          addCmd(LineTo(offsetX + state.x * scale, state.y * scale));
           vertical = !vertical;
         }
         stack.clear();
@@ -912,7 +925,7 @@ void _interpretCs(
           final double c2y = c1y + dy2;
           state.x = c2x + dx3;
           state.y = c2y + dy3;
-          out.add(
+          addCmd(
             CubicTo(
               offsetX + c1x * scale,
               c1y * scale,
@@ -945,7 +958,7 @@ void _interpretCs(
           final double c2y = c1y + dy2;
           state.x = c2x + dx3;
           state.y = c2y;
-          out.add(
+          addCmd(
             CubicTo(
               offsetX + c1x * scale,
               c1y * scale,
@@ -978,7 +991,7 @@ void _interpretCs(
           final double c2y = c1y + dy2;
           state.x = c2x;
           state.y = c2y + dy3;
-          out.add(
+          addCmd(
             CubicTo(
               offsetX + c1x * scale,
               c1y * scale,
@@ -1017,7 +1030,7 @@ void _interpretCs(
           final double c2y = c1y + dy2;
           state.x = c2x + dx3;
           state.y = c2y + dy3;
-          out.add(
+          addCmd(
             CubicTo(
               offsetX + c1x * scale,
               c1y * scale,
@@ -1057,7 +1070,7 @@ void _interpretCs(
           final double c2y = c1y + dy2;
           state.x = c2x + dx3;
           state.y = c2y + dy3;
-          out.add(
+          addCmd(
             CubicTo(
               offsetX + c1x * scale,
               c1y * scale,
@@ -1075,6 +1088,13 @@ void _interpretCs(
       // --- Subroutine calls ---
       case 10: // callsubr
         if (stack.isNotEmpty && lSubrs.isNotEmpty) {
+          state.subrCallCount++;
+          if (state.subrCallCount > ResourceLimits.maxCffTotalSubrCalls) {
+            throw FontParseException(
+              'CFF subroutine call count limit '
+              '(${ResourceLimits.maxCffTotalSubrCalls}) exceeded',
+            );
+          }
           if (depth >= ResourceLimits.maxCffSubrDepth) {
             throw FontParseException(
               'CFF subroutine call depth limit '
@@ -1101,6 +1121,13 @@ void _interpretCs(
 
       case 29: // callgsubr
         if (stack.isNotEmpty && gSubrs.isNotEmpty) {
+          state.subrCallCount++;
+          if (state.subrCallCount > ResourceLimits.maxCffTotalSubrCalls) {
+            throw FontParseException(
+              'CFF subroutine call count limit '
+              '(${ResourceLimits.maxCffTotalSubrCalls}) exceeded',
+            );
+          }
           if (depth >= ResourceLimits.maxCffSubrDepth) {
             throw FontParseException(
               'CFF global subroutine call depth limit '
@@ -1132,7 +1159,7 @@ void _interpretCs(
       case 14: // endchar
         consumeWidth(0);
         if (state.inContour) {
-          out.add(ClosePath());
+          addCmd(ClosePath());
           state.inContour = false;
         }
         return;
@@ -1143,13 +1170,13 @@ void _interpretCs(
         final int op2 = cs[i++];
         switch (op2) {
           case 34:
-            _doHflex(stack, si, state, out, scale, offsetX);
+            _doHflex(stack, si, state, addCmd, scale, offsetX);
           case 35:
-            _doFlex(stack, si, state, out, scale, offsetX);
+            _doFlex(stack, si, state, addCmd, scale, offsetX);
           case 36:
-            _doHflex1(stack, si, state, out, scale, offsetX);
+            _doHflex1(stack, si, state, addCmd, scale, offsetX);
           case 37:
-            _doFlex1(stack, si, state, out, scale, offsetX);
+            _doFlex1(stack, si, state, addCmd, scale, offsetX);
           default:
             break; // arithmetic and other escape opcodes: ignore
         }
@@ -1182,7 +1209,7 @@ void _doHflex(
   List<double> stack,
   int si,
   _State state,
-  List<PathCommand> out,
+  void Function(PathCommand) addCmd,
   double scale,
   double offsetX,
 ) {
@@ -1203,7 +1230,7 @@ void _doHflex(
   final double c2y = entryY + dy2;
   final double p1x = c2x + dx3;
   final double p1y = entryY + dy2; // flex point stays at y+dy2
-  out.add(
+  addCmd(
     CubicTo(
       offsetX + c1x * scale,
       c1y * scale,
@@ -1220,7 +1247,7 @@ void _doHflex(
   final double c4y = entryY; // −dy2 returns to entry y
   final double p2x = c4x + dx6;
   final double p2y = entryY;
-  out.add(
+  addCmd(
     CubicTo(
       offsetX + c3x * scale,
       c3y * scale,
@@ -1240,7 +1267,7 @@ void _doFlex(
   List<double> stack,
   int si,
   _State state,
-  List<PathCommand> out,
+  void Function(PathCommand) addCmd,
   double scale,
   double offsetX,
 ) {
@@ -1265,7 +1292,7 @@ void _doFlex(
   final double c2y = c1y + dy2;
   final double p1x = c2x + dx3;
   final double p1y = c2y + dy3;
-  out.add(
+  addCmd(
     CubicTo(
       offsetX + c1x * scale,
       c1y * scale,
@@ -1282,7 +1309,7 @@ void _doFlex(
   final double c4y = c3y + dy5;
   final double p2x = c4x + dx6;
   final double p2y = c4y + dy6;
-  out.add(
+  addCmd(
     CubicTo(
       offsetX + c3x * scale,
       c3y * scale,
@@ -1302,7 +1329,7 @@ void _doHflex1(
   List<double> stack,
   int si,
   _State state,
-  List<PathCommand> out,
+  void Function(PathCommand) addCmd,
   double scale,
   double offsetX,
 ) {
@@ -1327,7 +1354,7 @@ void _doHflex1(
   final double c2y = c1y + dy2;
   final double p1x = c2x + dx3;
   final double p1y = c2y; // dy3 = 0
-  out.add(
+  addCmd(
     CubicTo(
       offsetX + c1x * scale,
       c1y * scale,
@@ -1344,7 +1371,7 @@ void _doHflex1(
   final double c4y = c3y + dy5;
   final double p2x = c4x + dx6;
   final double p2y = entryY; // endpoint returns to entry y
-  out.add(
+  addCmd(
     CubicTo(
       offsetX + c3x * scale,
       c3y * scale,
@@ -1364,7 +1391,7 @@ void _doFlex1(
   List<double> stack,
   int si,
   _State state,
-  List<PathCommand> out,
+  void Function(PathCommand) addCmd,
   double scale,
   double offsetX,
 ) {
@@ -1404,7 +1431,7 @@ void _doFlex1(
   }
 
   // curve 1: cp1=p1, cp2=p2, end=p3
-  out.add(
+  addCmd(
     CubicTo(
       offsetX + p1x * scale,
       p1y * scale,
@@ -1415,7 +1442,7 @@ void _doFlex1(
     ),
   );
   // curve 2: cp1=p4, cp2=p5, end=p6
-  out.add(
+  addCmd(
     CubicTo(
       offsetX + p4x * scale,
       p4y * scale,

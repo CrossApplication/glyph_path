@@ -66,5 +66,13 @@ void main() {
     test('maxCompositeOutputCommands is 65535', () {
       expect(ResourceLimits.maxCompositeOutputCommands, equals(65535));
     });
+
+    test('maxCffTotalSubrCalls is 10000', () {
+      expect(ResourceLimits.maxCffTotalSubrCalls, equals(10000));
+    });
+
+    test('maxCffOutputCommands is 32768', () {
+      expect(ResourceLimits.maxCffOutputCommands, equals(32768));
+    });
   });
 }
