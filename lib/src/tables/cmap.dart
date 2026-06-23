@@ -123,14 +123,14 @@ Map<int, int> parseCmapFormat4(BinaryReader reader) {
       );
     }
     totalIterations += endCodes[i] - startCodes[i] + 1;
-  }
-  if (totalIterations > ResourceLimits.maxCmapIterations) {
-    throw FontParseException(
-      'cmap format 4 cumulative segment iteration count ($totalIterations) '
-      'exceeds ResourceLimits.maxCmapIterations '
-      '(${ResourceLimits.maxCmapIterations})',
-      offset: base,
-    );
+    if (totalIterations > ResourceLimits.maxCmapIterations) {
+      throw FontParseException(
+        'cmap format 4 cumulative segment iteration count ($totalIterations) '
+        'exceeds ResourceLimits.maxCmapIterations '
+        '(${ResourceLimits.maxCmapIterations})',
+        offset: base,
+      );
+    }
   }
 
   final Map<int, int> result = <int, int>{};

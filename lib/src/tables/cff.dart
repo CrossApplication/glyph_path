@@ -1188,9 +1188,13 @@ void _interpretCs(
         stack.clear();
         si = 0;
     }
-    // Invariant: every operator path must advance i (i++ already ran above).
-    // This fires only if the switch somehow decremented or reset i, which
-    // would indicate a programming error in the interpreter, not malformed input.
+    // Invariant: i has already been incremented unconditionally before the switch
+    // (the `i++` immediately before the switch statement), so i is always > prevI
+    // when the switch returns.  The `continue` paths for numeric literals (bytes
+    // 28, 255, 32–246, 247–254) also advance i by 1–5 bytes before jumping back
+    // to the loop header, bypassing this check entirely.  Therefore this guard
+    // can only fire if a switch case somehow decremented or reassigned i, which
+    // would be an interpreter bug, not malformed input.
     if (i <= prevI) {
       throw FontParseException(
         'CFF charstring interpreter stalled at byte $prevI (opcode 0x${b.toRadixString(16)})',
