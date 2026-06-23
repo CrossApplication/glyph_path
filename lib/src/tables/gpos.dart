@@ -45,6 +45,7 @@ Map<int, int> _parseGposInternal(BinaryReader reader, {int numGlyphs = 0}) {
   // Collect lookup indices from all kern features.
   reader.seek(featureListBase);
   final int featureCount = reader.readUint16();
+  if (featureCount > ResourceLimits.maxGposPairs) return result;
 
   final List<String> featureTags = <String>[];
   final List<int> featureRelOffsets = <int>[];
@@ -74,6 +75,7 @@ Map<int, int> _parseGposInternal(BinaryReader reader, {int numGlyphs = 0}) {
   // Read LookupList offsets (relative to lookupListBase).
   reader.seek(lookupListBase);
   final int lookupCount = reader.readUint16();
+  if (lookupCount > ResourceLimits.maxGposPairs) return result;
   final List<int> lookupRelOffsets = List<int>.generate(
     lookupCount,
     (_) => reader.readUint16(),
@@ -83,6 +85,7 @@ Map<int, int> _parseGposInternal(BinaryReader reader, {int numGlyphs = 0}) {
     if (lookupIndex >= lookupCount) continue;
 
     final int lookupBase = lookupListBase + lookupRelOffsets[lookupIndex];
+    if (lookupBase >= reader.length) continue;
     reader.seek(lookupBase);
     final int lookupType = reader.readUint16();
     reader.readUint16(); // lookupFlag
@@ -97,6 +100,7 @@ Map<int, int> _parseGposInternal(BinaryReader reader, {int numGlyphs = 0}) {
 
     for (final int subtableRelOff in subtableRelOffsets) {
       final int subtableBase = lookupBase + subtableRelOff;
+      if (subtableBase >= reader.length) continue;
       reader.seek(subtableBase);
       final int posFormat = reader.readUint16();
       if (posFormat == 1) {
