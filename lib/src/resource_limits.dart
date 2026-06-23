@@ -151,6 +151,27 @@ abstract final class ResourceLimits {
   /// expansion inside it is treated as a structural error).
   static const int maxCoverageGlyphs = 65535;
 
+  /// Maximum total [PathCommand] objects accumulated across all recursive
+  /// composite-glyph expansions for a single root glyph fetch.
+  ///
+  /// Tracked via [TrueTypeFontParser._expandedCmdCount], which resets when
+  /// the root call starts (`_fetchDepth == 0`) and increments by the number
+  /// of commands added at each composite level. A value of `maxPointsPerGlyph
+  /// × 4` provides ample headroom for any legitimate composite while blocking
+  /// multi-level fan-out attacks that individually satisfy the per-level
+  /// [maxCompositeOutputCommands] limit.
+  static const int maxPathCommandsPerGlyph = 131072;
+
+  /// Maximum cumulative component-comparison operations allowed during GSUB
+  /// ligature evaluation for a single text string.
+  ///
+  /// Counted by [Font._resolveGlyphIdsWithSource] inside the innermost
+  /// `for c` loop. Prevents CPU exhaustion from crafted GSUB tables that
+  /// combine large LigatureSet rule counts with long input strings. Exceeding
+  /// this limit throws [FontParseException] (Fatal: the full evaluation
+  /// cannot complete safely).
+  static const int maxLigatureEvalOps = 1000000;
+
   /// Maximum total ligature rules accumulated across all LigatureSet lookups
   /// during GSUB table parsing.
   ///

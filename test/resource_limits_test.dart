@@ -74,5 +74,13 @@ void main() {
     test('maxCffOutputCommands is 32768', () {
       expect(ResourceLimits.maxCffOutputCommands, equals(32768));
     });
+
+    test('maxPathCommandsPerGlyph is 131072', () {
+      expect(ResourceLimits.maxPathCommandsPerGlyph, equals(131072));
+    });
+
+    test('maxLigatureEvalOps is 1000000', () {
+      expect(ResourceLimits.maxLigatureEvalOps, equals(1000000));
+    });
   });
 }

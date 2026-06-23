@@ -972,6 +972,7 @@ abstract class Font {
     final List<({int glyphId, String sourceText})> result =
         <({int glyphId, String sourceText})>[];
     int i = 0;
+    int evalOps = 0;
     while (i < glyphIds.length) {
       final int firstGlyph = glyphIds[i];
       int? replacementGlyph;
@@ -986,6 +987,12 @@ abstract class Font {
           if (i + totalLength > glyphIds.length) continue;
           bool matches = true;
           for (int c = 0; c < rule.components.length; c++) {
+            if (++evalOps > ResourceLimits.maxLigatureEvalOps) {
+              throw FontParseException(
+                'GSUB ligature evaluation exceeded maxLigatureEvalOps '
+                '(${ResourceLimits.maxLigatureEvalOps}).',
+              );
+            }
             if (glyphIds[i + 1 + c] != rule.components[c]) {
               matches = false;
               break;
@@ -1092,6 +1099,11 @@ class _TrueTypeFont extends Font {
   // is handled by the base class _getOrFetchFontUnitCommands via _currentlyFetching.
   int _fetchDepth = 0;
 
+  // Cumulative PathCommand count across all recursive expansions for one root
+  // glyph fetch.  Reset when a root call begins (_fetchDepth == 0 before the
+  // increment) and checked after each cmds.addAll() in the composite branch.
+  int _expandedCmdCount = 0;
+
   @override
   List<PathCommand> _fetchRawCommands(int glyphId) {
     if (_fetchDepth > ResourceLimits.maxCompositeDepth) {
@@ -1121,6 +1133,9 @@ class _TrueTypeFont extends Font {
       );
     }
 
+    if (_fetchDepth == 0) {
+      _expandedCmdCount = 0;
+    }
     _fetchDepth++;
     try {
       final GlyphData glyph;
@@ -1159,6 +1174,13 @@ class _TrueTypeFont extends Font {
               comp.dy,
             ),
           );
+          _expandedCmdCount += compCmds.length;
+          if (_expandedCmdCount > ResourceLimits.maxPathCommandsPerGlyph) {
+            throw FontParseException(
+              'Composite glyph expansion exceeds maxPathCommandsPerGlyph '
+              '(${ResourceLimits.maxPathCommandsPerGlyph}).',
+            );
+          }
         }
         return cmds;
       }
