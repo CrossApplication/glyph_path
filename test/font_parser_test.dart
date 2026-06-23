@@ -1927,42 +1927,36 @@ void main() {
       font = Font.parse(_buildMinimalFont(unitsPerEm: 1000));
     });
 
-    test('1.1 measureText returns TextMeasurement', () {
+    test('measureText returns TextMeasurement', () {
       final dynamic result = font.measureText('A', fontSize: 16.0);
       expect(result, isA<TextMeasurement>());
     });
 
-    test('1.2 result.width matches previous double return value', () {
+    test('result.width matches previous double return value', () {
       final TextMeasurement result = font.measureText('A', fontSize: 16.0);
       expect(result.width, closeTo(600 * (16.0 / 1000.0), 0.001));
     });
 
-    test('1.3 result.ascent is positive', () {
+    test('result.ascent is positive', () {
       final TextMeasurement result = font.measureText('A', fontSize: 16.0);
       expect(result.ascent, greaterThan(0.0));
     });
 
-    test('1.4 result.descent is non-positive', () {
+    test('result.descent is non-positive', () {
       final TextMeasurement result = font.measureText('A', fontSize: 16.0);
       expect(result.descent, lessThanOrEqualTo(0.0));
     });
 
-    test(
-      '1.5 result.ascent equals metrics.ascender * (fontSize / unitsPerEm)',
-      () {
-        const double fontSize = 16.0;
-        final TextMeasurement result = font.measureText(
-          'A',
-          fontSize: fontSize,
-        );
-        final double expected =
-            font.metrics.ascender * (fontSize / font.metrics.unitsPerEm);
-        expect(result.ascent, closeTo(expected, 0.0001));
-      },
-    );
+    test('result.ascent equals metrics.ascender * (fontSize / unitsPerEm)', () {
+      const double fontSize = 16.0;
+      final TextMeasurement result = font.measureText('A', fontSize: fontSize);
+      final double expected =
+          font.metrics.ascender * (fontSize / font.metrics.unitsPerEm);
+      expect(result.ascent, closeTo(expected, 0.0001));
+    });
 
     test(
-      '1.6 result.descent equals metrics.descender * (fontSize / unitsPerEm)',
+      'result.descent equals metrics.descender * (fontSize / unitsPerEm)',
       () {
         const double fontSize = 16.0;
         final TextMeasurement result = font.measureText(
@@ -1975,7 +1969,7 @@ void main() {
       },
     );
 
-    test('1.7 empty string returns TextMeasurement with width == 0.0', () {
+    test('empty string returns TextMeasurement with width == 0.0', () {
       final TextMeasurement result = font.measureText('', fontSize: 16.0);
       expect(result, isA<TextMeasurement>());
       expect(result.width, equals(0.0));
@@ -1983,7 +1977,7 @@ void main() {
       expect(result.descent, lessThanOrEqualTo(0.0));
     });
 
-    test('1.8 doubling fontSize doubles ascent and descent', () {
+    test('doubling fontSize doubles ascent and descent', () {
       final TextMeasurement result16 = font.measureText('A', fontSize: 16.0);
       final TextMeasurement result32 = font.measureText('A', fontSize: 32.0);
       expect(result32.ascent, closeTo(result16.ascent * 2, 0.0001));
@@ -2022,7 +2016,7 @@ void main() {
 
   group('BinaryReader per-generateGlyphPaths reuse', () {
     test(
-      '1.1 generateGlyphPaths with N uncached TrueType glyphs allocates one reader plus one slice per unique glyph parse',
+      'generateGlyphPaths with N uncached TrueType glyphs allocates one reader plus one slice per unique glyph parse',
       () {
         // _buildFontWithCompositeGlyph has 'A'→glyph1 (simple) and 'B'→glyph2 (composite).
         // generateGlyphPaths('AB'): _fetchRawCommands creates BinaryReader + slice per unique glyph.
@@ -2036,7 +2030,7 @@ void main() {
     );
 
     test(
-      '3.2 BinaryReader per unique glyph parse across all glyphs in a generateGlyphPaths call (multiple simple glyphs)',
+      'BinaryReader per unique glyph parse across all glyphs in a generateGlyphPaths call (multiple simple glyphs)',
       () {
         // _buildFontWithGpos has 'A'→glyph1 and 'V'→glyph2, both simple TrueType glyphs.
         // 'AVA' = 3 rendered glyphs; A and V parsed once each → (1 reader + 1 slice) × 2 = 4.
@@ -2050,7 +2044,7 @@ void main() {
 
   group('Shape cache after _scaledCache removal', () {
     test(
-      '2.1 second generateGlyphPaths call at same fontSize reuses shape cache (numerically equal contours)',
+      'second generateGlyphPaths call at same fontSize reuses shape cache (numerically equal contours)',
       () {
         // Cache stores font-unit shapes; scaled Contour objects are new each call.
         // Identity is not expected, but numeric equality is.
@@ -2072,7 +2066,7 @@ void main() {
     );
 
     test(
-      '2.2 repeated generateGlyphPaths at same fontSize produces numerically identical output',
+      'repeated generateGlyphPaths at same fontSize produces numerically identical output',
       () {
         final Font font = Font.parse(_buildMinimalFont());
         final TextPathResult first = font.generateGlyphPaths(

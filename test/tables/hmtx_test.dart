@@ -17,20 +17,17 @@ void main() {
       );
     });
 
-    test('1.1 in-range glyph ID returns its own advance width', () {
+    test('in-range glyph ID returns its own advance width', () {
       expect(hmtx.advanceWidthForGlyph(0), equals(100));
       expect(hmtx.advanceWidthForGlyph(1), equals(200));
       expect(hmtx.advanceWidthForGlyph(2), equals(300));
     });
 
-    test(
-      '1.2 glyph ID equal to advanceWidths.length returns advanceWidths[0]',
-      () {
-        expect(hmtx.advanceWidthForGlyph(3), equals(100));
-      },
-    );
+    test('glyph ID equal to advanceWidths.length returns advanceWidths[0]', () {
+      expect(hmtx.advanceWidthForGlyph(3), equals(100));
+    });
 
-    test('1.3 large out-of-range glyph ID returns advanceWidths[0]', () {
+    test('large out-of-range glyph ID returns advanceWidths[0]', () {
       expect(hmtx.advanceWidthForGlyph(9999), equals(100));
     });
   });
