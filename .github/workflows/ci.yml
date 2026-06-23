@@ -15,7 +15,7 @@ jobs:
 
     strategy:
       matrix:
-        sdk: ['3.8.0', 'stable']
+        sdk: ['3.9.0', 'stable']
 
     steps:
       - name: Checkout repository
