@@ -62,6 +62,17 @@ abstract final class ResourceLimits {
   /// `glyf` table).
   static const int maxCompositeComponents = 64;
 
+  /// Maximum total [PathCommand] count allowed when expanding a single composite
+  /// glyph (including all recursively expanded sub-components).
+  ///
+  /// The pre-check `cmds.length + childCmds.length > maxCompositeOutputCommands`
+  /// fires inside `TrueTypeFont._fetchRawCommands` before each `addAll`, so the
+  /// large temporary allocation is never made. 65 535 equals roughly one
+  /// maximally-dense simple glyph (≈ 32 768 points × ~2 commands/point), which
+  /// is more than sufficient for any legitimate CJK composite. Exceeding the
+  /// limit throws [FontParseException] (Fatal: part of the `glyf` table).
+  static const int maxCompositeOutputCommands = 65535;
+
   /// Maximum valid Unicode scalar value (U+10FFFF).
   ///
   /// Used to clamp cmap format-12 group end codes so that code points outside

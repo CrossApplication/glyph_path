@@ -62,5 +62,9 @@ void main() {
     test('maxLigatureComponentCount is 16', () {
       expect(ResourceLimits.maxLigatureComponentCount, equals(16));
     });
+
+    test('maxCompositeOutputCommands is 65535', () {
+      expect(ResourceLimits.maxCompositeOutputCommands, equals(65535));
+    });
   });
 }

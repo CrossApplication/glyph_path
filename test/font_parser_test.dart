@@ -796,6 +796,72 @@ Uint8List _buildFontWithNestedComposite() {
   return _assembleFont(tables: tables, sfVersion: 0x00010000);
 }
 
+// Returns the raw bytes for a composite glyph header + [componentCount] components,
+// each pointing to [targetGlyph] with zero translation. The last component omits the
+// MORE_COMPONENTS flag. Result length is always even (padded if necessary).
+List<int> _buildCompositeGlyphBytes(int targetGlyph, int componentCount) {
+  final List<int> bytes = <int>[
+    0xFF, 0xFF, // numberOfContours = -1 (composite)
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // bounding box zeros
+  ];
+  for (int i = 0; i < componentCount; i++) {
+    final bool hasMore = i < componentCount - 1;
+    // 0x0022 = MORE_COMPONENTS | ARGS_ARE_XY_VALUES; 0x0002 = ARGS_ARE_XY_VALUES only
+    final int flags = hasMore ? 0x0022 : 0x0002;
+    bytes.addAll(<int>[
+      (flags >> 8) & 0xFF, flags & 0xFF,
+      (targetGlyph >> 8) & 0xFF, targetGlyph & 0xFF,
+      0x00, 0x00, // dx=0, dy=0 (int8 each)
+    ]);
+  }
+  if (bytes.length % 2 != 0) bytes.add(0);
+  return bytes;
+}
+
+// Builds a font whose 'A' glyph (glyph 4) would expand to > maxCompositeOutputCommands
+// (65535) PathCommands via 3 nesting levels:
+//   glyph 1 (simple)    →   4 commands
+//   glyph 2 (×64 glyph 1) → 256 commands
+//   glyph 3 (×64 glyph 2) → 16 384 commands
+//   glyph 4 (×4  glyph 3) → guard fires on 4th component: 49152+16384=65536 > 65535
+Uint8List _buildFontWithExplosiveComposite() {
+  final Uint8List simple = _simpleGlyphBytes; // 24 bytes, 4 commands
+
+  final Uint8List glyph2 = Uint8List.fromList(_buildCompositeGlyphBytes(1, 64));
+  final Uint8List glyph3 = Uint8List.fromList(_buildCompositeGlyphBytes(2, 64));
+  final Uint8List glyph4 = Uint8List.fromList(_buildCompositeGlyphBytes(3, 4));
+
+  final Uint8List glyfData = Uint8List.fromList(<int>[
+    ...simple,
+    ...glyph2,
+    ...glyph3,
+    ...glyph4,
+  ]);
+
+  // loca (short format): 6 uint16 entries for 5 glyphs (glyph 0 is empty)
+  final Uint8List loca = Uint8List(12);
+  final ByteData lv = ByteData.sublistView(loca);
+  lv.setUint16(0, 0, Endian.big);
+  lv.setUint16(2, 0, Endian.big);
+  lv.setUint16(4, simple.length ~/ 2, Endian.big);
+  lv.setUint16(6, (simple.length + glyph2.length) ~/ 2, Endian.big);
+  lv.setUint16(
+    8,
+    (simple.length + glyph2.length + glyph3.length) ~/ 2,
+    Endian.big,
+  );
+  lv.setUint16(10, glyfData.length ~/ 2, Endian.big);
+
+  final Map<String, Uint8List> tables = _buildCommonTables(
+    numGlyphs: 5,
+    charMappings: <(int, int)>[(0x41, 4)], // 'A' → glyph 4
+  );
+  tables['glyf'] = glyfData;
+  tables['loca'] = loca;
+
+  return _assembleFont(tables: tables, sfVersion: 0x00010000);
+}
+
 // Builds a font with neither glyf nor CFF  table.
 Uint8List _buildFontWithNoOutlines() {
   final Uint8List head = Uint8List(54);
@@ -1605,6 +1671,17 @@ void main() {
           fontSize: 24.0,
         );
         expect(result.commands, isNotEmpty);
+      },
+    );
+
+    test(
+      'composite expansion exceeding maxCompositeOutputCommands throws FontParseException',
+      () {
+        final Font font = Font.parse(_buildFontWithExplosiveComposite());
+        expect(
+          () => font.generateGlyphPaths('A', fontSize: 24.0),
+          throwsA(isA<FontParseException>()),
+        );
       },
     );
   });

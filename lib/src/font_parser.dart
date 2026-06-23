@@ -1141,6 +1141,13 @@ class _TrueTypeFont extends Font {
           final List<PathCommand> compCmds = _getOrFetchFontUnitCommands(
             comp.glyphIndex,
           );
+          if (cmds.length + compCmds.length >
+              ResourceLimits.maxCompositeOutputCommands) {
+            throw FontParseException(
+              'Composite glyph output exceeds maxCompositeOutputCommands '
+              '(${ResourceLimits.maxCompositeOutputCommands}).',
+            );
+          }
           cmds.addAll(
             Font._applyCompositeTransform(
               compCmds,
