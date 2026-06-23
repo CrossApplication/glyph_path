@@ -546,7 +546,7 @@ void main() {
   });
 
   group('parseGpos malformed data', () {
-    test('1.1 returns empty map when featureListOffset is zero', () {
+    test('returns empty map when featureListOffset is zero', () {
       // GPOS header with featureListOffset = 0: pre-validation must short-circuit.
       final Uint8List bytes = Uint8List(30);
       final ByteData v = ByteData.sublistView(bytes);
@@ -558,7 +558,7 @@ void main() {
       expect(parseGpos(BinaryReader(bytes)), isEmpty);
     });
 
-    test('1.2 returns empty map when lookupListOffset exceeds buffer length', () {
+    test('returns empty map when lookupListOffset exceeds buffer length', () {
       // featureListOffset=10 is within the 30-byte buffer; lookupListOffset=40 is not.
       final Uint8List bytes = Uint8List(30);
       final ByteData v = ByteData.sublistView(bytes);
@@ -574,10 +574,10 @@ void main() {
       expect(parseGpos(BinaryReader(bytes)), isEmpty);
     });
 
-    test('2.1 throws RangeError when FeatureList is truncated mid-read', () {
+    test('returns empty map when FeatureList is truncated mid-read', () {
       // GPOS header: featureListOffset=10, lookupListOffset=10.
       // At offset 10: featureCount=100 but buffer ends at 12, so feature record reads fail.
-      // RangeError propagates now that the catch-all wrapper has been removed.
+      // parseGpos catches the RangeError and returns an empty map.
       final Uint8List bytes = Uint8List(12);
       final ByteData v = ByteData.sublistView(bytes);
       v.setUint16(0, 1, Endian.big);
@@ -586,13 +586,13 @@ void main() {
       v.setUint16(6, 10, Endian.big); // featureListOffset = 10
       v.setUint16(8, 10, Endian.big); // lookupListOffset = 10
       v.setUint16(10, 100, Endian.big); // featureCount=100, but no data follows
-      expect(() => parseGpos(BinaryReader(bytes)), throwsA(isA<RangeError>()));
+      expect(parseGpos(BinaryReader(bytes)), isEmpty);
     });
 
-    test('2.2 throws RangeError when LookupList is truncated mid-read', () {
+    test('returns empty map when LookupList is truncated mid-read', () {
       // FeatureList has a valid kern feature referencing lookup index 0.
       // LookupList claims 5 lookups but the buffer ends after the first offset.
-      // RangeError propagates now that the catch-all wrapper has been removed.
+      // parseGpos catches the RangeError and returns an empty map.
       final Uint8List bytes = Uint8List(28);
       final ByteData v = ByteData.sublistView(bytes);
       v.setUint16(0, 1, Endian.big); // majorVersion
@@ -626,14 +626,14 @@ void main() {
         4,
         Endian.big,
       ); // lookupRelOffset[0] = 4 (offset 1 of 5 succeeds)
-      // Reading offsets 1–4 (positions 28–36) will exceed buffer length 28 → RangeError.
-      expect(() => parseGpos(BinaryReader(bytes)), throwsA(isA<RangeError>()));
+      // Reading offsets 1–4 (positions 28–36) will exceed buffer length 28 → caught.
+      expect(parseGpos(BinaryReader(bytes)), isEmpty);
     });
 
-    test('2.3 throws RangeError when PairPos subtable is truncated mid-read', () {
+    test('returns empty map when PairPos subtable is truncated mid-read', () {
       // Valid FeatureList and LookupList but the PairPos subtable bytes are cut off
-      // immediately after posFormat is read. RangeError propagates now that the
-      // catch-all wrapper has been removed.
+      // immediately after posFormat is read. parseGpos catches the RangeError and
+      // returns an empty map.
       final Uint8List bytes = Uint8List(40);
       final ByteData v = ByteData.sublistView(bytes);
       v.setUint16(0, 1, Endian.big); // majorVersion
@@ -670,8 +670,21 @@ void main() {
       ); // subtableRelOffset[0] = 8 → subtable at 30+8=38
       // PairPos subtable at offset 38 (only posFormat, then truncated):
       v.setUint16(38, 1, Endian.big); // posFormat = 1
-      // Buffer ends at 40; reading coverageOffset at position 40 → RangeError.
-      expect(() => parseGpos(BinaryReader(bytes)), throwsA(isA<RangeError>()));
+      // Buffer ends at 40; reading coverageOffset at position 40 → caught.
+      expect(parseGpos(BinaryReader(bytes)), isEmpty);
+    });
+
+    test('returns empty map when GPOS header is too short (fuzz reproducer)', () {
+      // Reproducer: 3-byte buffer → readUint16 at position 4 throws RangeError.
+      // parseGpos must catch it and return an empty map (gpos-resilient-parse spec).
+      expect(
+        parseGpos(BinaryReader(Uint8List.fromList(<int>[0x00, 0x01, 0x00]))),
+        isEmpty,
+      );
+    });
+
+    test('returns empty map for empty buffer', () {
+      expect(parseGpos(BinaryReader(Uint8List(0))), isEmpty);
     });
   });
 

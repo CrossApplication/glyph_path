@@ -365,7 +365,7 @@ void main() {
   // ── 3. loca descending range detection ───────────────────────────────────────
 
   group('3. loca descending range guard', () {
-    test('3.1: start=100 > end=50 throws FontParseException at parse time', () {
+    test('start=100 > end=50 throws FontParseException at parse time', () {
       // glyph 0 (notdef): loca[0]=100, loca[1]=100 → empty (start==end) ✓
       // glyph 1 ('A'):   loca[1]=100, loca[2]=50  → descending → exception
       final Uint8List font = _buildFontWithLongLoca(
@@ -407,7 +407,7 @@ void main() {
   // ── 4. parseCff scoped reader ────────────────────────────────────────────────
 
   group('4. parseCff scoped reader', () {
-    test('4.1: parseCff with scoped reader (offset 0) parses correctly', () {
+    test('parseCff with scoped reader (offset 0) parses correctly', () {
       final Uint8List bytes = _buildMinimalCffBytes();
       final CffFont cff = parseCff(BinaryReader(bytes));
       expect(cff.glyphCount, equals(2));

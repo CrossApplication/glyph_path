@@ -14,11 +14,18 @@ import '../resource_limits.dart';
 /// Keys are packed as `(leftGlyphId << 16) | rightGlyphId`.
 /// Values are signed XAdvance amounts in font design units.
 ///
-/// Returns an empty map if the table has no kern feature or no PairPos lookups.
-/// Throws [RangeError] if the reader data is structurally corrupt (propagates to
-/// the caller for conversion to [FontParseException]).
+/// Returns an empty map if the table has no kern feature, no PairPos lookups, or
+/// if the table data is truncated or structurally corrupt.
 Map<int, int> parseGpos(BinaryReader reader, {int numGlyphs = 0}) {
-  return _parseGposInternal(reader, numGlyphs: numGlyphs);
+  try {
+    return _parseGposInternal(reader, numGlyphs: numGlyphs);
+  } on RangeError {
+    return <int, int>{};
+  } on ArgumentError {
+    return <int, int>{};
+  } on FormatException {
+    return <int, int>{};
+  }
 }
 
 Map<int, int> _parseGposInternal(BinaryReader reader, {int numGlyphs = 0}) {
