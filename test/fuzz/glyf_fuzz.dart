@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:glyph_path/src/binary_reader.dart';
@@ -8,10 +7,7 @@ import 'package:glyph_path/src/tables/loca.dart';
 import 'helpers.dart';
 
 void main() {
-  final File seedFile = Directory(
-    'test/fuzz/corpus/glyf',
-  ).listSync().whereType<File>().first;
-  final Uint8List seed = seedFile.readAsBytesSync();
+  final Uint8List seed = loadCorpusSeed('glyf');
 
   runFuzzTarget(seed, (Uint8List b) {
     // Parse loca with a minimal numGlyphs=1 and long format to exercise the

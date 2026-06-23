@@ -4,6 +4,17 @@ import 'dart:typed_data';
 
 import 'package:glyph_path/src/font_parser.dart';
 
+/// Returns the first file found in `test/fuzz/corpus/<targetName>/` as seed
+/// bytes, creating the directory if it does not exist.  Falls back to a
+/// four-byte zeroed buffer so the fuzz loop still runs in a clean CI checkout
+/// where the corpus has not been populated yet.
+Uint8List loadCorpusSeed(String targetName) {
+  final Directory dir = Directory('test/fuzz/corpus/$targetName');
+  if (!dir.existsSync()) dir.createSync(recursive: true);
+  final File? first = dir.listSync().whereType<File>().firstOrNull;
+  return first?.readAsBytesSync() ?? Uint8List(4);
+}
+
 /// Runs a time-bounded random-mutation fuzz loop against [fn].
 ///
 /// Always mutates from the original [seed] (not the previous mutated value) to
