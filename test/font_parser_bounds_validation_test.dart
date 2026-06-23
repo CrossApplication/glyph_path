@@ -365,22 +365,15 @@ void main() {
   // ── 3. loca descending range detection ───────────────────────────────────────
 
   group('3. loca descending range guard', () {
-    test(
-      '3.1: start=100 > end=50 throws FontParseException when rendering glyph',
-      () {
-        // glyph 0 (notdef): loca[0]=100, loca[1]=100 → empty (start==end) ✓
-        // glyph 1 ('A'):   loca[1]=100, loca[2]=50  → descending → exception
-        final Uint8List font = _buildFontWithLongLoca(
-          locaEntries: <int>[100, 100, 50],
-          glyfSize: 200,
-        );
-        final Font parser = Font.parse(font);
-        expect(
-          () => parser.generateGlyphPaths('A', fontSize: 12.0),
-          throwsA(isA<FontParseException>()),
-        );
-      },
-    );
+    test('3.1: start=100 > end=50 throws FontParseException at parse time', () {
+      // glyph 0 (notdef): loca[0]=100, loca[1]=100 → empty (start==end) ✓
+      // glyph 1 ('A'):   loca[1]=100, loca[2]=50  → descending → exception
+      final Uint8List font = _buildFontWithLongLoca(
+        locaEntries: <int>[100, 100, 50],
+        glyfSize: 200,
+      );
+      expect(() => Font.parse(font), throwsA(isA<FontParseException>()));
+    });
 
     test(
       '3.3: start==end (empty glyph) does not throw; glyph is silently skipped',
@@ -399,18 +392,14 @@ void main() {
     );
 
     test(
-      '3.4: start=200, end=100 both within glyfSize=210 throws FontParseException',
+      '3.4: start=200, end=100 both within glyfSize=210 throws FontParseException at parse time',
       () {
         // Both offsets are within glyf bounds but still descending → exception.
         final Uint8List font = _buildFontWithLongLoca(
           locaEntries: <int>[200, 200, 100],
           glyfSize: 210,
         );
-        final Font parser = Font.parse(font);
-        expect(
-          () => parser.generateGlyphPaths('A', fontSize: 12.0),
-          throwsA(isA<FontParseException>()),
-        );
+        expect(() => Font.parse(font), throwsA(isA<FontParseException>()));
       },
     );
   });

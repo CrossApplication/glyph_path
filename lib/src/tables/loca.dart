@@ -14,6 +14,7 @@ List<int> parseLoca(
   required int indexToLocFormat,
 }) {
   final int count = numGlyphs + 1;
+  List<int> offsets;
   if (indexToLocFormat == 0) {
     final int requiredBytes = count * 2;
     if (reader.length < requiredBytes) {
@@ -22,7 +23,7 @@ List<int> parseLoca(
         'got ${reader.length}.',
       );
     }
-    return List<int>.generate(count, (_) => reader.readUint16() * 2);
+    offsets = List<int>.generate(count, (_) => reader.readUint16() * 2);
   } else if (indexToLocFormat == 1) {
     final int requiredBytes = count * 4;
     if (reader.length < requiredBytes) {
@@ -31,10 +32,20 @@ List<int> parseLoca(
         'got ${reader.length}.',
       );
     }
-    return List<int>.generate(count, (_) => reader.readUint32());
+    offsets = List<int>.generate(count, (_) => reader.readUint32());
   } else {
     throw FontParseException(
       'Invalid indexToLocFormat: $indexToLocFormat (must be 0 or 1)',
     );
   }
+
+  for (int i = 0; i < offsets.length - 1; i++) {
+    if (offsets[i] > offsets[i + 1]) {
+      throw FontParseException(
+        'loca table offsets are not monotonically non-decreasing: '
+        'offsets[$i]=${offsets[i]} > offsets[${i + 1}]=${offsets[i + 1]}',
+      );
+    }
+  }
+  return offsets;
 }
