@@ -15,7 +15,7 @@ jobs:
 
     strategy:
       matrix:
-        sdk: ['3.9.0', 'stable']
+        sdk: ['3.8.0', 'stable']
 
     steps:
       - name: Checkout repository
@@ -35,8 +35,11 @@ jobs:
       - name: Run static analysis
         run: dart analyze --fatal-infos lib test
 
-      - name: Run tests
-        run: dart run very_good_cli:very_good dart test --coverage --no-optimization
+      - name: Run tests with coverage
+        run: dart test --coverage=coverage
+
+      - name: Convert coverage to lcov
+        run: dart run coverage:format_coverage --lcov --in=coverage --out=coverage/lcov.info --report-on=lib
 
       - name: Post coverage comment
         uses: romeovs/lcov-reporter-action@v0.3.1

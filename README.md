@@ -4,7 +4,7 @@ A Pure Dart package that parses TrueType/OpenType fonts and converts text string
 vector path commands — no Flutter, no native code, no external dependencies.
 
 [![pub package](https://img.shields.io/pub/v/glyph_path.svg)](https://pub.dev/packages/glyph_path)
-[![Dart SDK](https://img.shields.io/badge/dart-%3E%3D3.9.0-blue.svg)](https://dart.dev)
+[![Dart SDK](https://img.shields.io/badge/dart-%3E%3D3.8.0-blue.svg)](https://dart.dev)
 [![CI](https://github.com/CrossApplication/glyph_path/actions/workflows/ci.yml/badge.svg)](https://github.com/CrossApplication/glyph_path/actions/workflows/ci.yml)
 
 ## Preview
@@ -391,7 +391,7 @@ Do not open a public issue for security vulnerabilities.
 
 ## Requirements
 
-- **Dart >= 3.9.0**
+- **Dart >= 3.8.0**
 - **Pure Dart — no Flutter dependency**
 
 ## License

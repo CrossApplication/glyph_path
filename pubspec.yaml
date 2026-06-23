@@ -21,7 +21,7 @@ platforms:
   windows:
 
 environment:
-  sdk: '>=3.9.0 <4.0.0'
+  sdk: '>=3.8.0 <4.0.0'
 
 dependencies:
   cacherine: ^2.4.0
@@ -29,4 +29,4 @@ dependencies:
   meta: ^1.18.0
 dev_dependencies:
   test: ^1.25.0
-  very_good_cli: ^1.2.0
+  coverage: ^1.0.0
