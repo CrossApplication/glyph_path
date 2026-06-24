@@ -462,7 +462,7 @@ dart format .
 dart analyze
 
 # 4. Run the test suite (with coverage)
-dart run very_good_cli:very_good dart test --coverage
+dart test --coverage=coverage
 
 # 5. Verify pub.dev publishing checklist
 dart pub publish --dry-run

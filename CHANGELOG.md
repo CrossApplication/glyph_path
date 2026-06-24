@@ -5,15 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.0.0] - 2026-06-05
+## [1.0.0]
 
 ### Added
 
 **Core parsing**
 - **TrueType glyph parsing** — `glyf`/`loca` table support for `.ttf` files
 - **CFF/OpenType glyph parsing** — compact font format outline support for `.otf` files, including flex drawing operators (`hflex`, `flex`, `hflex1`, `flex1`)
+- **CFF `hhcurveto`/`vvcurveto`** — multi-group sequences with a leading delta value are correctly rendered
 - **cmap format 4 & 12** — Unicode character-to-glyph mapping with priority-based subtable selection
 - **OS/2 table parsing** — typographic metrics (`sTypoAscender`, `sTypoDescender`, `sTypoLineGap`) resolved from the `USE_TYPO_METRICS` flag when set, falling back to `hhea` values; exposed as `Font.ascender`, `Font.descender`, and `Font.lineGap`
+- **`advanceWidthForGlyph` out-of-range fallback** — glyph IDs beyond `numberOfHMetrics` fall back to the `.notdef` advance width per the OpenType spec
+- **GSUB ligature set isolation** — each glyph's ligature rule set is independently allocated, preventing cross-glyph interference
+- **GPOS PairPos Format 2 `cellSize = 0`** — subtables where both value formats are empty are correctly skipped
 
 **Layout & measurement**
 - **`TextMeasurement` value class** — immutable result of `measureText()` with `width`, `ascent`, and `descent` (all in scaled pixels at the requested font size)
@@ -23,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Ligature substitution** — GSUB `liga` feature (e.g. `fi` → fi-ligature)
 - **Multi-line layout with word-wrap** — `TextLayout` wraps text at a configurable `maxWidth`; word-wrap decisions use full-string kerning measurement
 - **Text alignment** — `TextAlign.left`, `TextAlign.center`, and `TextAlign.right`
+- **`TextLayout` metric scaling** — `ascender` and `descender` are scaled to pixel units at the requested font size
 
 **Path data**
 - **Sealed `PathCommand` hierarchy** — `MoveTo`, `LineTo`, `QuadTo`, `CubicTo`, `ClosePath`
@@ -56,15 +61,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `test/fuzz/corpus/` — seed corpus derived from existing binary test fixtures; crash reproducers are written here and re-checked on every run
 - `.github/workflows/fuzz.yml` — CI job running all fuzz targets (60 s on PR/push, 600 s on scheduled runs); uploads the corpus as an artifact on failure
 
-### Fixed
-
-- **`GlyphBounds` now computed from Bézier curve extrema** — previously the bounding box was derived from raw control points, which overestimates bounds for curves that bulge beyond their endpoints
-- **`TextLayout` ascender and descender scaling** — both values are now correctly scaled to pixel units at the requested font size; previously they were returned in raw design units
-- **CFF `hhcurveto`/`vvcurveto` multi-group sequences** — loop unification corrects rendering of multi-group sequences that start with a leading delta value
-- **GSUB shared-reference bug** — mutating one glyph's ligature set via `ifAbsent` no longer corrupts ligature sets for other glyphs that share the same underlying list
-- **`advanceWidthForGlyph` out-of-range fallback** — glyph IDs beyond `numberOfHMetrics` now correctly fall back to the `.notdef` advance width as specified by the OpenType spec
-- **GPOS PairPos Format 2 `cellSize = 0` guard** — a subtable whose value-record size is zero no longer causes a division-by-zero during matrix iteration
-
 ### Security
 
 - **`Font.parse()` preflight** — validates the sfnt magic bytes and all required tables (`head`, `hhea`, `maxp`, `cmap`, `hmtx`) before any further parsing; unsupported sfnt versions are rejected immediately
@@ -92,7 +88,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **kern table bounds** — at least 4 bytes required before reading the table header; each subtable requires at least 6 bytes; subtables with `length < 6` are rejected; cumulative pair count bounded by `maxKernPairs`
 - **loca offset validation** — every offset is checked to fall within the `glyf` table's byte range; descending offsets (negative glyph size) are rejected
 - **glyf SimpleGlyph flag consistency** — flag array length and on-curve point consistency validated during outline parsing
-- **Dependency audit** — `cacherine 2.4.0` and its transitive dependency `synchronized 3.4.0+1` have no known advisories as of 2026-06-17; see [SECURITY.md](SECURITY.md)
+- **Dependency audit** — `cacherine 2.4.0` and its transitive dependency `synchronized 3.4.0+1` have no known advisories as of 2026-06-24; see [SECURITY.md](SECURITY.md)
 - **`SECURITY.md`** added — vulnerability reporting instructions and full dependency audit record
 
 [1.0.0]: https://github.com/CrossApplication/glyph_path/releases/tag/v1.0.0

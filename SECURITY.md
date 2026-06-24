@@ -15,7 +15,7 @@ Do **not** open a public issue for security vulnerabilities. We aim to acknowled
 
 ## Dependency Audit
 
-### Audited 2026-06-17 (post-v1.0.0)
+### Audited 2026-06-24 (post-v1.0.0)
 
 | Package | Version | Status |
 |---------|---------|--------|
@@ -24,7 +24,7 @@ Do **not** open a public issue for security vulnerabilities. We aim to acknowled
 
 Dev dependencies (`test`, `analyzer`, etc.) are not included in published builds and are therefore not in scope for end-user security.
 
-Note: `dart pub audit` is not yet available in the SDK used by this project (Dart ≥3.8.0 <4.0.0). Advisories were verified manually against pub.dev at the versions above.
+Advisories were verified manually against pub.dev. To re-verify at each dependency update, search for each package at [osv.dev](https://osv.dev), check the package changelog on pub.dev, and run `dart pub outdated` to identify stale versions. Enable GitHub Dependabot on the repository for automatic advisory notifications.
 
 ## Input Handling
 
@@ -54,8 +54,12 @@ the associated feature (non-fatal tables: `kern`, `GPOS`, `GSUB`):
 | `maxClassDefEntries` | 65535 | GPOS ClassDef Format 2 expansion |
 | `maxLigaRules` | 10000 | Cumulative GSUB ligature rules |
 | `maxLigatureComponentCount` | 16 | Components per GSUB ligature record |
+| `maxLigatureEvalOps` | 1000000 | GSUB ligature comparison operations per text call |
 | `maxCffSubrDepth` | 10 | CFF Type 2 subroutine call nesting |
 | `maxCffStackDepth` | 513 | CFF Type 2 charstring operand stack |
+| `maxCffOutputCommands` | 32768 | PathCommands emitted per CFF glyph interpretation |
+| `maxCompositeOutputCommands` | 65535 | PathCommands per composite glyph expansion level |
+| `maxPathCommandsPerGlyph` | 131072 | Cumulative PathCommands across all composite levels |
 | `maxInputTextLength` | 4096 | UTF-16 code units per API call |
 
 ### Table isolation
@@ -86,6 +90,9 @@ descending offsets (which would imply a negative glyph size) are rejected.
 
 **`glyf`** — composite glyph nesting is checked against `maxCompositeDepth` and
 `maxCompositeComponents` before recursion; cycle detection prevents infinite loops.
+The cumulative `PathCommand` output per expansion level is capped at
+`maxCompositeOutputCommands`, and the total across all recursive levels at
+`maxPathCommandsPerGlyph`, preventing memory exhaustion from deeply nested composites.
 
 **`GPOS`** — Coverage Format 2 range expansion is capped at `maxCoverageGlyphs`;
 ClassDef Format 2 expansion is capped at `maxClassDefEntries`; PairPos Format 2
@@ -94,13 +101,16 @@ before the nested loop executes.
 
 **`GSUB`** — ligature `compCount` values of 0 (spec violation) or greater than
 `maxLigatureComponentCount` are rejected. Cumulative rule count is capped at `maxLigaRules`.
+During text shaping, the total number of ligature comparison operations per call is capped
+at `maxLigatureEvalOps`, preventing CPU exhaustion from fonts with large rule sets.
 
 **CFF** — `_skipIndex` validates that `offSize` is in [1, 4] before reading any INDEX
 offsets. The charstring interpreter verifies that the byte position advances each
 iteration (stalled iteration → `FontParseException`). Multi-byte number encodings
 (byte 28 shortint, byte 255 fixed-point, bytes 247–254) are checked for sufficient
-remaining bytes before reading. Subroutine call depth is capped at `maxCffSubrDepth`;
-operand stack depth at `maxCffStackDepth`. FDSelect Format 3 sentinel handling rejects
+remaining bytes before reading. Subroutine call depth is capped at `maxCffSubrDepth`; total invocations per glyph at
+`maxCffTotalSubrCalls`; operand stack depth at `maxCffStackDepth`; `PathCommand` output
+per glyph at `maxCffOutputCommands`. FDSelect Format 3 sentinel handling rejects
 malformed range boundaries.
 
 ### Exception model
@@ -109,3 +119,8 @@ All structural errors — `RangeError`, `ArgumentError`, or any parser-level vio
 are caught and re-raised as `FontParseException`. Callers always receive a single typed
 exception with a descriptive `message` and an optional `offset` pointing to the
 problematic byte position.
+
+Non-fatal table failures (`kern`, `GPOS`, `GSUB`) are swallowed silently: the associated
+feature is disabled and parsing continues. Callers have no direct notification when these
+tables are rejected; a malformed font will simply produce output without kerning or
+ligature substitution.
