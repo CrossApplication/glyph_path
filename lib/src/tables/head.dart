@@ -34,7 +34,7 @@ class HeadTable {
 }
 
 // head table layout (54 bytes):
-//   0: version(4), 4: fontRevision(4), 8: checkSumAdjustment(4),
+//   0: version(4), 4: fontRevision(4), 8: checkSumAdjustment(4, not validated),
 //  12: magicNumber(4), 16: flags(2), 18: unitsPerEm(2),
 //  20: created(8), 28: modified(8), 36: xMin(2), 38: yMin(2),
 //  40: xMax(2), 42: yMax(2), 44: macStyle(2), 46: lowestRecPPEM(2),

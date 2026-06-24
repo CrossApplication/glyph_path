@@ -70,7 +70,12 @@ table cannot bleed into adjacent table bytes.
 
 ### Per-table bounds checks
 
-**`head`** — minimum 54-byte length validated before any field read.
+**`head`** — minimum 54-byte length validated before any field read. The `magicNumber`
+field (offset 8+4 = 12) is validated against `0x5F0F3CF5`. The `checkSumAdjustment`
+field (offset 8) is intentionally not validated: many freely distributed fonts and
+subsetting-tool outputs contain incorrect checksum values, so rejecting on checksum
+mismatch would break compatibility with fonts that render correctly in every major
+browser and OS.
 
 **`hhea`** — minimum 36-byte length validated; `numberOfHMetrics` checked against the
 `hmtx` table size.
