@@ -316,7 +316,7 @@ class TextLayout {
           lastGlyphId = tGlyphs.isEmpty ? null : tGlyphs.last;
         } else {
           final double delta = _glyphDelta(
-            prevLastGlyphId: lastGlyphId,
+            prevLastGlyphId: lastGlyphId!,
             spaceGlyphs: pendingSpaceIdx != null
                 ? tokenGlyphIds[pendingSpaceIdx]
                 : <int>[],
@@ -360,19 +360,12 @@ class TextLayout {
   // ending at prevLastGlyphId. Cross-boundary kern is captured by prepending
   // prevLastGlyphId to the combined sequence.
   double _glyphDelta({
-    required int? prevLastGlyphId,
+    required int prevLastGlyphId,
     required List<int> spaceGlyphs,
     required List<int> wordGlyphs,
     required double scale,
     required bool kerning,
   }) {
-    if (prevLastGlyphId == null) {
-      return _font.computeLineWidthForGlyphs(
-        <int>[...spaceGlyphs, ...wordGlyphs],
-        scale,
-        kerning: kerning,
-      );
-    }
     final List<int> combined = <int>[
       prevLastGlyphId,
       ...spaceGlyphs,

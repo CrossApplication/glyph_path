@@ -506,6 +506,84 @@ void main() {
     });
   });
 
+  group('parseGsub – Format 2 Coverage (_glyphAtCoverageIndex Format 2 path)', () {
+    test('parses ligature sets correctly when coverage uses Format 2', () {
+      final Uint8List bytes = _buildGsubTableWithFormat2Coverage();
+      final GsubTable result = parseGsub(BinaryReader(bytes))!;
+      expect(result.lookups, hasLength(1));
+      final Map<int, List<LigatureRule>> sets = result.lookups[0].ligatureSets;
+      expect(sets, contains(36));
+      expect(sets, contains(37));
+    });
+
+    test(
+      'targetIndex in range: correct glyph ID resolved for ls=0 (firstGlyph=36)',
+      () {
+        final Uint8List bytes = _buildGsubTableWithFormat2Coverage();
+        final GsubTable result = parseGsub(BinaryReader(bytes))!;
+        final List<LigatureRule> rules = result.lookups[0].ligatureSets[36]!;
+        expect(rules, hasLength(1));
+        expect(rules[0].components, equals(<int>[74]));
+        expect(rules[0].ligGlyph, equals(500));
+      },
+    );
+
+    test(
+      'targetIndex in range: correct glyph ID resolved for ls=1 (firstGlyph=37)',
+      () {
+        final Uint8List bytes = _buildGsubTableWithFormat2Coverage();
+        final GsubTable result = parseGsub(BinaryReader(bytes))!;
+        final List<LigatureRule> rules = result.lookups[0].ligatureSets[37]!;
+        expect(rules, hasLength(1));
+        expect(rules[0].components, equals(<int>[75]));
+        expect(rules[0].ligGlyph, equals(501));
+      },
+    );
+
+    test(
+      'targetIndex out of range: ls=2 is skipped (ligatureSets has exactly 2 entries)',
+      () {
+        // Coverage range (36,37,0) has rangeSize=2; ls=2 → targetIndex=2 → -1 → skipped.
+        final Uint8List bytes = _buildGsubTableWithFormat2Coverage();
+        final GsubTable result = parseGsub(BinaryReader(bytes))!;
+        expect(result.lookups[0].ligatureSets, hasLength(2));
+        expect(result.lookups[0].ligatureSets, isNot(contains(-1)));
+      },
+    );
+
+    test(
+      'multiple ranges: ls=1 resolved via 2nd range record (firstGlyph=37)',
+      () {
+        // ls=0: range0 hits → glyph=36; ls=1: range0 misses, range1 hits → glyph=37.
+        final Uint8List bytes = _buildGsubTableWithFormat2MultiRanges();
+        final GsubTable result = parseGsub(BinaryReader(bytes))!;
+        expect(result.lookups[0].ligatureSets, contains(36));
+        expect(result.lookups[0].ligatureSets, contains(37));
+        expect(result.lookups[0].ligatureSets[37]![0].ligGlyph, equals(501));
+      },
+    );
+
+    test('unknown coverage format: all ligature sets skipped (returns -1)', () {
+      // Coverage format=3 → _glyphAtCoverageIndex returns -1 for every ls → empty sets.
+      final Uint8List bytes = _buildGsubTableWithUnknownCoverageFormat();
+      final GsubTable result = parseGsub(BinaryReader(bytes))!;
+      expect(result.lookups[0].ligatureSets, isEmpty);
+    });
+
+    test(
+      'Format 1 coverage: out-of-bounds targetIndex returns -1 and skips set',
+      () {
+        // Coverage Format 1 has 1 glyph (glyph 36); ligSetCount=2.
+        // ls=0: targetIndex=0 < count=1 → firstGlyph=36 (in bounds).
+        // ls=1: targetIndex=1 >= count=1 → -1 (out of bounds, line 268) → skipped.
+        final Uint8List bytes = _buildGsubTableFormat1OutOfRange();
+        final GsubTable result = parseGsub(BinaryReader(bytes))!;
+        expect(result.lookups[0].ligatureSets, hasLength(1));
+        expect(result.lookups[0].ligatureSets, contains(36));
+      },
+    );
+  });
+
   group('parseGsub – multiple subtables accumulate rules for the same firstGlyph', () {
     // Build a GSUB table with ONE lookup that has TWO subtables, both covering
     // firstGlyph=5. Subtable 1 contributes rule (components=[6], ligGlyph=10);
@@ -631,6 +709,255 @@ void main() {
       },
     );
   });
+}
+
+/// Builds a GSUB Ligature Substitution table with a Format 2 Coverage subtable.
+///
+/// Coverage: 1 range (startGlyph=36, endGlyph=37, startCoverageIndex=0), rangeSize=2.
+/// Subtable has ligSetCount=3:
+///   ls=0 (targetIndex=0 → in range → firstGlyph=36): rule [74] → 500
+///   ls=1 (targetIndex=1 → in range → firstGlyph=37): rule [75] → 501
+///   ls=2 (targetIndex=2 → out of range → firstGlyph=-1): skipped
+Uint8List _buildGsubTableWithFormat2Coverage() {
+  const int totalSize = 82;
+  final Uint8List bytes = Uint8List(totalSize);
+  final ByteData v = ByteData.sublistView(bytes);
+
+  // GSUB header (0-9)
+  v.setUint16(0, 1, Endian.big); // majorVersion
+  v.setUint16(2, 0, Endian.big); // minorVersion
+  v.setUint16(4, 10, Endian.big); // scriptListOffset
+  v.setUint16(6, 12, Endian.big); // featureListOffset
+  v.setUint16(8, 26, Endian.big); // lookupListOffset
+
+  // ScriptList (10-11): 0 scripts
+  v.setUint16(10, 0, Endian.big);
+
+  // FeatureList (12-19): 1 'liga' feature
+  v.setUint16(12, 1, Endian.big);
+  bytes[14] = 0x6c;
+  bytes[15] = 0x69;
+  bytes[16] = 0x67;
+  bytes[17] = 0x61; // 'liga'
+  v.setUint16(18, 20 - 12, Endian.big); // featureOffset relative to featureList
+
+  // FeatureTable (20-25)
+  v.setUint16(20, 0, Endian.big); // featureParams
+  v.setUint16(22, 1, Endian.big); // lookupIndexCount
+  v.setUint16(24, 0, Endian.big); // lookupIndex = 0
+
+  // LookupList (26-29)
+  v.setUint16(26, 1, Endian.big); // lookupCount
+  v.setUint16(28, 30 - 26, Endian.big); // offset to LookupTable
+
+  // LookupTable (30-37)
+  v.setUint16(30, 4, Endian.big); // lookupType = 4
+  v.setUint16(32, 0, Endian.big); // lookupFlag
+  v.setUint16(34, 1, Endian.big); // subtableCount
+  v.setUint16(36, 38 - 30, Endian.big); // offset to subtable
+
+  // Subtable (38-81):
+  //   header+offsets [38-49], Coverage [50-59],
+  //   LigSet0 [60-69], LigSet1 [70-79], LigSet2 dummy [80-81]
+  v.setUint16(38, 1, Endian.big); // substFormat
+  v.setUint16(
+    40,
+    50 - 38,
+    Endian.big,
+  ); // coverageOffset relative to subtable = 12
+  v.setUint16(42, 3, Endian.big); // ligSetCount = 3
+  v.setUint16(44, 60 - 38, Endian.big); // ligSetOffset[0] = 22
+  v.setUint16(46, 70 - 38, Endian.big); // ligSetOffset[1] = 32
+  v.setUint16(48, 80 - 38, Endian.big); // ligSetOffset[2] = 42 (dummy)
+
+  // Coverage Format 2 (50-59)
+  v.setUint16(50, 2, Endian.big); // format = 2
+  v.setUint16(52, 1, Endian.big); // rangeCount = 1
+  v.setUint16(54, 36, Endian.big); // startGlyph = 36
+  v.setUint16(56, 37, Endian.big); // endGlyph = 37
+  v.setUint16(58, 0, Endian.big); // startCoverageIndex = 0
+
+  // LigatureSet 0 (60-69): firstGlyph=36, rule [74]→500
+  v.setUint16(60, 1, Endian.big); // ligCount
+  v.setUint16(62, 4, Endian.big); // offset to LigRecord (relative to LigSet)
+  v.setUint16(64, 500, Endian.big); // ligGlyph
+  v.setUint16(66, 2, Endian.big); // compCount
+  v.setUint16(68, 74, Endian.big); // component[0]
+
+  // LigatureSet 1 (70-79): firstGlyph=37, rule [75]→501
+  v.setUint16(70, 1, Endian.big);
+  v.setUint16(72, 4, Endian.big);
+  v.setUint16(74, 501, Endian.big);
+  v.setUint16(76, 2, Endian.big);
+  v.setUint16(78, 75, Endian.big);
+
+  // LigatureSet 2 dummy (80-81): out-of-range, skipped after firstGlyph=-1
+  v.setUint16(80, 0, Endian.big); // ligCount = 0
+
+  return bytes;
+}
+
+/// Builds a GSUB Ligature Substitution table with Format 2 Coverage, 2 ranges.
+///
+/// Range 0: (startGlyph=36, endGlyph=36, startCovIdx=0), covers index 0 → glyph 36
+/// Range 1: (startGlyph=37, endGlyph=37, startCovIdx=1), covers index 1 → glyph 37
+/// Tests that _glyphAtCoverageIndex loops through multiple range records.
+Uint8List _buildGsubTableWithFormat2MultiRanges() {
+  // Subtable layout (base=38):
+  //   header+offsets: 6+4=10 bytes [38-47]
+  //   Coverage Format 2 (2 ranges): 4+12=16 bytes [48-63]
+  //   LigSet0: 10 bytes [64-73]
+  //   LigSet1: 10 bytes [74-83]
+  const int totalSize = 84;
+  final Uint8List bytes = Uint8List(totalSize);
+  final ByteData v = ByteData.sublistView(bytes);
+
+  // GSUB header
+  v.setUint16(0, 1, Endian.big);
+  v.setUint16(2, 0, Endian.big);
+  v.setUint16(4, 10, Endian.big);
+  v.setUint16(6, 12, Endian.big);
+  v.setUint16(8, 26, Endian.big);
+
+  v.setUint16(10, 0, Endian.big); // ScriptList
+
+  // FeatureList
+  v.setUint16(12, 1, Endian.big);
+  bytes[14] = 0x6c;
+  bytes[15] = 0x69;
+  bytes[16] = 0x67;
+  bytes[17] = 0x61;
+  v.setUint16(18, 20 - 12, Endian.big);
+
+  // FeatureTable
+  v.setUint16(20, 0, Endian.big);
+  v.setUint16(22, 1, Endian.big);
+  v.setUint16(24, 0, Endian.big);
+
+  // LookupList
+  v.setUint16(26, 1, Endian.big);
+  v.setUint16(28, 30 - 26, Endian.big);
+
+  // LookupTable
+  v.setUint16(30, 4, Endian.big);
+  v.setUint16(32, 0, Endian.big);
+  v.setUint16(34, 1, Endian.big);
+  v.setUint16(36, 38 - 30, Endian.big);
+
+  // Subtable header+offsets [38-47]
+  v.setUint16(38, 1, Endian.big); // substFormat
+  v.setUint16(40, 48 - 38, Endian.big); // coverageOffset = 10
+  v.setUint16(42, 2, Endian.big); // ligSetCount = 2
+  v.setUint16(44, 64 - 38, Endian.big); // ligSetOffset[0] = 26
+  v.setUint16(46, 74 - 38, Endian.big); // ligSetOffset[1] = 36
+
+  // Coverage Format 2 with 2 ranges [48-63]
+  v.setUint16(48, 2, Endian.big); // format = 2
+  v.setUint16(50, 2, Endian.big); // rangeCount = 2
+  // Range 0: glyph 36 only, startCovIdx=0
+  v.setUint16(52, 36, Endian.big);
+  v.setUint16(54, 36, Endian.big);
+  v.setUint16(56, 0, Endian.big);
+  // Range 1: glyph 37 only, startCovIdx=1
+  v.setUint16(58, 37, Endian.big);
+  v.setUint16(60, 37, Endian.big);
+  v.setUint16(62, 1, Endian.big);
+
+  // LigatureSet 0 [64-73]: firstGlyph=36
+  v.setUint16(64, 1, Endian.big);
+  v.setUint16(66, 4, Endian.big);
+  v.setUint16(68, 500, Endian.big);
+  v.setUint16(70, 2, Endian.big);
+  v.setUint16(72, 74, Endian.big);
+
+  // LigatureSet 1 [74-83]: firstGlyph=37
+  v.setUint16(74, 1, Endian.big);
+  v.setUint16(76, 4, Endian.big);
+  v.setUint16(78, 501, Endian.big);
+  v.setUint16(80, 2, Endian.big);
+  v.setUint16(82, 75, Endian.big);
+
+  return bytes;
+}
+
+/// Builds a GSUB Ligature Substitution table where the Coverage table uses an
+/// unknown format (3), so _glyphAtCoverageIndex returns -1 for all LigatureSets.
+Uint8List _buildGsubTableWithUnknownCoverageFormat() {
+  // Identical to _buildGsubTableWithFormat2Coverage but coverage format = 3.
+  final Uint8List bytes = _buildGsubTableWithFormat2Coverage();
+  // Override coverage format byte at offset 50 from 2 → 3
+  ByteData.sublistView(bytes).setUint16(50, 3, Endian.big);
+  return bytes;
+}
+
+/// Builds a GSUB table with Format 1 Coverage where ligSetCount=2 but glyphCount=1.
+///
+/// Coverage Format 1: [36] (glyphCount=1).
+/// ligSetCount=2: ls=0 (targetIndex=0 < 1 → glyph=36), ls=1 (targetIndex=1 >= 1 → -1).
+/// This tests the `return -1` at line 268 (_glyphAtCoverageIndex Format 1 out-of-bounds).
+Uint8List _buildGsubTableFormat1OutOfRange() {
+  // Layout (same as _buildGsubTableWithFormat2Coverage but smaller, format 1, 2 ligSets):
+  //   GSUB header:      10 [0-9]
+  //   ScriptList:        2 [10-11]
+  //   FeatureList:       8 [12-19]
+  //   FeatureTable:      6 [20-25]
+  //   LookupList:        4 [26-29]
+  //   LookupTable:       8 [30-37]
+  //   Subtable at 38:
+  //     header+offsets: 6 + 2*2 = 10  [38-47]
+  //     Coverage Fmt1:  4 + 1*2 = 6   [48-53]
+  //     LigSet0:        2+2+2+2+2=10  [54-63]
+  //     LigSet1 dummy:  2             [64-65]
+  // Total: 66 bytes
+  const int totalSize = 66;
+  final Uint8List bytes = Uint8List(totalSize);
+  final ByteData v = ByteData.sublistView(bytes);
+
+  v.setUint16(0, 1, Endian.big);
+  v.setUint16(2, 0, Endian.big);
+  v.setUint16(4, 10, Endian.big);
+  v.setUint16(6, 12, Endian.big);
+  v.setUint16(8, 26, Endian.big);
+  v.setUint16(10, 0, Endian.big);
+  v.setUint16(12, 1, Endian.big);
+  bytes[14] = 0x6c;
+  bytes[15] = 0x69;
+  bytes[16] = 0x67;
+  bytes[17] = 0x61;
+  v.setUint16(18, 20 - 12, Endian.big);
+  v.setUint16(20, 0, Endian.big);
+  v.setUint16(22, 1, Endian.big);
+  v.setUint16(24, 0, Endian.big);
+  v.setUint16(26, 1, Endian.big);
+  v.setUint16(28, 30 - 26, Endian.big);
+  v.setUint16(30, 4, Endian.big);
+  v.setUint16(32, 0, Endian.big);
+  v.setUint16(34, 1, Endian.big);
+  v.setUint16(36, 38 - 30, Endian.big);
+
+  // Subtable header + offsets
+  v.setUint16(38, 1, Endian.big); // substFormat
+  v.setUint16(40, 48 - 38, Endian.big); // coverageOffset = 10
+  v.setUint16(42, 2, Endian.big); // ligSetCount = 2 (> glyphCount=1)
+  v.setUint16(44, 54 - 38, Endian.big); // ligSetOffset[0] = 16
+  v.setUint16(46, 64 - 38, Endian.big); // ligSetOffset[1] = 26 (dummy)
+
+  // Coverage Format 1: [36] (glyphCount=1)
+  v.setUint16(48, 1, Endian.big); // format = 1
+  v.setUint16(50, 1, Endian.big); // glyphCount = 1
+  v.setUint16(52, 36, Endian.big); // glyphId[0] = 36
+
+  // LigatureSet 0 (54-63): firstGlyph=36, rule [74]→500
+  v.setUint16(54, 1, Endian.big);
+  v.setUint16(56, 4, Endian.big);
+  v.setUint16(58, 500, Endian.big);
+  v.setUint16(60, 2, Endian.big);
+  v.setUint16(62, 74, Endian.big);
+
+  // LigatureSet 1 dummy (64-65): will never be used (firstGlyph=-1)
+  v.setUint16(64, 0, Endian.big);
+
+  return bytes;
 }
 
 /// Builds a GSUB table with one feature tagged 'calt' (not 'liga'), so

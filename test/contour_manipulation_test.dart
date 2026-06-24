@@ -117,6 +117,82 @@ void main() {
       expect(c.winding, equals(origWinding));
     });
 
+    test('reverses QuadTo-ending contour: new MoveTo at QuadTo endpoint', () {
+      final List<PathCommand> cmds = <PathCommand>[
+        MoveTo(0.0, 0.0),
+        QuadTo(25.0, 50.0, 50.0, 0.0),
+        ClosePath(),
+      ];
+      final ({double signedArea, WindingDirection winding}) result =
+          computeWindingResult(cmds);
+      final Contour c = Contour(
+        commands: List<PathCommand>.unmodifiable(cmds),
+        winding: result.winding,
+        signedArea: result.signedArea,
+      );
+      final Contour r = c.reversed();
+      final MoveTo rMoveTo = r.commands.first as MoveTo;
+      expect(rMoveTo.x, closeTo(50.0, 1e-9));
+      expect(rMoveTo.y, closeTo(0.0, 1e-9));
+      final QuadTo rQuad = r.commands[1] as QuadTo;
+      expect(rQuad.controlX, closeTo(25.0, 1e-9));
+      expect(rQuad.controlY, closeTo(50.0, 1e-9));
+      expect(rQuad.x, closeTo(0.0, 1e-9));
+      expect(rQuad.y, closeTo(0.0, 1e-9));
+    });
+
+    test('reverses CubicTo-ending contour with swapped control points', () {
+      final List<PathCommand> cmds = <PathCommand>[
+        MoveTo(0.0, 0.0),
+        CubicTo(10.0, 30.0, 40.0, 30.0, 50.0, 0.0),
+        ClosePath(),
+      ];
+      final ({double signedArea, WindingDirection winding}) result =
+          computeWindingResult(cmds);
+      final Contour c = Contour(
+        commands: List<PathCommand>.unmodifiable(cmds),
+        winding: result.winding,
+        signedArea: result.signedArea,
+      );
+      final Contour r = c.reversed();
+      final MoveTo rMoveTo = r.commands.first as MoveTo;
+      expect(rMoveTo.x, closeTo(50.0, 1e-9));
+      expect(rMoveTo.y, closeTo(0.0, 1e-9));
+      final CubicTo rCubic = r.commands[1] as CubicTo;
+      // c1 and c2 are swapped: original c2 (40,30) → new c1
+      expect(rCubic.control1X, closeTo(40.0, 1e-9));
+      expect(rCubic.control1Y, closeTo(30.0, 1e-9));
+      // original c1 (10,30) → new c2
+      expect(rCubic.control2X, closeTo(10.0, 1e-9));
+      expect(rCubic.control2Y, closeTo(30.0, 1e-9));
+      expect(rCubic.x, closeTo(0.0, 1e-9));
+      expect(rCubic.y, closeTo(0.0, 1e-9));
+    });
+
+    test(
+      'reversed() falls back to original MoveTo when last interior segment is not a curve',
+      () {
+        // A contour with a MoveTo in the interior triggers the else branch.
+        // interior.last is MoveTo (not LineTo/QuadTo/CubicTo) → newStart = originalMoveTo.
+        final List<PathCommand> cmds = <PathCommand>[
+          MoveTo(0.0, 0.0),
+          MoveTo(5.0, 5.0),
+          ClosePath(),
+        ];
+        final ({double signedArea, WindingDirection winding}) result =
+            computeWindingResult(cmds);
+        final Contour c = Contour(
+          commands: List<PathCommand>.unmodifiable(cmds),
+          winding: result.winding,
+          signedArea: result.signedArea,
+        );
+        final Contour r = c.reversed();
+        final MoveTo rMoveTo = r.commands.first as MoveTo;
+        expect(rMoveTo.x, closeTo(0.0, 1e-9));
+        expect(rMoveTo.y, closeTo(0.0, 1e-9));
+      },
+    );
+
     test('CubicTo control points are swapped on reverse', () {
       // A contour with a CubicTo: MoveTo(0,0) CubicTo(c1x,c1y,c2x,c2y,ex,ey) ClosePath
       const double c1x = 1.0,

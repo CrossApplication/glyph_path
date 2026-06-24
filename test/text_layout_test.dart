@@ -1489,6 +1489,36 @@ void main() {
     });
   });
 
+  group('TextLayout line-start word width', () {
+    test('line-start word width equals measured single-word width', () {
+      // 'A A' wrapped at maxWidth=700 → two lines: ['A', 'A']
+      // Second line: 'A' at line start (prevLastGlyphId=null path).
+      final TextLayoutResult result = layout.layout(
+        'A A',
+        fontSize: 1000.0,
+        maxWidth: 700.0,
+      );
+      expect(result.lines, hasLength(2));
+      final double singleWidth = font.measureText('A', fontSize: 1000.0).width;
+      expect(result.lines[1].lineWidth, closeTo(singleWidth, 0.001));
+    });
+
+    test('line-start and in-line word widths are equal without kerning', () {
+      // Without kerning, 'A' at line start and 'A' measured alone have the same width.
+      final TextLayoutResult result = layout.layout(
+        'A A',
+        fontSize: 1000.0,
+        maxWidth: 700.0,
+        kerning: false,
+      );
+      expect(result.lines, hasLength(2));
+      expect(
+        result.lines[0].lineWidth,
+        closeTo(result.lines[1].lineWidth, 0.001),
+      );
+    });
+  });
+
   group('TextLayout – maxInputTextLength guard', () {
     late TextLayout engine;
 
