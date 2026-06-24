@@ -68,7 +68,9 @@ Map<int, int> _parseGposInternal(BinaryReader reader, {int numGlyphs = 0}) {
   final Set<int> kernLookupIndices = <int>{};
   for (int i = 0; i < featureCount; i++) {
     if (featureTags[i] == 'kern') {
-      reader.seek(featureListBase + featureRelOffsets[i]);
+      final int featureOffset = featureListBase + featureRelOffsets[i];
+      if (featureOffset + 4 > reader.length) continue;
+      reader.seek(featureOffset);
       reader.readUint16(); // featureParamsOffset
       final int lookupIndexCount = reader.readUint16();
       for (int j = 0; j < lookupIndexCount; j++) {

@@ -66,7 +66,9 @@ the associated feature (non-fatal tables: `kern`, `GPOS`, `GSUB`):
 
 Every table parser receives a `BinaryReader.slice()` scoped to the table's declared byte
 range. This makes cross-table reads structurally impossible — a truncated or malformed
-table cannot bleed into adjacent table bytes.
+table cannot bleed into adjacent table bytes. `BinaryReader.slice()` rejects negative
+`offset` or `length` arguments with `RangeError`, preventing callers from accidentally
+referencing memory before the start of a table slice.
 
 ### Per-table bounds checks
 
@@ -98,6 +100,9 @@ descending offsets (which would imply a negative glyph size) are rejected.
 The cumulative `PathCommand` output per expansion level is capped at
 `maxCompositeOutputCommands`, and the total across all recursive levels at
 `maxPathCommandsPerGlyph`, preventing memory exhaustion from deeply nested composites.
+Simple glyph flag repeat expansion is validated before allocation: if the declared
+`repeatCount` would push the total flag count past `numPoints`, a `FontParseException`
+is raised immediately rather than after the over-expanded list is built.
 
 **`GPOS`** — Coverage Format 2 range expansion is capped at `maxCoverageGlyphs`;
 ClassDef Format 2 expansion is capped at `maxClassDefEntries`; PairPos Format 2

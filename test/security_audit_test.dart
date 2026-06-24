@@ -5,6 +5,7 @@ import 'package:glyph_path/src/tables/cmap.dart';
 import 'package:glyph_path/src/tables/cff.dart';
 import 'package:glyph_path/src/tables/gpos.dart';
 import 'package:glyph_path/src/tables/kern.dart';
+import 'package:glyph_path/src/tables/os2.dart';
 import 'package:glyph_path/src/font_header.dart';
 import 'package:glyph_path/src/resource_limits.dart';
 
@@ -416,6 +417,47 @@ void main() {
         0x0E, // endchar
       ];
       expect(() => interpretCharstring(atLimit, 1.0, 0.0), returnsNormally);
+    });
+  });
+
+  group('Security: OS/2 table boundary cases', () {
+    test('0-byte OS/2 table returns null (non-fatal)', () {
+      final BinaryReader r = BinaryReader(Uint8List(0));
+      expect(parseOs2(r), isNull);
+    });
+
+    test('73-byte OS/2 table (one byte short) returns null (non-fatal)', () {
+      final BinaryReader r = BinaryReader(Uint8List(73));
+      expect(parseOs2(r), isNull);
+    });
+
+    test('74-byte table with extreme signed values parses without error', () {
+      final Uint8List b = Uint8List(74);
+      final ByteData v = ByteData.sublistView(b);
+      v.setUint16(62, 0xFFFF, Endian.big); // fsSelection = all bits set
+      v.setInt16(68, 32767, Endian.big); // sTypoAscender = INT16_MAX
+      v.setInt16(70, -32768, Endian.big); // sTypoDescender = INT16_MIN
+      v.setInt16(72, 32767, Endian.big); // sTypoLineGap = INT16_MAX
+      final Os2Metrics? metrics = parseOs2(BinaryReader(b));
+      expect(metrics, isNotNull);
+      expect(metrics!.sTypoAscender, equals(32767));
+      expect(metrics.sTypoDescender, equals(-32768));
+      expect(metrics.sTypoLineGap, equals(32767));
+      expect(metrics.useTypoMetrics, isTrue);
+    });
+
+    test('exactly 74-byte table parses successfully', () {
+      final Uint8List b = Uint8List(74);
+      final ByteData v = ByteData.sublistView(b);
+      v.setUint16(62, 0x80, Endian.big); // USE_TYPO_METRICS
+      v.setInt16(68, 800, Endian.big);
+      v.setInt16(70, -200, Endian.big);
+      v.setInt16(72, 0, Endian.big);
+      final Os2Metrics? metrics = parseOs2(BinaryReader(b));
+      expect(metrics, isNotNull);
+      expect(metrics!.useTypoMetrics, isTrue);
+      expect(metrics.sTypoAscender, equals(800));
+      expect(metrics.sTypoDescender, equals(-200));
     });
   });
 

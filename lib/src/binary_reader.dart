@@ -126,7 +126,7 @@ class BinaryReader {
   /// The returned reader has `length == length` and `position == 0`.
   /// Throws [RangeError] if `offset + length > this.length`.
   BinaryReader slice(int offset, int length) {
-    if (offset + length > _data.length) {
+    if (offset < 0 || length < 0 || offset + length > _data.length) {
       throw RangeError.range(
         offset + length,
         0,

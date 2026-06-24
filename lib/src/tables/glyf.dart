@@ -223,6 +223,13 @@ SimpleGlyph _parseSimpleGlyph(BinaryReader reader, int numberOfContours) {
     if (flag & 0x08 != 0) {
       // repeat flag
       final int repeatCount = reader.readUint8();
+      if (flags.length + repeatCount > numPoints) {
+        throw FontParseException(
+          'SimpleGlyph repeat flag over-expansion: '
+          'flags.length (${flags.length}) + repeatCount ($repeatCount) '
+          '> numPoints ($numPoints).',
+        );
+      }
       for (int r = 0; r < repeatCount; r++) {
         flags.add(flag & ~0x08); // add the flag without repeat bit
       }
