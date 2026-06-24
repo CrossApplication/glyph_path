@@ -85,6 +85,20 @@ abstract class Font {
     int maxGlyphCacheSize = 256,
     int maxShapeCacheSize = 256,
   }) {
+    if (maxGlyphCacheSize <= 0) {
+      throw ArgumentError.value(
+        maxGlyphCacheSize,
+        'maxGlyphCacheSize',
+        'must be greater than 0',
+      );
+    }
+    if (maxShapeCacheSize <= 0) {
+      throw ArgumentError.value(
+        maxShapeCacheSize,
+        'maxShapeCacheSize',
+        'must be greater than 0',
+      );
+    }
     if (fontBytes.length < 12) {
       throw FontParseException(
         'Font data too short: ${fontBytes.length} bytes (minimum 12 required).',
@@ -201,6 +215,8 @@ abstract class Font {
         );
       } on FontParseException {
         // GPOS is Non-Fatal: corrupt table silently disables GPOS kerning.
+      } on RangeError {
+        // GPOS is Non-Fatal: truncated table silently disables GPOS kerning.
       } on ArgumentError {
         // GPOS is Non-Fatal: discard.
       }
@@ -1061,7 +1077,10 @@ abstract class Font {
     int length,
     int bufferLength,
   ) {
-    if (offset > bufferLength || offset + length > bufferLength) {
+    if (offset < 0 ||
+        length < 0 ||
+        offset > bufferLength ||
+        offset + length > bufferLength) {
       throw FontParseException(
         'Table "$tag": offset $offset + length $length exceeds font buffer '
         'size $bufferLength.',
