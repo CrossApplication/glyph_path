@@ -785,6 +785,68 @@ void main() {
         );
       },
     );
+
+    test('throws FontParseException when all-zero-xAdvance Format 1 pairs '
+        'exceed maxGposPairs (H1: zero-value pair DoS)', () {
+      // Identical shape to the previous test, but every pair has xAdvance=0.
+      // A version that only counts non-zero xAdvance pairs would never
+      // increment the counter here and silently iterate 256×256 = 65536
+      // pairs (and, with crafted pairSetCount/pairValueCount near 65535,
+      // up to ~4.3 billion in the worst case) without ever throwing.
+      const int numLeft = 256;
+      const int numRight = 256;
+      const int headerSize = 10 + numLeft * 2;
+      const int coverageRelOff = headerSize;
+      const int coverageSize = 4 + numLeft * 2;
+      const int pairSetRelOff = headerSize + coverageSize;
+      const int pairSetSize = 2 + numRight * 4;
+      const int totalSubtableSize = pairSetRelOff + pairSetSize;
+
+      final Uint8List subtable = Uint8List(totalSubtableSize);
+      final ByteData v = ByteData.sublistView(subtable);
+      int pos = 0;
+
+      v.setUint16(pos, 1, Endian.big);
+      pos += 2; // PosFormat = 1
+      v.setUint16(pos, coverageRelOff, Endian.big);
+      pos += 2; // CoverageOffset
+      v.setUint16(pos, 0x0004, Endian.big);
+      pos += 2; // ValueFormat1 (XAdvance only)
+      v.setUint16(pos, 0, Endian.big);
+      pos += 2; // ValueFormat2
+      v.setUint16(pos, numLeft, Endian.big);
+      pos += 2; // PairSetCount
+      for (int i = 0; i < numLeft; i++) {
+        v.setUint16(pos, pairSetRelOff, Endian.big);
+        pos += 2; // all 256 left glyphs share one PairSet
+      }
+
+      // Coverage Format 1: glyph IDs 1..numLeft
+      v.setUint16(pos, 1, Endian.big);
+      pos += 2;
+      v.setUint16(pos, numLeft, Endian.big);
+      pos += 2;
+      for (int g = 1; g <= numLeft; g++) {
+        v.setUint16(pos, g, Endian.big);
+        pos += 2;
+      }
+
+      // Single shared PairSet: numRight pairs, all with xAdvance=0.
+      v.setUint16(pos, numRight, Endian.big);
+      pos += 2;
+      for (int r = 1; r <= numRight; r++) {
+        v.setUint16(pos, r, Endian.big);
+        pos += 2;
+        v.setInt16(pos, 0, Endian.big); // xAdvance = 0
+        pos += 2;
+      }
+
+      final Uint8List gposBytes = _buildGposTable(subtable: subtable);
+      expect(
+        () => parseGpos(BinaryReader(gposBytes)),
+        throwsA(isA<FontParseException>()),
+      );
+    });
   });
 
   group('parseGpos Format 2 matrix guards', () {

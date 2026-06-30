@@ -131,4 +131,33 @@ void main() {
       expect(() => interpretCharstring(cs, 1.0, 0.0), returnsNormally);
     });
   });
+
+  group('CFF stemCount limit guard (M1)', () {
+    test('hstem with more than 96 stem pairs throws FontParseException', () {
+      // 200 operands (all valid small ints) followed by hstem (opcode 1):
+      // stemCount = 200 ~/ 2 = 100, which exceeds the 96-pair implementation
+      // limit. Without a cap, hintmask/cntrmask later in a crafted charstring
+      // could skip `(stemCount + 7) ~/ 8` bytes — an unbounded value derived
+      // directly from attacker-controlled stack contents.
+      final List<int> cs = <int>[
+        for (int i = 0; i < 200; i++) _enc(1),
+        1, // hstem
+        14, // endchar
+      ];
+      expect(
+        () => interpretCharstring(cs, 1.0, 0.0),
+        throwsA(isA<FontParseException>()),
+      );
+    });
+
+    test('hstem with 96 stem pairs or fewer succeeds', () {
+      // 192 operands → stemCount = 96, exactly at the limit.
+      final List<int> cs = <int>[
+        for (int i = 0; i < 192; i++) _enc(1),
+        1, // hstem
+        14, // endchar
+      ];
+      expect(() => interpretCharstring(cs, 1.0, 0.0), returnsNormally);
+    });
+  });
 }

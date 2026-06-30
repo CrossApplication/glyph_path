@@ -9,6 +9,22 @@ import '../resource_limits.dart';
 const int _kFdArrayKey = 36; // escape key for FDArray in Top DICT
 const int _kFdSelectKey = 37; // escape key for FDSelect in Top DICT
 
+/// Throws [FontParseException] if [stack] has reached [ResourceLimits.maxCffStackDepth].
+///
+/// CFF DICT operand stacks (Top DICT, Private DICT, Font DICT) have no
+/// explicit operator-driven flush between pushes; a crafted DICT with
+/// thousands of operand bytes and no intervening operator would otherwise
+/// grow [stack] unbounded. [dictName] identifies the DICT in the thrown
+/// message (e.g. `'Top'`, `'Private'`, `'FD'`).
+void _checkDictStackDepth(List<num> stack, String dictName) {
+  if (stack.length >= ResourceLimits.maxCffStackDepth) {
+    throw FontParseException(
+      'CFF $dictName DICT operand stack depth limit '
+      '(${ResourceLimits.maxCffStackDepth}) exceeded',
+    );
+  }
+}
+
 /// Parsed CFF font data sufficient for path generation.
 class CffFont {
   /// Creates a [CffFont] with the given charstring data and subroutine tables.
@@ -250,6 +266,7 @@ CffFont _parseCidFont({
           'needs 2 more bytes but data ends at ${data.length - 1}.',
         );
       }
+      _checkDictStackDepth(stack, 'FD');
       stack.add(((data[i + 1] << 8) | data[i + 2]).toSigned(16));
       i += 3;
     } else if (b == 29) {
@@ -265,9 +282,11 @@ CffFont _parseCidFont({
                   (data[i + 3] << 8) |
                   data[i + 4])
               .toSigned(32);
+      _checkDictStackDepth(stack, 'FD');
       stack.add(v);
       i += 5;
     } else if (b >= 32 && b <= 246) {
+      _checkDictStackDepth(stack, 'FD');
       stack.add(b - 139);
       i++;
     } else if (b >= 247 && b <= 254) {
@@ -277,6 +296,7 @@ CffFont _parseCidFont({
           'needs 1 more byte but data ends at ${data.length - 1}.',
         );
       }
+      _checkDictStackDepth(stack, 'FD');
       if (b <= 250) {
         stack.add((b - 247) * 256 + data[i + 1] + 108);
       } else {
@@ -469,6 +489,7 @@ _TopDict _parseTopDict(List<int> data) {
         );
       }
       final int v = ((data[i + 1] << 8) | data[i + 2]).toSigned(16);
+      _checkDictStackDepth(stack, 'Top');
       stack.add(v);
       i += 3;
     } else if (b == 29) {
@@ -485,6 +506,7 @@ _TopDict _parseTopDict(List<int> data) {
                   (data[i + 3] << 8) |
                   data[i + 4])
               .toSigned(32);
+      _checkDictStackDepth(stack, 'Top');
       stack.add(v);
       i += 5;
     } else if (b == 30) {
@@ -494,8 +516,10 @@ _TopDict _parseTopDict(List<int> data) {
         final int byte = data[i++];
         if ((byte & 0x0F) == 0x0F || (byte >> 4) == 0x0F) break;
       }
+      _checkDictStackDepth(stack, 'Top');
       stack.add(0.0); // We don't need real values for path generation
     } else if (b >= 32 && b <= 246) {
+      _checkDictStackDepth(stack, 'Top');
       stack.add(b - 139);
       i++;
     } else if (b >= 247 && b <= 254) {
@@ -506,6 +530,7 @@ _TopDict _parseTopDict(List<int> data) {
           'needs 1 more byte but data ends at ${data.length - 1}.',
         );
       }
+      _checkDictStackDepth(stack, 'Top');
       if (b <= 250) {
         stack.add((b - 247) * 256 + data[i + 1] + 108);
       } else {
@@ -515,6 +540,12 @@ _TopDict _parseTopDict(List<int> data) {
     } else if (b == 12) {
       // Escape: two-byte operator
       i++;
+      if (i >= data.length) {
+        throw FontParseException(
+          'CFF Top DICT truncated: escape (byte 12) at position ${i - 1} '
+          'needs 1 more byte but data ends at ${data.length - 1}.',
+        );
+      }
       final int op2 = data[i++];
       if (op2 == _kFdArrayKey && stack.isNotEmpty) {
         fdArrayOffset = stack.last.toInt();
@@ -583,6 +614,7 @@ _PrivateDict _parsePrivateDict(BinaryReader reader, int start, int size) {
           'needs 2 more bytes but data ends at ${data.length - 1}.',
         );
       }
+      _checkDictStackDepth(stack, 'Private');
       stack.add(((data[i + 1] << 8) | data[i + 2]).toSigned(16));
       i += 3;
     } else if (b == 29) {
@@ -598,9 +630,11 @@ _PrivateDict _parsePrivateDict(BinaryReader reader, int start, int size) {
                   (data[i + 3] << 8) |
                   data[i + 4])
               .toSigned(32);
+      _checkDictStackDepth(stack, 'Private');
       stack.add(v);
       i += 5;
     } else if (b >= 32 && b <= 246) {
+      _checkDictStackDepth(stack, 'Private');
       stack.add(b - 139);
       i++;
     } else if (b >= 247 && b <= 254) {
@@ -610,6 +644,7 @@ _PrivateDict _parsePrivateDict(BinaryReader reader, int start, int size) {
           'needs 1 more byte but data ends at ${data.length - 1}.',
         );
       }
+      _checkDictStackDepth(stack, 'Private');
       if (b <= 250) {
         stack.add((b - 247) * 256 + data[i + 1] + 108);
       } else {
@@ -718,6 +753,16 @@ void _interpretCs(
       );
     }
     out.add(cmd);
+  }
+
+  void addStemPairs(int count) {
+    state.stemCount += count;
+    if (state.stemCount > ResourceLimits.maxCffStemCount) {
+      throw FontParseException(
+        'CFF charstring stem count limit '
+        '(${ResourceLimits.maxCffStemCount}) exceeded at position $i',
+      );
+    }
   }
 
   void doMoveTo(double dx, double dy) {
@@ -830,14 +875,14 @@ void _interpretCs(
       case 1: // hstem
       case 18: // hstemhm
         consumeWidth(0);
-        state.stemCount += (stack.length - si) ~/ 2;
+        addStemPairs((stack.length - si) ~/ 2);
         stack.clear();
         si = 0;
 
       case 3: // vstem
       case 23: // vstemhm
         consumeWidth(0);
-        state.stemCount += (stack.length - si) ~/ 2;
+        addStemPairs((stack.length - si) ~/ 2);
         stack.clear();
         si = 0;
 
@@ -845,7 +890,7 @@ void _interpretCs(
       case 20: // cntrmask
         consumeWidth(0);
         // Any remaining stack elements are implicit vstemhm declarations.
-        state.stemCount += (stack.length - si) ~/ 2;
+        addStemPairs((stack.length - si) ~/ 2);
         stack.clear();
         si = 0;
         // Skip ceil(stemCount / 8) mask bytes.

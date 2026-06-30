@@ -133,6 +133,16 @@ abstract final class ResourceLimits {
   /// Matches the stack limit defined in CFF Type 2 Charstring Format §3.
   static const int maxCffStackDepth = 513;
 
+  /// Maximum cumulative stem hint count (`hstem`/`vstem`/`hintmask`/`cntrmask`
+  /// pairs) allowed during a single CFF Type 2 charstring interpretation.
+  ///
+  /// Matches the implementation limit conventionally used by OpenType
+  /// rasterizers. `hintmask`/`cntrmask` skip `(stemCount + 7) ~/ 8` bytes, so
+  /// an unbounded `stemCount` driven by attacker-controlled stack contents
+  /// would let a crafted charstring skip arbitrarily far ahead and silently
+  /// truncate path output.
+  static const int maxCffStemCount = 96;
+
   /// Maximum number of glyph→class mapping entries produced by a single
   /// ClassDef Format 2 expansion in the GPOS table.
   ///
@@ -181,6 +191,47 @@ abstract final class ResourceLimits {
   /// [_parseLookupList]; since [parseGsub] is wrapped in [catch (_)], the
   /// exception disables ligatures without propagating to the caller (Non-Fatal).
   static const int maxLigaRules = 10000;
+
+  /// Maximum number of range records allowed in a single Coverage Format 2
+  /// table scan (`lookupCoverage`/`_glyphAtCoverageIndex`).
+  ///
+  /// `rangeCount` is a uint16 field (max 65535), so this cap is meaningfully
+  /// smaller than the field's own ceiling. Real-world Coverage tables rarely
+  /// exceed a few hundred ranges; 20 000 provides ample headroom while
+  /// bounding the cost of any single linear scan over range records.
+  static const int maxCoverageRangeRecords = 20000;
+
+  /// Maximum cumulative Coverage Format 2 range-record comparisons allowed
+  /// while resolving first-glyphs for all LigatureSets in a single GSUB
+  /// `_parseLookupList` call.
+  ///
+  /// `_glyphAtCoverageIndex` is invoked once per LigatureSet (`ligSetCount`
+  /// iterations), and a Format 2 Coverage scan costs up to `rangeCount`
+  /// comparisons per call. Neither value alone is unbounded (both are
+  /// uint16 fields), but their product can reach billions of comparisons.
+  /// This cumulative cap bounds the combined cost; exceeding it throws
+  /// [FontParseException], which the GSUB Non-Fatal boundary then swallows.
+  static const int maxGsubCoverageScanSteps = 1000000;
+
+  /// Maximum cumulative lookup-index references accumulated while scanning
+  /// `liga` features in the GSUB FeatureList.
+  ///
+  /// `_collectLigaLookupIndices` iterates `featureCount` features and, for
+  /// each `liga`-tagged feature, `lookupIndexCount` lookup-index entries.
+  /// Both are independent uint16 fields (max 65535 each), so a crafted font
+  /// with thousands of `liga` features each declaring thousands of lookup
+  /// indices could otherwise drive ~4.3 billion reads. This cap bounds the
+  /// cumulative total across all features; exceeding it throws
+  /// [FontParseException] (Non-Fatal: ligatures are silently disabled).
+  static const int maxGsubFeatureLookupRefs = 65535;
+
+  /// Maximum number of subtables allowed in a single GSUB Lookup table.
+  ///
+  /// Real-world fonts rarely declare more than a handful of subtables per
+  /// lookup. 64 provides ample headroom while bounding the cost of iterating
+  /// a crafted `subtableCount` (a uint16 field, max 65535) before any
+  /// subtable-level limit (e.g. [maxLigaRules]) has a chance to fire.
+  static const int maxGsubSubtablesPerLookup = 64;
 
   /// Maximum number of UTF-16 code units (`String.length`) accepted by the
   /// public text-processing API.

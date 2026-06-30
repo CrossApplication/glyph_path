@@ -77,6 +77,12 @@ int _lookupCoverageFormat1(BinaryReader reader, int baseOffset, int glyphId) {
 
 int _lookupCoverageFormat2(BinaryReader reader, int baseOffset, int glyphId) {
   final int rangeCount = reader.readUint16At(baseOffset + 2);
+  if (rangeCount > ResourceLimits.maxCoverageRangeRecords) {
+    throw FontParseException(
+      'GSUB Coverage Format 2 range count ($rangeCount) exceeds limit '
+      '(${ResourceLimits.maxCoverageRangeRecords})',
+    );
+  }
   for (int i = 0; i < rangeCount; i++) {
     final int entryOffset = baseOffset + 4 + i * 6;
     final int startGlyph = reader.readUint16At(entryOffset);
@@ -135,6 +141,10 @@ List<int> _collectLigaLookupIndices(
 ) {
   final int featureCount = reader.readUint16At(featureListOffset);
   final Set<int> indices = <int>{};
+  // Cumulative lookup-index references read across all `liga` features.
+  // featureCount and each feature's lookupIndexCount are independent uint16
+  // fields, so their product (not either factor alone) is the real DoS risk.
+  int totalRefs = 0;
 
   for (int i = 0; i < featureCount; i++) {
     final int recordOffset = featureListOffset + 2 + i * 6;
@@ -151,6 +161,14 @@ List<int> _collectLigaLookupIndices(
       // then lookupIndexCount * 2-byte indices
       final int lookupCount = reader.readUint16At(featureOffset + 2);
       for (int j = 0; j < lookupCount; j++) {
+        totalRefs++;
+        if (totalRefs > ResourceLimits.maxGsubFeatureLookupRefs) {
+          throw FontParseException(
+            'GSUB FeatureList liga lookup-index reference count exceeds '
+            'maxGsubFeatureLookupRefs limit '
+            '(${ResourceLimits.maxGsubFeatureLookupRefs})',
+          );
+        }
         indices.add(reader.readUint16At(featureOffset + 4 + j * 2));
       }
     }
@@ -168,6 +186,11 @@ List<GsubLookup> _parseLookupList(
   final int lookupCount = reader.readUint16At(lookupListOffset);
   final List<GsubLookup> result = <GsubLookup>[];
   int totalRules = 0;
+  // Cumulative Coverage Format 2 range-record comparisons across every
+  // _glyphAtCoverageIndex call in this parse. Bounds the combined cost of
+  // ligSetCount × rangeCount, since neither factor alone is bounded tightly
+  // enough to prevent a multi-billion-comparison crafted font.
+  final List<int> coverageScanSteps = <int>[0];
 
   for (final int idx in ligaIndices) {
     if (idx >= lookupCount) continue;
@@ -177,6 +200,12 @@ List<GsubLookup> _parseLookupList(
     if (lookupType != 4) continue; // Only Type 4 (Ligature Substitution)
 
     final int subtableCount = reader.readUint16At(lookupOffset + 4);
+    if (subtableCount > ResourceLimits.maxGsubSubtablesPerLookup) {
+      throw FontParseException(
+        'GSUB Lookup subtable count ($subtableCount) exceeds limit '
+        '(${ResourceLimits.maxGsubSubtablesPerLookup})',
+      );
+    }
     final Map<int, List<LigatureRule>> ligatureSets =
         <int, List<LigatureRule>>{};
 
@@ -204,6 +233,7 @@ List<GsubLookup> _parseLookupList(
           reader,
           coverageOffset,
           ls,
+          coverageScanSteps,
         );
         if (firstGlyph == -1) continue;
 
@@ -254,10 +284,15 @@ List<GsubLookup> _parseLookupList(
 
 /// Returns the glyph ID at [targetIndex] in the coverage table at [coverageOffset],
 /// or -1 if out of range.
+///
+/// [scanSteps] accumulates Format 2 range-record comparisons across all calls
+/// within a single GSUB parse; exceeding [ResourceLimits.maxGsubCoverageScanSteps]
+/// throws [FontParseException] (see [_parseLookupList]).
 int _glyphAtCoverageIndex(
   BinaryReader reader,
   int coverageOffset,
   int targetIndex,
+  List<int> scanSteps,
 ) {
   final int format = reader.readUint16At(coverageOffset);
   if (format == 1) {
@@ -268,7 +303,20 @@ int _glyphAtCoverageIndex(
     return -1;
   } else if (format == 2) {
     final int rangeCount = reader.readUint16At(coverageOffset + 2);
+    if (rangeCount > ResourceLimits.maxCoverageRangeRecords) {
+      throw FontParseException(
+        'GSUB Coverage Format 2 range count ($rangeCount) exceeds limit '
+        '(${ResourceLimits.maxCoverageRangeRecords})',
+      );
+    }
     for (int i = 0; i < rangeCount; i++) {
+      scanSteps[0]++;
+      if (scanSteps[0] > ResourceLimits.maxGsubCoverageScanSteps) {
+        throw FontParseException(
+          'GSUB ligature coverage scan exceeds maxGsubCoverageScanSteps '
+          'limit (${ResourceLimits.maxGsubCoverageScanSteps})',
+        );
+      }
       final int entryOffset = coverageOffset + 4 + i * 6;
       final int startGlyph = reader.readUint16At(entryOffset);
       final int endGlyph = reader.readUint16At(entryOffset + 2);

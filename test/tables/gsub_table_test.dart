@@ -327,6 +327,20 @@ void main() {
         expect(lookupCoverage(reader, 0, 12), equals(2));
         expect(lookupCoverage(reader, 0, 103), equals(9));
       });
+
+      test('rangeCount exceeding maxCoverageRangeRecords throws '
+          'FontParseException (M3)', () {
+        final List<(int, int, int)> ranges = List<(int, int, int)>.generate(
+          ResourceLimits.maxCoverageRangeRecords + 1,
+          (int i) => (i * 2, i * 2, i),
+        );
+        final Uint8List bytes = _buildCoverageFormat2(ranges);
+        final BinaryReader reader = BinaryReader(bytes);
+        expect(
+          () => lookupCoverage(reader, 0, 4),
+          throwsA(isA<FontParseException>()),
+        );
+      });
     });
   });
 
@@ -450,6 +464,69 @@ void main() {
       },
     );
 
+    test('subtableCount exceeding maxGsubSubtablesPerLookup throws '
+        'FontParseException (L3)', () {
+      // Identical layout to _buildGsubTableWithNonType4Lookup but with
+      // lookupType=4 and subtableCount=65 (just over the 64-subtable cap).
+      // The buffer ends immediately after the LookupTable header, with no
+      // subtable-offset data — without the cap, the parser would attempt
+      // to read 65 offsets and hit a RangeError deep in the loop instead
+      // of rejecting the declared count up front.
+      const int headerSize = 10;
+      const int scriptListOffset = headerSize;
+      const int featureListOffset = scriptListOffset + 2;
+      const int featureTableOffset = featureListOffset + 8;
+      const int lookupListOffset = featureTableOffset + 6;
+      const int lookupTableOffset = lookupListOffset + 4;
+      const int totalSize = lookupTableOffset + 8;
+
+      final Uint8List bytes = Uint8List(totalSize);
+      final ByteData v = ByteData.sublistView(bytes);
+
+      v.setUint16(0, 1, Endian.big);
+      v.setUint16(2, 0, Endian.big);
+      v.setUint16(4, scriptListOffset, Endian.big);
+      v.setUint16(6, featureListOffset, Endian.big);
+      v.setUint16(8, lookupListOffset, Endian.big);
+
+      v.setUint16(scriptListOffset, 0, Endian.big);
+
+      v.setUint16(featureListOffset, 1, Endian.big);
+      bytes[featureListOffset + 2] = 0x6c;
+      bytes[featureListOffset + 3] = 0x69;
+      bytes[featureListOffset + 4] = 0x67;
+      bytes[featureListOffset + 5] = 0x61;
+      v.setUint16(
+        featureListOffset + 6,
+        featureTableOffset - featureListOffset,
+        Endian.big,
+      );
+
+      v.setUint16(featureTableOffset, 0, Endian.big);
+      v.setUint16(featureTableOffset + 2, 1, Endian.big);
+      v.setUint16(featureTableOffset + 4, 0, Endian.big);
+
+      v.setUint16(lookupListOffset, 1, Endian.big);
+      v.setUint16(
+        lookupListOffset + 2,
+        lookupTableOffset - lookupListOffset,
+        Endian.big,
+      );
+
+      v.setUint16(lookupTableOffset, 4, Endian.big); // lookupType = 4
+      v.setUint16(lookupTableOffset + 2, 0, Endian.big); // flag
+      v.setUint16(
+        lookupTableOffset + 4,
+        ResourceLimits.maxGsubSubtablesPerLookup + 1,
+        Endian.big,
+      ); // subtableCount = 65
+
+      expect(
+        () => parseGsub(BinaryReader(bytes)),
+        throwsA(isA<FontParseException>()),
+      );
+    });
+
     test(
       'throws FontParseException when tableOffset + 10 exceeds buffer length',
       () {
@@ -458,6 +535,65 @@ void main() {
         expect(() => parseGsub(reader), throwsA(isA<FontParseException>()));
       },
     );
+
+    test('featureCount × lookupIndexCount exceeding maxGsubFeatureLookupRefs '
+        'throws FontParseException (L4)', () {
+      // 300 'liga' features, all sharing one FeatureTable that declares
+      // 300 lookup-index entries. Cumulative refs = 300 × 300 = 90 000 >
+      // maxGsubFeatureLookupRefs (65535). All features share the same
+      // FeatureTable offset, so the binary stays small regardless of
+      // featureCount — only the iteration cost scales.
+      const int featureCount = 300;
+      const int lookupIndexCount = 300;
+      const int headerSize = 10;
+      const int scriptListOffset = headerSize;
+      const int featureListOffset = scriptListOffset + 2;
+      const int featureListSize = 2 + featureCount * 6;
+      const int featureTableOffset = featureListOffset + featureListSize;
+      const int featureTableSize = 4 + lookupIndexCount * 2;
+      const int lookupListOffset = featureTableOffset + featureTableSize;
+      const int totalSize = lookupListOffset + 2;
+
+      final Uint8List bytes = Uint8List(totalSize);
+      final ByteData v = ByteData.sublistView(bytes);
+
+      v.setUint16(0, 1, Endian.big);
+      v.setUint16(2, 0, Endian.big);
+      v.setUint16(4, scriptListOffset, Endian.big);
+      v.setUint16(6, featureListOffset, Endian.big);
+      v.setUint16(8, lookupListOffset, Endian.big);
+
+      v.setUint16(scriptListOffset, 0, Endian.big); // ScriptList: 0 scripts
+
+      v.setUint16(featureListOffset, featureCount, Endian.big);
+      for (int i = 0; i < featureCount; i++) {
+        final int recordOffset = featureListOffset + 2 + i * 6;
+        bytes[recordOffset] = 0x6c; // 'l'
+        bytes[recordOffset + 1] = 0x69; // 'i'
+        bytes[recordOffset + 2] = 0x67; // 'g'
+        bytes[recordOffset + 3] = 0x61; // 'a'
+        v.setUint16(
+          recordOffset + 4,
+          featureTableOffset - featureListOffset,
+          Endian.big,
+        );
+      }
+
+      v.setUint16(featureTableOffset, 0, Endian.big); // featureParams
+      v.setUint16(
+        featureTableOffset + 2,
+        lookupIndexCount,
+        Endian.big,
+      ); // lookupIndexCount
+      // lookupIndex entries left as zero — only the iteration count matters.
+
+      v.setUint16(lookupListOffset, 0, Endian.big); // lookupCount = 0
+
+      expect(
+        () => parseGsub(BinaryReader(bytes)),
+        throwsA(isA<FontParseException>()),
+      );
+    });
 
     test('returns empty lookups when no liga feature present', () {
       // Build a GSUB table with no features (we can reuse _buildGsubTable but
@@ -568,6 +704,28 @@ void main() {
       final Uint8List bytes = _buildGsubTableWithUnknownCoverageFormat();
       final GsubTable result = parseGsub(BinaryReader(bytes))!;
       expect(result.lookups[0].ligatureSets, isEmpty);
+    });
+
+    test('ligSetCount × rangeCount scan cost exceeds maxGsubCoverageScanSteps '
+        'throws FontParseException (M3)', () {
+      // ligSetCount=1001 LigatureSets (each with ligCount=0, so the
+      // existing maxLigaRules rule counter never increments) sharing one
+      // Coverage Format 2 table with rangeCount=1000. Every range's
+      // startCoverageIndex is set far outside [0, ligSetCount) so every
+      // _glyphAtCoverageIndex call scans all 1000 ranges without a match.
+      // Total scan cost = 1001 × 1000 ≈ 1.001M > maxGsubCoverageScanSteps
+      // (1,000,000). Without the cumulative guard this silently completes
+      // with an empty ligatureSets map instead of throwing.
+      const int ligSetCount = 1001;
+      const int rangeCount = 1000;
+      final Uint8List bytes = _buildGsubTableWithManyEmptyLigSets(
+        ligSetCount: ligSetCount,
+        rangeCount: rangeCount,
+      );
+      expect(
+        () => parseGsub(BinaryReader(bytes)),
+        throwsA(isA<FontParseException>()),
+      );
     });
 
     test(
@@ -876,6 +1034,127 @@ Uint8List _buildGsubTableWithFormat2MultiRanges() {
   v.setUint16(78, 501, Endian.big);
   v.setUint16(80, 2, Endian.big);
   v.setUint16(82, 75, Endian.big);
+
+  return bytes;
+}
+
+/// Builds a GSUB Ligature Substitution table with [ligSetCount] empty
+/// LigatureSets (ligCount=0) and a Coverage Format 2 table with [rangeCount]
+/// ranges, none of which ever match any `ls` value in [0, ligSetCount).
+///
+/// Forces every `_glyphAtCoverageIndex` call during parsing to scan all
+/// [rangeCount] ranges without finding a match — the worst case for the
+/// O(ligSetCount × rangeCount) cost described in the M3 finding.
+Uint8List _buildGsubTableWithManyEmptyLigSets({
+  required int ligSetCount,
+  required int rangeCount,
+}) {
+  const int headerSize = 10;
+  const int scriptListSize = 2;
+  const int featureListSize = 8;
+  const int featureTableSize = 6;
+  const int lookupListSize = 4;
+  const int lookupTableSize = 8;
+
+  const int scriptListOffset = headerSize;
+  const int featureListOffset = scriptListOffset + scriptListSize;
+  const int featureTableOffset = featureListOffset + featureListSize;
+  const int lookupListOffset = featureTableOffset + featureTableSize;
+  const int lookupTableOffset = lookupListOffset + lookupListSize;
+  const int subtableOffset = lookupTableOffset + lookupTableSize;
+
+  // Subtable layout (relative to subtableOffset):
+  //   header: substFormat(2) + coverageOffset(2) + ligSetCount(2) = 6
+  //   + ligSetOffsets: ligSetCount * 2
+  //   + Coverage Format 2: 4 + rangeCount * 6
+  //   + LigSets: ligSetCount * 2 (each just ligCount=0)
+  const int subtableHeaderSize = 6;
+  final int ligSetOffsetsSize = ligSetCount * 2;
+  final int coverageOffsetInSubtable = subtableHeaderSize + ligSetOffsetsSize;
+  final int coverageSize = 4 + rangeCount * 6;
+  final int ligSetsOffsetInSubtable = coverageOffsetInSubtable + coverageSize;
+  final int subtableSize = ligSetsOffsetInSubtable + ligSetCount * 2;
+  final int totalSize = subtableOffset + subtableSize;
+
+  final Uint8List bytes = Uint8List(totalSize);
+  final ByteData v = ByteData.sublistView(bytes);
+
+  v.setUint16(0, 1, Endian.big); // majorVersion
+  v.setUint16(2, 0, Endian.big); // minorVersion
+  v.setUint16(4, scriptListOffset, Endian.big);
+  v.setUint16(6, featureListOffset, Endian.big);
+  v.setUint16(8, lookupListOffset, Endian.big);
+
+  v.setUint16(scriptListOffset, 0, Endian.big); // ScriptList: 0 scripts
+
+  v.setUint16(featureListOffset, 1, Endian.big); // featureCount = 1
+  bytes[featureListOffset + 2] = 0x6c; // 'l'
+  bytes[featureListOffset + 3] = 0x69; // 'i'
+  bytes[featureListOffset + 4] = 0x67; // 'g'
+  bytes[featureListOffset + 5] = 0x61; // 'a'
+  v.setUint16(
+    featureListOffset + 6,
+    featureTableOffset - featureListOffset,
+    Endian.big,
+  );
+
+  v.setUint16(featureTableOffset, 0, Endian.big); // featureParams
+  v.setUint16(featureTableOffset + 2, 1, Endian.big); // lookupIndexCount
+  v.setUint16(featureTableOffset + 4, 0, Endian.big); // lookupIndex = 0
+
+  v.setUint16(lookupListOffset, 1, Endian.big); // lookupCount
+  v.setUint16(
+    lookupListOffset + 2,
+    lookupTableOffset - lookupListOffset,
+    Endian.big,
+  );
+
+  v.setUint16(lookupTableOffset, 4, Endian.big); // lookupType = 4
+  v.setUint16(lookupTableOffset + 2, 0, Endian.big); // lookupFlag
+  v.setUint16(lookupTableOffset + 4, 1, Endian.big); // subtableCount
+  v.setUint16(
+    lookupTableOffset + 6,
+    subtableOffset - lookupTableOffset,
+    Endian.big,
+  );
+
+  // Subtable header
+  v.setUint16(subtableOffset, 1, Endian.big); // substFormat
+  v.setUint16(
+    subtableOffset + 2,
+    coverageOffsetInSubtable,
+    Endian.big,
+  ); // coverageOffset (relative)
+  v.setUint16(subtableOffset + 4, ligSetCount, Endian.big); // ligSetCount
+
+  for (int i = 0; i < ligSetCount; i++) {
+    v.setUint16(
+      subtableOffset + subtableHeaderSize + i * 2,
+      ligSetsOffsetInSubtable + i * 2,
+      Endian.big,
+    );
+  }
+
+  // Coverage Format 2: rangeCount ranges, all with startCoverageIndex far
+  // outside [0, ligSetCount) so no `ls` value ever matches.
+  final int covPos = subtableOffset + coverageOffsetInSubtable;
+  v.setUint16(covPos, 2, Endian.big); // format = 2
+  v.setUint16(covPos + 2, rangeCount, Endian.big); // rangeCount
+  for (int i = 0; i < rangeCount; i++) {
+    final int entryOffset = covPos + 4 + i * 6;
+    v.setUint16(entryOffset, 1, Endian.big); // startGlyph (unused)
+    v.setUint16(entryOffset + 2, 1, Endian.big); // endGlyph (unused)
+    v.setUint16(entryOffset + 4, 1000000 % 65536, Endian.big);
+  }
+
+  // LigSets: each just ligCount = 0
+  for (int i = 0; i < ligSetCount; i++) {
+    v.setUint16(
+      subtableOffset + ligSetsOffsetInSubtable + i * 2,
+      0,
+      Endian.big,
+    );
+  }
 
   return bytes;
 }

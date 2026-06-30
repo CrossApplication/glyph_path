@@ -141,6 +141,66 @@ Uint8List _buildCffTruncatedPrivateDict(int lastByte) => Uint8List.fromList(
   ],
 );
 
+/// Builds a minimal CFF binary whose Top DICT INDEX contains exactly
+/// [dictData] as its only entry (no further structure is needed, since
+/// [_parseTopDict] is invoked immediately after the Top DICT INDEX is read).
+Uint8List _buildCffTopDictOnly(List<int> dictData) {
+  final int totalLen = dictData.length;
+  final int offSize = (1 + totalLen) > 255 ? 2 : 1;
+  List<int> encodeOffset(int value) =>
+      offSize == 1 ? <int>[value] : <int>[(value >> 8) & 0xFF, value & 0xFF];
+
+  return Uint8List.fromList(<int>[
+    // Header
+    0x01, 0x00, 0x04, 0x01,
+    // Name INDEX
+    0x00, 0x01, 0x01, 0x01, 0x05, 0x54, 0x65, 0x73, 0x74,
+    // Top DICT INDEX: count=1, offSize, offsets=[1, 1+len], data
+    0x00, 0x01, offSize,
+    ...encodeOffset(1),
+    ...encodeOffset(1 + totalLen),
+    ...dictData,
+  ]);
+}
+
+/// Builds a minimal CFF binary whose Private DICT (referenced by the Top
+/// DICT's Private operator) contains exactly [privateData].
+///
+/// Fixed layout: Header(4) + Name INDEX(9) + Top DICT INDEX(20, 15-byte
+/// data using shortint encoding throughout) + String INDEX(2) + Global Subr
+/// INDEX(2) + charset(3) + CharStrings INDEX(17, 2 glyphs) + Private DICT.
+/// CharStrings absolute offset = 40; Private DICT absolute offset = 57.
+Uint8List _buildCffWithPrivateDictData(List<int> privateData) {
+  final List<int> topDictData = <int>[
+    0x1C, 0x00, 0x21, 0x0F, // charset = 33
+    0x1C, 0x00, 0x28, 0x11, // CharStrings = 40
+    0x1C, (privateData.length >> 8) & 0xFF, privateData.length & 0xFF,
+    0x1C, 0x00, 0x39, // Private offset = 57
+    0x12, // Private key
+  ];
+  return Uint8List.fromList(<int>[
+    // Header
+    0x01, 0x00, 0x04, 0x01,
+    // Name INDEX
+    0x00, 0x01, 0x01, 0x01, 0x05, 0x54, 0x65, 0x73, 0x74,
+    // Top DICT INDEX: count=1, offSize=1, offsets=[1,16]
+    0x00, 0x01, 0x01, 0x01, 0x10,
+    ...topDictData,
+    // String INDEX (empty)
+    0x00, 0x00,
+    // Global Subr INDEX (empty)
+    0x00, 0x00,
+    // charset: format=0, 1 SID
+    0x00, 0x00, 0x24,
+    // CharStrings INDEX (2 glyphs, identical to buildMinimalCff)
+    0x00, 0x02, 0x01, 0x01, 0x02, 0x0C,
+    0x0E,
+    0x8B, 0x8B, 0x15, 0xEF, 0x8B, 0x05, 0x8B, 0xEF, 0x05, 0x0E,
+    // Private DICT data
+    ...privateData,
+  ]);
+}
+
 void main() {
   group('parseCff', () {
     test('returns CffFont with glyphCount = 2', () {
@@ -537,6 +597,19 @@ void main() {
           );
         },
       );
+
+      test(
+        'byte 12 (escape) at end of Top DICT throws FontParseException (M2)',
+        () {
+          // The escape opcode (12) reads a following operator-selector byte.
+          // Without a bounds guard, `data[i++]` indexes past the end of the
+          // DICT data and raises a RangeError instead of FontParseException.
+          expect(
+            () => parseCff(BinaryReader(_buildCffTruncatedTopDict(0x0C))),
+            throwsA(isA<FontParseException>()),
+          );
+        },
+      );
     });
 
     group('_parsePrivateDict truncated multi-byte integer', () {
@@ -566,6 +639,49 @@ void main() {
           expect(
             () => parseCff(BinaryReader(_buildCffTruncatedPrivateDict(0xF7))),
             throwsA(isA<FontParseException>()),
+          );
+        },
+      );
+    });
+
+    group('operand stack depth limit (L2)', () {
+      test(
+        'Top DICT with more than maxCffStackDepth operand pushes throws',
+        () {
+          // 514 single-byte operand pushes (each byte=139 → value 0), no
+          // operator. Without a stack-depth guard this completes silently
+          // (Top DICT ends up with no operators set, surfacing later as an
+          // unrelated "no CharStrings offset" error) instead of rejecting
+          // the unbounded operand growth directly.
+          final List<int> dictData = List<int>.filled(514, 139);
+          expect(
+            () => parseCff(BinaryReader(_buildCffTopDictOnly(dictData))),
+            throwsA(
+              isA<FontParseException>().having(
+                (FontParseException e) => e.message,
+                'message',
+                contains('operand stack depth'),
+              ),
+            ),
+          );
+        },
+      );
+
+      test(
+        'Private DICT with more than maxCffStackDepth operand pushes throws',
+        () {
+          final List<int> privateData = List<int>.filled(514, 139);
+          expect(
+            () => parseCff(
+              BinaryReader(_buildCffWithPrivateDictData(privateData)),
+            ),
+            throwsA(
+              isA<FontParseException>().having(
+                (FontParseException e) => e.message,
+                'message',
+                contains('operand stack depth'),
+              ),
+            ),
           );
         },
       );

@@ -154,17 +154,20 @@ void _parsePairPosFormat1(
     reader.seek(subtableBase + pairSetRelOffsets[i]);
     final int pairValueCount = reader.readUint16();
     for (int j = 0; j < pairValueCount; j++) {
+      // Count every visited pair record, not just non-zero ones — a crafted
+      // font with xAdvance=0 throughout would otherwise never trip this
+      // guard while still driving up to pairSetCount × pairValueCount reads.
+      pairCounter[0]++;
+      if (pairCounter[0] > ResourceLimits.maxGposPairs) {
+        throw FontParseException(
+          'GPOS PairPos Format 1 exceeds maxGposPairs limit '
+          '(${ResourceLimits.maxGposPairs})',
+        );
+      }
       final int rightGlyphId = reader.readUint16();
       final int xAdvance = _readXAdvance(reader, valueFormat1);
       _skipValueRecord(reader, valueFormat2);
       if (xAdvance != 0) {
-        pairCounter[0]++;
-        if (pairCounter[0] > ResourceLimits.maxGposPairs) {
-          throw FontParseException(
-            'GPOS PairPos Format 1 exceeds maxGposPairs limit '
-            '(${ResourceLimits.maxGposPairs})',
-          );
-        }
         result[(leftGlyphs[i] << 16) | rightGlyphId] = xAdvance;
       }
     }
@@ -331,6 +334,11 @@ Map<int, int> _parseClassDef(
   if (format == 1) {
     final int startGlyphId = reader.readUint16();
     final int glyphCount = reader.readUint16();
+    if (glyphCount > maxEntries) {
+      throw FontParseException(
+        'GPOS ClassDef Format 1 glyph count limit ($maxEntries) exceeded',
+      );
+    }
     for (int i = 0; i < glyphCount; i++) {
       final int cls = reader.readUint16();
       if (cls != 0) result[startGlyphId + i] = cls;

@@ -56,10 +56,15 @@ the associated feature (non-fatal tables: `kern`, `GPOS`, `GSUB`):
 | `maxLigatureComponentCount` | 16 | Components per GSUB ligature record |
 | `maxLigatureEvalOps` | 1000000 | GSUB ligature comparison operations per text call |
 | `maxCffSubrDepth` | 10 | CFF Type 2 subroutine call nesting |
-| `maxCffStackDepth` | 513 | CFF Type 2 charstring operand stack |
+| `maxCffStackDepth` | 513 | CFF Type 2 charstring operand stack, and CFF DICT operand stacks |
+| `maxCffStemCount` | 96 | CFF Type 2 cumulative hstem/vstem/hintmask pairs per glyph |
 | `maxCffOutputCommands` | 32768 | PathCommands emitted per CFF glyph interpretation |
 | `maxCompositeOutputCommands` | 65535 | PathCommands per composite glyph expansion level |
 | `maxPathCommandsPerGlyph` | 131072 | Cumulative PathCommands across all composite levels |
+| `maxCoverageRangeRecords` | 20000 | Per-call range-record scan in GSUB Coverage Format 2 |
+| `maxGsubCoverageScanSteps` | 1000000 | Cumulative GSUB ligature coverage scan cost per parse |
+| `maxGsubSubtablesPerLookup` | 64 | Subtables per GSUB Lookup table |
+| `maxGsubFeatureLookupRefs` | 65535 | Cumulative liga lookup-index references across the FeatureList |
 | `maxInputTextLength` | 4096 | UTF-16 code units per API call |
 
 ### Table isolation
@@ -105,23 +110,38 @@ Simple glyph flag repeat expansion is validated before allocation: if the declar
 is raised immediately rather than after the over-expanded list is built.
 
 **`GPOS`** — Coverage Format 2 range expansion is capped at `maxCoverageGlyphs`;
-ClassDef Format 2 expansion is capped at `maxClassDefEntries`; PairPos Format 2
-matrix size (`class1Count × class2Count`) is checked against `maxGposMatrixCells`
-before the nested loop executes.
+ClassDef Format 1 and Format 2 expansion are capped at `maxClassDefEntries`; PairPos
+Format 2 matrix size (`class1Count × class2Count`) is checked against `maxGposMatrixCells`
+before the nested loop executes. PairPos Format 1 counts every visited pair record
+(not only those with a non-zero XAdvance) against `maxGposPairs`, so a crafted font
+whose pairs all encode a zero XAdvance still trips the cumulative cap instead of
+iterating unbounded.
 
 **`GSUB`** — ligature `compCount` values of 0 (spec violation) or greater than
 `maxLigatureComponentCount` are rejected. Cumulative rule count is capped at `maxLigaRules`.
 During text shaping, the total number of ligature comparison operations per call is capped
 at `maxLigatureEvalOps`, preventing CPU exhaustion from fonts with large rule sets.
+Lookup subtable counts are capped at `maxGsubSubtablesPerLookup`, and the cumulative
+liga lookup-index references scanned across the FeatureList are capped at
+`maxGsubFeatureLookupRefs` — both independent uint16 fields whose product would
+otherwise be unbounded. Coverage Format 2 range-record scans are capped per call at
+`maxCoverageRangeRecords`, and the cumulative scan cost across all LigatureSet
+first-glyph lookups in a single parse is capped at `maxGsubCoverageScanSteps`,
+preventing the `ligSetCount × rangeCount` combination from driving billions of
+comparisons even though neither factor alone exceeds its uint16 range.
 
 **CFF** — `_skipIndex` validates that `offSize` is in [1, 4] before reading any INDEX
 offsets. The charstring interpreter verifies that the byte position advances each
 iteration (stalled iteration → `FontParseException`). Multi-byte number encodings
 (byte 28 shortint, byte 255 fixed-point, bytes 247–254) are checked for sufficient
 remaining bytes before reading. Subroutine call depth is capped at `maxCffSubrDepth`; total invocations per glyph at
-`maxCffTotalSubrCalls`; operand stack depth at `maxCffStackDepth`; `PathCommand` output
-per glyph at `maxCffOutputCommands`. FDSelect Format 3 sentinel handling rejects
-malformed range boundaries.
+`maxCffTotalSubrCalls`; charstring operand stack depth at `maxCffStackDepth`; cumulative
+hint stem pairs at `maxCffStemCount` (bounding the `hintmask`/`cntrmask` mask-byte skip
+distance); `PathCommand` output per glyph at `maxCffOutputCommands`. FDSelect Format 3
+sentinel handling rejects malformed range boundaries. The Top DICT, Private DICT, and
+Font DICT operand stacks (built while parsing DICT structures, independent of the
+charstring interpreter) are also capped at `maxCffStackDepth`, and the Top DICT's escape
+opcode (byte 12) is bounds-checked before reading its second byte.
 
 ### Exception model
 
