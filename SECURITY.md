@@ -32,9 +32,14 @@ This package parses binary font data (`.ttf` / `.otf`). Treat all font bytes as 
 
 ### Resource limits (`ResourceLimits`)
 
-`ResourceLimits` defines hard `static const` caps enforced before or during every parsing
-operation. Exceeding a limit raises `FontParseException` (fatal tables) or silently disables
-the associated feature (non-fatal tables: `kern`, `GPOS`, `GSUB`):
+`ResourceLimits` defines hard `static const` caps enforced during font parsing and during
+text-shaping API calls (`generateGlyphPaths`, `measureText`, `resolveGlyphIdsForLayout`,
+`TextLayout.layout`). Exceeding a limit tied to the font's own binary structure raises
+`FontParseException` (fatal tables) or silently disables the associated feature (non-fatal
+tables: `kern`, `GPOS`, `GSUB`). Exceeding a limit on the caller-supplied input itself
+(`maxInputTextLength`, `maxFontSize`) raises `ArgumentError` instead, since these validate
+the public API contract rather than the font data — see [Exception model](#exception-model)
+below for the full distinction:
 
 | Limit | Value | Scope |
 |---|---|---|
@@ -57,6 +62,7 @@ the associated feature (non-fatal tables: `kern`, `GPOS`, `GSUB`):
 | `maxLigatureComponentCount` | 16 | Components per GSUB ligature record |
 | `maxLigatureEvalOps` | 1000000 | GSUB ligature rule visits and component comparisons per text call |
 | `maxCffSubrDepth` | 10 | CFF Type 2 subroutine call nesting |
+| `maxCffTotalSubrCalls` | 10000 | Cumulative `callsubr`/`callgsubr` invocations per CFF glyph |
 | `maxCffStackDepth` | 513 | CFF Type 2 charstring operand stack, and CFF DICT operand stacks |
 | `maxCffStemCount` | 96 | CFF Type 2 cumulative hstem/vstem/hintmask pairs per glyph |
 | `maxCffOutputCommands` | 32768 | PathCommands emitted per CFF glyph interpretation |
@@ -67,6 +73,7 @@ the associated feature (non-fatal tables: `kern`, `GPOS`, `GSUB`):
 | `maxGsubSubtablesPerLookup` | 64 | Subtables per GSUB Lookup table |
 | `maxGsubFeatureLookupRefs` | 65535 | Cumulative liga lookup-index references across the FeatureList |
 | `maxInputTextLength` | 4096 | UTF-16 code units per API call |
+| `maxFontSize` | 1e6 | `fontSize` value accepted by `generateGlyphPaths`, `measureText`, `TextLayout.layout` |
 
 ### Table isolation
 
@@ -159,8 +166,9 @@ rejects INDEX offset arrays that are not non-decreasing, rather than relying on
 `RangeError`. `_readIndexEntries` and `_parsePrivateDict` both validate that the
 byte range they are about to read (derived from attacker-controlled DICT operands)
 fits within the table buffer before calling `Uint8List.sublist`, raising
-`FontParseException` directly instead of letting an out-of-range slice surface as a
-raw `RangeError`. The Font DICT parser (used for CID-keyed FDArray entries) handles the
+`FontParseException` directly at the point of failure rather than letting
+`Uint8List.sublist` throw a raw `RangeError` that the caller would otherwise see
+(there is no global handler downstream that would convert it). The Font DICT parser (used for CID-keyed FDArray entries) handles the
 real-number operand (byte 30) the same way the Top DICT and Private DICT parsers do —
 without it, a real number's continuation bytes could be misread as a premature
 `Private` operator or a truncated multi-byte integer, corrupting the Private DICT
@@ -168,12 +176,28 @@ size/offset resolved for that Font DICT.
 
 ### Exception model
 
-All structural errors — `RangeError`, `ArgumentError`, or any parser-level violation —
-are caught and re-raised as `FontParseException`. Callers always receive a single typed
-exception with a descriptive `message` and an optional `offset` pointing to the
-problematic byte position.
+Two exception types cross the public API boundary, and they are deliberately not
+interchangeable:
 
-Non-fatal table failures (`kern`, `GPOS`, `GSUB`) are swallowed silently: the associated
-feature is disabled and parsing continues. Callers have no direct notification when these
-tables are rejected; a malformed font will simply produce output without kerning or
-ligature substitution.
+- **`FontParseException`** — the font's own binary data is structurally invalid: a
+  missing or truncated table, an out-of-range offset, a cyclic composite glyph, or a
+  resource limit tied to the font's structure (e.g. `maxCffSubrDepth`,
+  `maxLigatureEvalOps`) being exceeded. Fatal-table parsers (`head`, `hhea`, `maxp`,
+  `cmap`, `hmtx`, `glyf`/`loca`, `CFF `) validate bounds *before* reading and raise
+  `FontParseException` directly at the point of failure, rather than depending on a
+  global handler to catch a `RangeError` after the fact — there is no such global
+  handler for fatal tables. Every `FontParseException` carries a descriptive `message`
+  and an optional `offset` pointing to the problematic byte position.
+- **`ArgumentError`** — the *caller* violated the public API's own contract, independent
+  of the font's contents: `maxGlyphCacheSize`/`maxShapeCacheSize` ≤ 0 passed to
+  `Font.parse`, `text` longer than `maxInputTextLength`, or `fontSize` non-finite,
+  non-positive, or greater than `maxFontSize`. These are argument-validation failures on
+  the API surface, not font-parsing failures, and are never converted to
+  `FontParseException`.
+
+Non-fatal table failures (`kern`, `GPOS`, `GSUB`, `OS/2`) are swallowed silently at the
+point each table is parsed: both `FontParseException` and `RangeError` are caught locally
+(the `GPOS` and `GSUB` parsers additionally catch `ArgumentError` as defensive
+best-effort), the associated feature is disabled, and parsing continues. Callers have no
+direct notification when these tables are rejected; a malformed font will simply produce
+output without kerning or ligature substitution.

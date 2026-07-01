@@ -53,9 +53,10 @@ vector path commands — no Flutter, no native code, no external dependencies.
 
 **Safety**
 - `ResourceLimits` — hard caps on table count, glyph count, cmap entries, kern pairs,
-  composite depth, CFF subroutine nesting, and input text length (DoS prevention)
+  composite depth, CFF subroutine nesting, input text length, and font size (DoS prevention)
 - Scoped `BinaryReader.slice()` — cross-table reads are structurally impossible
-- `FontParseException` — all parse errors surface as a single typed exception
+- `FontParseException` — font-structure parse errors surface as a single typed exception;
+  invalid API arguments (oversized text, out-of-range font size) raise `ArgumentError` instead
 
 ## Installation
 
@@ -366,17 +367,20 @@ For **glyph morphing**, interpolate in font coordinates (before any scale or fli
 ## Security
 
 `Font.parse()` validates the sfnt magic bytes and all required table headers before any
-further parsing. All structural errors are unified to `FontParseException`.
+further parsing. Font-structure parse errors are unified to `FontParseException`; invalid
+public API arguments (oversized text, out-of-range font size, non-positive cache sizes)
+raise `ArgumentError` instead — see [SECURITY.md](SECURITY.md#exception-model) for the
+full distinction.
 
-`ResourceLimits` enforces hard caps across all parsing stages:
+`ResourceLimits` enforces hard caps during both font parsing and text-shaping API calls:
 
 - **Font structure** — max tables (64), max glyphs (65535), max composite depth (8), max composite components (64)
 - **Glyph geometry** — max contours per glyph (256), max points per glyph (32768)
 - **cmap** — max format 4 iterations (65536), max format 12 groups (10000), max format 12 code-point span (1114112)
 - **Kerning** — max kern pairs (65535), max GPOS pairs (65535), max GPOS matrix cells (65535)
-- **GSUB** — max ligature rules (10000), max ligature component count (16)
+- **GSUB** — max ligature rules (10000), max ligature component count (16), max ligature evaluation ops per call (1000000)
 - **CFF** — max subroutine call depth (10), max charstring stack depth (513)
-- **Input** — max input text length (4096 UTF-16 code units)
+- **Input** — max input text length (4096 UTF-16 code units), max font size (1e6)
 
 Each table parser receives a `BinaryReader.slice()` scoped to the table's declared byte
 range, making cross-table reads structurally impossible.
@@ -403,6 +407,7 @@ This package is released under the **BSD 3-Clause** license — see [LICENSE](LI
 | Package | License | Notes |
 |---------|---------|-------|
 | [`cacherine`](https://pub.dev/packages/cacherine) | MIT | Runtime dependency |
+| [`meta`](https://pub.dev/packages/meta) | BSD-3-Clause | Runtime dependency (annotations only) |
 
 `test` is a dev-only dependency and is not included in the published package.
 

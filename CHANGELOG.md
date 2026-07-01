@@ -56,7 +56,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Six runnable examples covering basic usage, SVG, PDF, multi-line layout, JSON, and Flutter Canvas integration
 
 **Fuzz testing**
-- `test/fuzz/` — self-contained random-mutation fuzz harness with no external dependencies; targets the whole-font entry point (`Font.parse`) and nine isolated table parsers (cmap, glyf/loca, head, hmtx, kern, GPOS, GSUB, CFF)
+- `test/fuzz/` — self-contained random-mutation fuzz harness with no external dependencies; targets the whole-font entry point (`Font.parse`), twelve isolated table parsers (cff, cmap, glyf, gpos, gsub, head, hhea, hmtx, kern, loca, maxp, os2), and the text-shaping API (`TextLayout.layout`)
 - `test/fuzz/helpers.dart` — shared `runFuzzTarget` helper with `Stopwatch`-bounded loop, `FontParseException`-swallow policy, and automatic crash reproducer saving
 - `test/fuzz/corpus/` — seed corpus derived from existing binary test fixtures; crash reproducers are written here and re-checked on every run
 - `.github/workflows/fuzz.yml` — CI job running all fuzz targets (60 s on PR/push, 600 s on scheduled runs); uploads the corpus as an artifact on failure
@@ -65,18 +65,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **`Font.parse()` preflight** — validates the sfnt magic bytes and all required tables (`head`, `hhea`, `maxp`, `cmap`, `hmtx`) before any further parsing; unsupported sfnt versions are rejected immediately
 - **`BinaryReader.slice()`** — every table parser receives a reader scoped to the table's declared byte range, making cross-table reads structurally impossible
-- **`FontParseException`** — all structural errors (`RangeError`, `ArgumentError`) are caught and re-raised as a single typed exception with a descriptive message and optional byte offset
-- **`ResourceLimits`** — abstract class of `static const` hard caps enforced throughout parsing:
+- **`FontParseException`** — structural errors encountered while parsing the font binary itself (missing/truncated tables, out-of-range offsets, malformed structures) are raised as a single typed exception with a descriptive message and optional byte offset. This is distinct from invalid *caller* input (oversized `text`, non-finite/out-of-range `fontSize`, non-positive cache sizes), which raises `ArgumentError` directly and is never converted to `FontParseException` — see [SECURITY.md](SECURITY.md#exception-model) for the full distinction
+- **`ResourceLimits`** — abstract class of `static const` hard caps enforced throughout parsing and text shaping:
   - `maxTables` (64), `maxGlyphs` (65535)
   - `maxCompositeDepth` (8), `maxCompositeComponents` (64) — composite glyph nesting and component count
+  - `maxCompositeOutputCommands` (65535), `maxPathCommandsPerGlyph` (131072) — composite glyph output size, per level and cumulative
   - `maxContoursPerGlyph` (256), `maxPointsPerGlyph` (32768) — TrueType outline geometry
   - `maxCmapIterations` (65536) — format 4 segment expansion
   - `maxCmapGroups` (10000), `maxCmapFormat12Span` (1114112) — format 12 group count and cumulative code-point span
-  - `maxKernPairs` (65535), `maxGposPairs` (65535), `maxGposMatrixCells` (65535) — kern and GPOS pair data
+  - `maxKernPairs` (65535), `maxGposPairs` (65535), `maxGposMatrixCells` (65535), `maxGposFeatureLookupRefs` (65535) — kern and GPOS pair/feature data
   - `maxCoverageGlyphs` (65535), `maxClassDefEntries` (65535) — GPOS Coverage/ClassDef expansion
-  - `maxLigaRules` (10000), `maxLigatureComponentCount` (16) — GSUB ligature table size
-  - `maxCffSubrDepth` (10), `maxCffStackDepth` (513) — CFF Type 2 subroutine nesting and operand stack
-  - `maxInputTextLength` (4096 UTF-16 code units) — throws `ArgumentError` before any parsing on oversized input
+  - `maxLigaRules` (10000), `maxLigatureComponentCount` (16), `maxLigatureEvalOps` (1000000) — GSUB ligature table size and per-call evaluation budget
+  - `maxCoverageRangeRecords` (20000), `maxGsubCoverageScanSteps` (1000000), `maxGsubSubtablesPerLookup` (64), `maxGsubFeatureLookupRefs` (65535) — GSUB coverage-scan and lookup/feature-reference budgets
+  - `maxCffSubrDepth` (10), `maxCffTotalSubrCalls` (10000), `maxCffStackDepth` (513), `maxCffStemCount` (96), `maxCffOutputCommands` (32768) — CFF Type 2 subroutine nesting/fanout, operand stack, and output size
+  - `maxInputTextLength` (4096 UTF-16 code units), `maxFontSize` (1e6) — public API argument validation; both throw `ArgumentError` before any parsing or glyph-resolution work begins
 - **Composite glyph cycle detection** — `Font` detects circular component references during composite glyph resolution and throws `FontParseException`; previously a crafted font could cause infinite recursion
 - **cmap format 4 DoS guard** — `segCountX2` validated to be even; `length` checked against the minimum size for the four segment arrays before any read; cumulative iteration count bounded by `maxCmapIterations`
 - **cmap format 12 DoS guard** — group count bounded by `maxCmapGroups` before allocation; cumulative code-point span bounded by `maxCmapFormat12Span` (prevents CPU exhaustion from overlapping groups); total character map entries bounded by `maxGlyphs`
@@ -84,7 +86,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **CFF FDSelect Format 3 sentinel** — range boundaries are validated for strict monotonic order; a non-monotonic sentinel triggers `FontParseException`
 - **CFF charstring interpreter** — multi-byte number encodings (byte 28, byte 255, bytes 247–254) checked for sufficient remaining bytes; byte position verified to advance each iteration (stalled iteration → `FontParseException`); subroutine call depth capped at `maxCffSubrDepth`; operand stack depth capped at `maxCffStackDepth`
 - **GPOS Non-Fatal boundary** — all GPOS parse errors are caught and swallowed; GPOS kerning is silently disabled on malformed data rather than aborting font load
-- **GSUB Non-Fatal boundary** — GSUB parse failures disable ligatures without propagating to the caller; only `FontParseException` and `RangeError` are caught (other exceptions propagate)
+- **GSUB Non-Fatal boundary** — GSUB parse failures disable ligatures without propagating to the caller; `FontParseException`, `RangeError`, and `ArgumentError` are all caught (mirrors the GPOS Non-Fatal boundary)
 - **kern table bounds** — at least 4 bytes required before reading the table header; each subtable requires at least 6 bytes; subtables with `length < 6` are rejected; cumulative pair count bounded by `maxKernPairs`
 - **loca offset validation** — every offset is checked to fall within the `glyf` table's byte range; descending offsets (negative glyph size) are rejected
 - **glyf SimpleGlyph flag consistency** — flag array length and on-curve point consistency validated during outline parsing
