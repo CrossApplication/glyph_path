@@ -146,6 +146,12 @@ List<GsubLookup> _parseLookupList(
   // ligSetCount × rangeCount, since neither factor alone is bounded tightly
   // enough to prevent a multi-billion-comparison crafted font.
   final List<int> coverageScanSteps = <int>[0];
+  // Cumulative LigatureSet visits across every subtable of every `liga`
+  // lookup. Bounds ligaIndices.length × subtableCount × ligSetCount, which
+  // stays unbounded even when coverageScanSteps and totalRules are both
+  // capped: a Coverage Format 1 (or sparse Format 2) table makes each visit
+  // O(1), and a rule-less LigatureSet (ligCount=0) never reaches totalRules.
+  int totalLigSetVisits = 0;
 
   for (final int idx in ligaIndices) {
     if (idx >= lookupCount) continue;
@@ -175,6 +181,13 @@ List<GsubLookup> _parseLookupList(
       final int ligSetCount = reader.readUint16At(subtableOffset + 4);
 
       for (int ls = 0; ls < ligSetCount; ls++) {
+        totalLigSetVisits++;
+        if (totalLigSetVisits > ResourceLimits.maxGsubLigSetVisits) {
+          throw FontParseException(
+            'GSUB LigatureSet visit count exceeds maxGsubLigSetVisits limit '
+            '(${ResourceLimits.maxGsubLigSetVisits})',
+          );
+        }
         final int ligSetRelOffset = reader.readUint16At(
           subtableOffset + 6 + ls * 2,
         );

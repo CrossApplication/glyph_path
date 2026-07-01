@@ -17,11 +17,13 @@ class HmtxTable {
 
   /// Returns the advance width for [glyphId].
   ///
-  /// If [glyphId] is out of range (>= [advanceWidths].length), returns
-  /// `advanceWidths[0]` — the `.notdef` (glyph 0) advance width — matching
-  /// the OpenType convention for unresolvable glyph IDs.
+  /// If [glyphId] is out of range (negative, or >= [advanceWidths].length),
+  /// returns `advanceWidths[0]` — the `.notdef` (glyph 0) advance width —
+  /// matching the OpenType convention for unresolvable glyph IDs.
   int advanceWidthForGlyph(int glyphId) {
-    if (glyphId < advanceWidths.length) return advanceWidths[glyphId];
+    if (glyphId >= 0 && glyphId < advanceWidths.length) {
+      return advanceWidths[glyphId];
+    }
     return advanceWidths[0];
   }
 }

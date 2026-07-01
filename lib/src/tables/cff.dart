@@ -341,6 +341,12 @@ List<int> _parseFdSelect(
 
   if (format == 0) {
     // One byte per glyph, directly giving the FD index.
+    if (reader.length - reader.position < glyphCount) {
+      throw FontParseException(
+        'FDSelect format 0: need $glyphCount bytes for glyphCount, '
+        'have ${reader.length - reader.position}.',
+      );
+    }
     return List<int>.generate(glyphCount, (_) => reader.readUint8());
   } else if (format == 3) {
     // Ranges: nRanges × (first:uint16, fd:uint8), followed by sentinel uint16.

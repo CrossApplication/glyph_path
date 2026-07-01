@@ -188,6 +188,24 @@ void main() {
     });
   });
 
+  group('CFF FDSelect format 0 bounds validation', () {
+    test('fewer than glyphCount bytes remaining throws FontParseException '
+        'instead of a raw RangeError', () {
+      // _fdSelectBase declares glyphCount=3 (CharStrings INDEX count=3).
+      // Appending only the format byte (0x00) with no per-glyph FD data
+      // leaves 0 bytes available for the 3 required reads, so the buffer
+      // runs out inside _parseFdSelect itself — before FDArray is ever
+      // reached. Every other Fatal-table CFF bounds violation raises
+      // FontParseException directly at the point of failure; this format 0
+      // path must do the same instead of leaking a raw RangeError.
+      final Uint8List bytes = Uint8List.fromList(<int>[..._fdSelectBase, 0]);
+      expect(
+        () => parseCff(BinaryReader(bytes)),
+        throwsA(isA<FontParseException>()),
+      );
+    });
+  });
+
   group('CFF FDSelect format 3 sentinel validation', () {
     test('throws FontParseException when range.first > sentinel', () {
       // range0=(0,fd=0), range1=(4,fd=0) — first=4 > sentinel=3

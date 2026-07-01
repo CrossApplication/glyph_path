@@ -219,6 +219,25 @@ abstract final class ResourceLimits {
   /// [FontParseException], which the GSUB Non-Fatal boundary then swallows.
   static const int maxGsubCoverageScanSteps = 1000000;
 
+  /// Maximum cumulative LigatureSet visits allowed while walking Lookup Type 4
+  /// subtables across a single GSUB `_parseLookupList` call.
+  ///
+  /// `_parseLookupList` visits every LigatureSet in every subtable of every
+  /// `liga` lookup: the total visit count is the product of the number of
+  /// distinct `liga` lookup indices (bounded separately by
+  /// [maxGsubFeatureLookupRefs]), `subtableCount` per lookup (bounded by
+  /// [maxGsubSubtablesPerLookup]), and `ligSetCount` per subtable (a uint16
+  /// field, max 65535). Each factor alone is bounded, but their product is
+  /// not: a crafted font can reuse the same physical subtable and LigatureSet
+  /// bytes across every offset entry, so a binary of a few tens of kilobytes
+  /// can declare hundreds of billions of LigatureSet visits. This is
+  /// independent of [maxGsubCoverageScanSteps], which only bounds the cost of
+  /// the Coverage Format 2 scan *inside* each visit — a Coverage Format 1
+  /// table (or a Format 2 table with few ranges) makes each visit itself O(1)
+  /// while leaving the visit count unbounded. Exceeding this limit throws
+  /// [FontParseException] (Non-Fatal: ligatures are silently disabled).
+  static const int maxGsubLigSetVisits = 1000000;
+
   /// Maximum cumulative lookup-index references accumulated while scanning
   /// `liga` features in the GSUB FeatureList.
   ///

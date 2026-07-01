@@ -173,6 +173,40 @@ void main() {
       expect(result, isEmpty);
     });
 
+    test('Apple-format header (version 0x00010000) returns empty map instead '
+        'of misreading nTables from the wrong bytes', () {
+      // Apple's kern table version is a Fixed 0x00010000 (4 bytes), followed
+      // by a uint32 nTables — a completely different layout from the
+      // Microsoft/OpenType uint16+uint16 header this parser implements.
+      // Bytes: 00 01 00 00 (version) | 00 00 00 03 (nTables=3, Apple layout)
+      // followed by garbage that looks nothing like a valid Microsoft
+      // subtable header, to prove the parser never attempts to read it as
+      // one.
+      final Uint8List bytes = Uint8List.fromList(<int>[
+        0x00, 0x01, 0x00, 0x00, // Apple version = 0x00010000
+        0x00, 0x00, 0x00, 0x03, // Apple nTables = 3
+        0xFF, 0xFF, 0xFF, 0xFF, // garbage that would corrupt MS-format parsing
+      ]);
+      final Map<int, int> result = parseKern(BinaryReader(bytes));
+      expect(result, isEmpty);
+    });
+
+    test(
+      'Apple-format header shorter than a full nTables field does not throw',
+      () {
+        // Only the 4-byte version field is present; detecting the Apple
+        // version must short-circuit before any attempt to read past it.
+        final Uint8List bytes = Uint8List.fromList(<int>[
+          0x00,
+          0x01,
+          0x00,
+          0x00,
+        ]);
+        expect(() => parseKern(BinaryReader(bytes)), returnsNormally);
+        expect(parseKern(BinaryReader(bytes)), isEmpty);
+      },
+    );
+
     test('unknown subtable format is skipped without throwing', () {
       final Uint8List bytes = _buildKernTableWithFormat(
         2,

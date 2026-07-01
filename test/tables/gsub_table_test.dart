@@ -605,6 +605,31 @@ void main() {
       );
     });
 
+    test('subtableCount × ligSetCount exceeding maxGsubLigSetVisits throws '
+        'FontParseException (independent of coverage cost)', () {
+      // 64 subtables (the maxGsubSubtablesPerLookup cap) all sharing the same
+      // physical Ligature Substitution subtable data. Coverage is Format 1
+      // with glyphCount=0, so _glyphAtCoverageIndex returns -1 in O(1) for
+      // every `ls` without ever touching totalRules or coverageScanSteps —
+      // isolating the LigatureSet-visit count itself as the only cost driver.
+      // ligSetCount=15626 per subtable × 64 subtables = 1,000,064 total
+      // LigatureSet visits > maxGsubLigSetVisits (1,000,000). All 15626
+      // ligSetOffsets point at one shared dummy LigSet (ligCount=0), so the
+      // binary stays ~31 KB regardless of the declared ligSetCount — without
+      // a cumulative guard here, a small font can force hundreds of billions
+      // of LigatureSet visits by also scaling up the number of distinct
+      // `liga` lookup indices (bounded separately by
+      // maxGsubFeatureLookupRefs).
+      final Uint8List bytes = _buildGsubTableWithSharedLigSetBomb(
+        subtableCount: ResourceLimits.maxGsubSubtablesPerLookup,
+        ligSetCount: 15626,
+      );
+      expect(
+        () => parseGsub(BinaryReader(bytes)),
+        throwsA(isA<FontParseException>()),
+      );
+    });
+
     test(
       'Format 1 coverage: out-of-bounds targetIndex returns -1 and skips set',
       () {
@@ -744,6 +769,117 @@ void main() {
       },
     );
   });
+}
+
+/// Builds a GSUB table with [subtableCount] identical subtable offsets in a
+/// single Lookup, each pointing at ONE shared Ligature Substitution Format 1
+/// subtable with [ligSetCount] LigatureSet offsets, all pointing at ONE
+/// shared dummy LigatureSet (ligCount=0). Coverage is Format 1 with
+/// glyphCount=0, so every `_glyphAtCoverageIndex` call is O(1) and returns -1
+/// without scanning anything.
+///
+/// Because every offset within a repeated array can point at the same
+/// physical bytes, the resulting binary is small regardless of how large
+/// [subtableCount] × [ligSetCount] is — only the declared counts drive the
+/// parser's iteration cost.
+Uint8List _buildGsubTableWithSharedLigSetBomb({
+  required int subtableCount,
+  required int ligSetCount,
+}) {
+  const int headerSize = 10;
+  const int scriptListSize = 2;
+  const int featureListSize = 8;
+  const int featureTableSize = 6;
+  const int lookupListSize = 4;
+  final int lookupTableSize = 6 + subtableCount * 2;
+
+  const int scriptListOffset = headerSize;
+  const int featureListOffset = scriptListOffset + scriptListSize;
+  const int featureTableOffset = featureListOffset + featureListSize;
+  const int lookupListOffset = featureTableOffset + featureTableSize;
+  const int lookupTableOffset = lookupListOffset + lookupListSize;
+  final int subtableOffset = lookupTableOffset + lookupTableSize;
+
+  // Shared subtable layout (relative to subtableOffset):
+  //   header: substFormat(2) + coverageOffset(2) + ligSetCount(2) = 6
+  //   + ligSetOffsets: ligSetCount * 2 (all identical values)
+  //   + Coverage Format 1: format(2) + glyphCount(2) = 4 (glyphCount=0)
+  //   + shared dummy LigSet: ligCount(2) = 2
+  const int subtableHeaderSize = 6;
+  final int ligSetOffsetsSize = ligSetCount * 2;
+  final int coverageOffsetInSubtable = subtableHeaderSize + ligSetOffsetsSize;
+  const int coverageSize = 4;
+  final int dummyLigSetOffsetInSubtable =
+      coverageOffsetInSubtable + coverageSize;
+  final int subtableSize = dummyLigSetOffsetInSubtable + 2;
+  final int totalSize = subtableOffset + subtableSize;
+
+  final Uint8List bytes = Uint8List(totalSize);
+  final ByteData v = ByteData.sublistView(bytes);
+
+  v.setUint16(0, 1, Endian.big); // majorVersion
+  v.setUint16(2, 0, Endian.big); // minorVersion
+  v.setUint16(4, scriptListOffset, Endian.big);
+  v.setUint16(6, featureListOffset, Endian.big);
+  v.setUint16(8, lookupListOffset, Endian.big);
+
+  v.setUint16(scriptListOffset, 0, Endian.big); // ScriptList: 0 scripts
+
+  v.setUint16(featureListOffset, 1, Endian.big); // featureCount = 1
+  bytes[featureListOffset + 2] = 0x6c; // 'l'
+  bytes[featureListOffset + 3] = 0x69; // 'i'
+  bytes[featureListOffset + 4] = 0x67; // 'g'
+  bytes[featureListOffset + 5] = 0x61; // 'a'
+  v.setUint16(
+    featureListOffset + 6,
+    featureTableOffset - featureListOffset,
+    Endian.big,
+  );
+
+  v.setUint16(featureTableOffset, 0, Endian.big); // featureParams
+  v.setUint16(featureTableOffset + 2, 1, Endian.big); // lookupIndexCount
+  v.setUint16(featureTableOffset + 4, 0, Endian.big); // lookupIndex = 0
+
+  v.setUint16(lookupListOffset, 1, Endian.big); // lookupCount
+  v.setUint16(
+    lookupListOffset + 2,
+    lookupTableOffset - lookupListOffset,
+    Endian.big,
+  );
+
+  v.setUint16(lookupTableOffset, 4, Endian.big); // lookupType = 4
+  v.setUint16(lookupTableOffset + 2, 0, Endian.big); // lookupFlag
+  v.setUint16(lookupTableOffset + 4, subtableCount, Endian.big);
+  final int sharedSubtableRelOffset = subtableOffset - lookupTableOffset;
+  for (int s = 0; s < subtableCount; s++) {
+    v.setUint16(
+      lookupTableOffset + 6 + s * 2,
+      sharedSubtableRelOffset,
+      Endian.big,
+    );
+  }
+
+  // Shared subtable header
+  v.setUint16(subtableOffset, 1, Endian.big); // substFormat
+  v.setUint16(subtableOffset + 2, coverageOffsetInSubtable, Endian.big);
+  v.setUint16(subtableOffset + 4, ligSetCount, Endian.big);
+  for (int i = 0; i < ligSetCount; i++) {
+    v.setUint16(
+      subtableOffset + subtableHeaderSize + i * 2,
+      dummyLigSetOffsetInSubtable,
+      Endian.big,
+    );
+  }
+
+  // Coverage Format 1, glyphCount = 0 (every lookup returns -1 immediately)
+  final int covPos = subtableOffset + coverageOffsetInSubtable;
+  v.setUint16(covPos, 1, Endian.big); // format = 1
+  v.setUint16(covPos + 2, 0, Endian.big); // glyphCount = 0
+
+  // Shared dummy LigatureSet: ligCount = 0 (never reached; -1 skips it)
+  v.setUint16(subtableOffset + dummyLigSetOffsetInSubtable, 0, Endian.big);
+
+  return bytes;
 }
 
 /// Builds a GSUB Ligature Substitution table with a Format 2 Coverage subtable.

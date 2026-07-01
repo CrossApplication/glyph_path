@@ -20,6 +20,19 @@ Map<int, int> parseKern(BinaryReader reader) {
       offset: reader.position,
     );
   }
+
+  // Apple's kern table version is a Fixed 0x00010000 (4 bytes) followed by a
+  // uint32 nTables, entirely unlike the Microsoft/OpenType uint16 version +
+  // uint16 nTables header this parser implements. Because the low 16 bits of
+  // the Apple version field are always zero, reading it as the Microsoft
+  // header happens to yield nTables=0 (and thus an empty result) today — but
+  // that safety is incidental, not intentional. Detect it explicitly so the
+  // "no kerning" outcome for Apple-format fonts does not depend on that
+  // coincidence surviving future changes to this function.
+  if (reader.readUint32At(reader.position) == 0x00010000) {
+    return result;
+  }
+
   reader.readUint16(); // version
   final int nTables = reader.readUint16();
 

@@ -30,6 +30,14 @@ void main() {
     test('large out-of-range glyph ID returns advanceWidths[0]', () {
       expect(hmtx.advanceWidthForGlyph(9999), equals(100));
     });
+
+    test('negative glyph ID returns advanceWidths[0] instead of throwing', () {
+      // glyphId < 0 satisfies `glyphId < advanceWidths.length`, so without an
+      // explicit guard this indexes advanceWidths with a negative position
+      // (e.g. advanceWidths[-1]) and throws RangeError instead of falling
+      // back to the .notdef width like every other out-of-range glyphId.
+      expect(hmtx.advanceWidthForGlyph(-1), equals(100));
+    });
   });
 
   group('parseHmtx numberOfHMetrics bounds', () {
