@@ -285,6 +285,15 @@ CffFont _parseCidFont({
       _checkDictStackDepth(stack, 'FD');
       stack.add(v);
       i += 5;
+    } else if (b == 30) {
+      // Real number — skip until terminator nibble 0xF
+      i++;
+      while (i < data.length) {
+        final int byte = data[i++];
+        if ((byte & 0x0F) == 0x0F || (byte >> 4) == 0x0F) break;
+      }
+      _checkDictStackDepth(stack, 'FD');
+      stack.add(0.0); // We don't need real values for path generation
     } else if (b >= 32 && b <= 246) {
       _checkDictStackDepth(stack, 'FD');
       stack.add(b - 139);
@@ -402,6 +411,12 @@ List<List<int>> _readIndexEntries(BinaryReader reader) {
       throw FontParseException(
         'CFF INDEX offset[$i] is ${offsets[i]} '
         '(must be >= 1; CFF offsets are 1-based)',
+      );
+    }
+    if (i > 0 && offsets[i] < offsets[i - 1]) {
+      throw FontParseException(
+        'CFF INDEX offset[$i] (${offsets[i]}) is less than offset[${i - 1}] '
+        '(${offsets[i - 1]}); INDEX offsets must be non-decreasing.',
       );
     }
   }

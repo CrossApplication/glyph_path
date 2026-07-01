@@ -40,6 +40,20 @@ void main() {
       },
     );
 
+    test('throws FontParseException when endPtsOfContours is not '
+        'monotonically increasing', () {
+      // numberOfContours = 2, endPtsOfContours = [150, 5] (decreasing).
+      // A well-formed font always has strictly increasing end points since
+      // each contour must contain at least one point.
+      final Uint8List bytes = Uint8List(14);
+      final ByteData bd = ByteData.sublistView(bytes);
+      bd.setInt16(0, 2, Endian.big); // numberOfContours = 2
+      bd.setUint16(10, 150, Endian.big); // endPtsOfContours[0] = 150
+      bd.setUint16(12, 5, Endian.big); // endPtsOfContours[1] = 5
+      final BinaryReader reader = BinaryReader(bytes);
+      expect(() => parseGlyph(reader), throwsA(isA<FontParseException>()));
+    });
+
     test(
       'throws FontParseException when numPoints exceeds maxPointsPerGlyph',
       () {

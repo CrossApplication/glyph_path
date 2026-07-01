@@ -245,5 +245,20 @@ void main() {
     test('measureText accepts text at exactly maxInputTextLength', () {
       expect(() => font.measureText(atLimit, fontSize: 16.0), returnsNormally);
     });
+
+    test('resolveGlyphIdsForLayout throws ArgumentError when text '
+        'exceeds maxInputTextLength', () {
+      expect(
+        () => font.resolveGlyphIdsForLayout(overLimit),
+        throwsA(isA<ArgumentError>()),
+      );
+    });
+
+    test(
+      'resolveGlyphIdsForLayout accepts text at exactly maxInputTextLength',
+      () {
+        expect(() => font.resolveGlyphIdsForLayout(atLimit), returnsNormally);
+      },
+    );
   });
 }

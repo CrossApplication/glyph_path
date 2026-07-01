@@ -51,51 +51,6 @@ class GsubTable {
 }
 
 // ---------------------------------------------------------------------------
-// Coverage table helpers
-// ---------------------------------------------------------------------------
-
-/// Returns the coverage index of [glyphId] in the coverage subtable at
-/// [coverageOffset] within [reader]'s buffer, or -1 if not covered.
-int lookupCoverage(BinaryReader reader, int coverageOffset, int glyphId) {
-  final int format = reader.readUint16At(coverageOffset);
-  if (format == 1) {
-    return _lookupCoverageFormat1(reader, coverageOffset, glyphId);
-  } else if (format == 2) {
-    return _lookupCoverageFormat2(reader, coverageOffset, glyphId);
-  }
-  return -1;
-}
-
-int _lookupCoverageFormat1(BinaryReader reader, int baseOffset, int glyphId) {
-  final int count = reader.readUint16At(baseOffset + 2);
-  for (int i = 0; i < count; i++) {
-    final int id = reader.readUint16At(baseOffset + 4 + i * 2);
-    if (id == glyphId) return i;
-  }
-  return -1;
-}
-
-int _lookupCoverageFormat2(BinaryReader reader, int baseOffset, int glyphId) {
-  final int rangeCount = reader.readUint16At(baseOffset + 2);
-  if (rangeCount > ResourceLimits.maxCoverageRangeRecords) {
-    throw FontParseException(
-      'GSUB Coverage Format 2 range count ($rangeCount) exceeds limit '
-      '(${ResourceLimits.maxCoverageRangeRecords})',
-    );
-  }
-  for (int i = 0; i < rangeCount; i++) {
-    final int entryOffset = baseOffset + 4 + i * 6;
-    final int startGlyph = reader.readUint16At(entryOffset);
-    final int endGlyph = reader.readUint16At(entryOffset + 2);
-    final int startCoverageIndex = reader.readUint16At(entryOffset + 4);
-    if (glyphId >= startGlyph && glyphId <= endGlyph) {
-      return startCoverageIndex + (glyphId - startGlyph);
-    }
-  }
-  return -1;
-}
-
-// ---------------------------------------------------------------------------
 // GSUB table parser
 // ---------------------------------------------------------------------------
 

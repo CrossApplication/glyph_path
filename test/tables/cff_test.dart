@@ -328,6 +328,32 @@ void main() {
         );
       },
     );
+
+    test('real number (byte 30) in FD DICT does not corrupt the '
+        'Private DICT size/offset operands', () {
+      // FD DICT (7 bytes): a real number [30, 29, 0x00, 0xFF] (terminated by
+      // the 0xFF low nibble) followed by push(4) push(56) key=18 (Private).
+      // Without byte-30 handling, byte 29 inside the real number is
+      // misread as a longint opcode that consumes the next 4 bytes,
+      // leaving only 1 operand on the stack when the real `Private`
+      // operator (18) is reached — so size/offset silently default to
+      // (0, 0) instead of (4, 56).
+      final Uint8List bytes = Uint8List.fromList(<int>[
+        ..._fdSelectBase, // 33 bytes
+        ..._fdSelectValid, // 11 bytes → FDArray lands at offset 44
+        // FDArray INDEX: count=1, offSize=1, offsets=[1,8], 7-byte FD DICT
+        0, 1, 1, 1, 8,
+        // FD DICT (7 bytes) at offset 49
+        30, 29, 0x00, 0xFF, 143, 195, 18,
+        // Private DICT (4 bytes) at absolute offset 56:
+        //   defaultWidthX=77 (216-139), key 20
+        //   nominalWidthX=88 (227-139), key 21
+        216, 20, 227, 21,
+      ]);
+      final CffFont cff = parseCff(BinaryReader(bytes));
+      expect(cff.defaultWidthXForGlyph(0), equals(77));
+      expect(cff.nominalWidthXForGlyph(0), equals(88));
+    });
   });
 
   group('CFF INDEX 1-based offset validation', () {

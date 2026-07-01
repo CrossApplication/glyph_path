@@ -240,21 +240,18 @@ Uint8List _buildGposWithEvilClassDef() {
 
 void main() {
   group('Security: cmap format 12 entry count limit', () {
-    test(
-      '[Red→Green] throws FontParseException when map entries exceed maxGlyphs',
-      () {
-        // endCharCode = 0x20000 (131072) → 131073 entries, far above maxGlyphs (65535).
-        final Uint8List sub = _buildFormat12Subtable(0, 0x20000);
-        final BinaryReader r = BinaryReader(sub);
-        expect(
-          () => parseCmapFormat12(r),
-          throwsA(isA<FontParseException>()),
-          reason:
-              'parseCmapFormat12 must reject a range that would create more '
-              'than ResourceLimits.maxGlyphs (${ResourceLimits.maxGlyphs}) entries',
-        );
-      },
-    );
+    test('throws FontParseException when map entries exceed maxGlyphs', () {
+      // endCharCode = 0x20000 (131072) → 131073 entries, far above maxGlyphs (65535).
+      final Uint8List sub = _buildFormat12Subtable(0, 0x20000);
+      final BinaryReader r = BinaryReader(sub);
+      expect(
+        () => parseCmapFormat12(r),
+        throwsA(isA<FontParseException>()),
+        reason:
+            'parseCmapFormat12 must reject a range that would create more '
+            'than ResourceLimits.maxGlyphs (${ResourceLimits.maxGlyphs}) entries',
+      );
+    });
 
     test('normal range parses successfully', () {
       // A modest range of 100 code points should parse without error.
@@ -267,42 +264,33 @@ void main() {
   });
 
   group('Security: CFF charstring bounds', () {
-    test(
-      '[Red→Green] truncated shortint (byte 28) throws FontParseException',
-      () {
-        // Byte 28 signals a 3-byte shortint encoding. With only 1 byte, the
-        // interpreter reads cs[1] and cs[2] out of bounds.
-        expect(
-          () => interpretCharstring(<int>[28], 1.0, 0.0),
-          throwsA(isA<FontParseException>()),
-          reason:
-              'Truncated shortint charstring must throw FontParseException, '
-              'not RangeError',
-        );
-      },
-    );
+    test('truncated shortint (byte 28) throws FontParseException', () {
+      // Byte 28 signals a 3-byte shortint encoding. With only 1 byte, the
+      // interpreter reads cs[1] and cs[2] out of bounds.
+      expect(
+        () => interpretCharstring(<int>[28], 1.0, 0.0),
+        throwsA(isA<FontParseException>()),
+        reason:
+            'Truncated shortint charstring must throw FontParseException, '
+            'not RangeError',
+      );
+    });
 
-    test(
-      '[Red→Green] truncated 2-byte number (byte 247) throws FontParseException',
-      () {
-        // Bytes 247-250 encode 2-byte numbers. With only 1 byte, cs[i+1] is OOB.
-        expect(
-          () => interpretCharstring(<int>[247], 1.0, 0.0),
-          throwsA(isA<FontParseException>()),
-        );
-      },
-    );
+    test('truncated 2-byte number (byte 247) throws FontParseException', () {
+      // Bytes 247-250 encode 2-byte numbers. With only 1 byte, cs[i+1] is OOB.
+      expect(
+        () => interpretCharstring(<int>[247], 1.0, 0.0),
+        throwsA(isA<FontParseException>()),
+      );
+    });
 
-    test(
-      '[Red→Green] truncated fixed-point (byte 255) throws FontParseException',
-      () {
-        // Byte 255 encodes a 5-byte 16.16 fixed-point. With only 1 byte, OOB.
-        expect(
-          () => interpretCharstring(<int>[255], 1.0, 0.0),
-          throwsA(isA<FontParseException>()),
-        );
-      },
-    );
+    test('truncated fixed-point (byte 255) throws FontParseException', () {
+      // Byte 255 encodes a 5-byte 16.16 fixed-point. With only 1 byte, OOB.
+      expect(
+        () => interpretCharstring(<int>[255], 1.0, 0.0),
+        throwsA(isA<FontParseException>()),
+      );
+    });
 
     test('valid endchar-only charstring parses without error', () {
       // Byte 0x0E is endchar. Should parse cleanly.
@@ -354,7 +342,7 @@ void main() {
 
   group('Security: CFF subroutine recursion depth limit', () {
     test(
-      '[Red→Green] infinite self-referencing local subroutine throws FontParseException',
+      'infinite self-referencing local subroutine throws FontParseException',
       () {
         // Byte 32 pushes -107 (= 0 - bias, where bias=107 for 1 subroutine).
         // Opcode 10 is callsubr. Together [32, 10] forms a self-calling charstring.
@@ -393,7 +381,7 @@ void main() {
 
   group('Security: CFF charstring stack depth limit', () {
     test(
-      '[Red→Green] pushing more than maxCffStackDepth values throws FontParseException',
+      'pushing more than maxCffStackDepth values throws FontParseException',
       () {
         // Byte 32 pushes value -107. Repeating it (maxCffStackDepth + 1) times
         // exceeds ResourceLimits.maxCffStackDepth (513).
@@ -463,7 +451,7 @@ void main() {
 
   group('Security: GPOS ClassDef Format 2 expansion limit', () {
     test(
-      '[Red→Green] ClassDef with range covering 65536 glyphs throws FontParseException',
+      'ClassDef with range covering 65536 glyphs throws FontParseException',
       () {
         final Uint8List gposBytes = _buildGposWithEvilClassDef();
         expect(

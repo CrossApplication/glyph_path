@@ -231,6 +231,10 @@ abstract class Font {
         // Best-effort: malformed GSUB silently disables ligatures (mirrors kern pattern).
       } on RangeError catch (_) {
         // Best-effort: out-of-bounds read in truncated GSUB silently disables ligatures.
+      } on ArgumentError catch (_) {
+        // Best-effort: mirrors the GPOS catch clause above. No current path inside
+        // gsub_table.dart throws ArgumentError, but this keeps the Non-Fatal
+        // boundary symmetric if one is introduced later.
       }
     }
 
@@ -553,6 +557,13 @@ abstract class Font {
     String text, {
     bool ligatures = true,
   }) {
+    if (text.length > ResourceLimits.maxInputTextLength) {
+      throw ArgumentError.value(
+        text.length,
+        'text',
+        'must not exceed ${ResourceLimits.maxInputTextLength} UTF-16 code units',
+      );
+    }
     return _resolveGlyphIdsWithSource(text, ligatures: ligatures);
   }
 

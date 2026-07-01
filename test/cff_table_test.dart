@@ -687,4 +687,36 @@ void main() {
       );
     });
   });
+
+  group('parseCff – INDEX offset monotonicity', () {
+    // Header(4) + Name INDEX (count=0, 2 bytes) + Top DICT INDEX
+    // (count=2, offSize=1, offsets=[1,5,3] — non-monotonic since 3 < 5).
+    // A well-formed CFF INDEX always has non-decreasing offsets; offsets[i+1]
+    // < offsets[i] implies a negative-length entry.
+    Uint8List buildCffWithNonMonotonicTopDictOffsets() {
+      return Uint8List.fromList(<int>[
+        // Header
+        0x01, 0x00, 0x04, 0x01,
+        // Name INDEX (count=0)
+        0x00, 0x00,
+        // Top DICT INDEX (count=2, offSize=1, offsets=[1,5,3])
+        0x00, 0x02, 0x01, 0x01, 0x05, 0x03,
+        // filler data (never validly consumed; offsets above are non-monotonic)
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+      ]);
+    }
+
+    test('throws FontParseException when INDEX offsets are not '
+        'monotonically non-decreasing', () {
+      final Uint8List bytes = buildCffWithNonMonotonicTopDictOffsets();
+      expect(
+        () => parseCff(BinaryReader(bytes)),
+        throwsA(isA<FontParseException>()),
+      );
+    });
+
+    test('monotonic offsets in a valid CFF parse without error', () {
+      expect(() => parseCff(BinaryReader(buildMinimalCff())), returnsNormally);
+    });
+  });
 }

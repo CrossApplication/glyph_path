@@ -193,7 +193,7 @@ abstract final class ResourceLimits {
   static const int maxLigaRules = 10000;
 
   /// Maximum number of range records allowed in a single Coverage Format 2
-  /// table scan (`lookupCoverage`/`_glyphAtCoverageIndex`).
+  /// table scan (`_glyphAtCoverageIndex`).
   ///
   /// `rangeCount` is a uint16 field (max 65535), so this cap is meaningfully
   /// smaller than the field's own ceiling. Real-world Coverage tables rarely

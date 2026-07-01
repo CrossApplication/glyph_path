@@ -108,6 +108,10 @@ The cumulative `PathCommand` output per expansion level is capped at
 Simple glyph flag repeat expansion is validated before allocation: if the declared
 `repeatCount` would push the total flag count past `numPoints`, a `FontParseException`
 is raised immediately rather than after the over-expanded list is built.
+`endPtsOfContours` is validated to be strictly increasing immediately after it is
+read, before `numPoints` (derived from its last entry) is used to size the
+coordinate and flag arrays — a non-monotonic array would otherwise let the
+contour-building loop index past those arrays.
 
 **`GPOS`** — Coverage Format 2 range expansion is capped at `maxCoverageGlyphs`;
 ClassDef Format 1 and Format 2 expansion are capped at `maxClassDefEntries`; PairPos
@@ -141,7 +145,14 @@ distance); `PathCommand` output per glyph at `maxCffOutputCommands`. FDSelect Fo
 sentinel handling rejects malformed range boundaries. The Top DICT, Private DICT, and
 Font DICT operand stacks (built while parsing DICT structures, independent of the
 charstring interpreter) are also capped at `maxCffStackDepth`, and the Top DICT's escape
-opcode (byte 12) is bounds-checked before reading its second byte.
+opcode (byte 12) is bounds-checked before reading its second byte. `_readIndexEntries`
+rejects INDEX offset arrays that are not non-decreasing, rather than relying on
+`Uint8List.sublist` to reject the resulting negative-length entry with a raw
+`RangeError`. The Font DICT parser (used for CID-keyed FDArray entries) handles the
+real-number operand (byte 30) the same way the Top DICT and Private DICT parsers do —
+without it, a real number's continuation bytes could be misread as a premature
+`Private` operator or a truncated multi-byte integer, corrupting the Private DICT
+size/offset resolved for that Font DICT.
 
 ### Exception model
 

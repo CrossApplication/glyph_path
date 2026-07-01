@@ -6,40 +6,6 @@ import 'package:glyph_path/src/resource_limits.dart';
 import 'package:glyph_path/src/tables/gsub_table.dart';
 
 // ---------------------------------------------------------------------------
-// Coverage table binary builders
-// ---------------------------------------------------------------------------
-
-/// Format 1: individual glyph ID list.
-Uint8List _buildCoverageFormat1(List<int> glyphIds) {
-  final Uint8List bytes = Uint8List(4 + glyphIds.length * 2);
-  final ByteData v = ByteData.sublistView(bytes);
-  v.setUint16(0, 1, Endian.big); // format = 1
-  v.setUint16(2, glyphIds.length, Endian.big);
-  for (int i = 0; i < glyphIds.length; i++) {
-    v.setUint16(4 + i * 2, glyphIds[i], Endian.big);
-  }
-  return bytes;
-}
-
-/// Format 2: range records.
-/// Each record is (startGlyph, endGlyph, startCoverageIndex).
-Uint8List _buildCoverageFormat2(
-  List<(int start, int end, int startIdx)> ranges,
-) {
-  final Uint8List bytes = Uint8List(4 + ranges.length * 6);
-  final ByteData v = ByteData.sublistView(bytes);
-  v.setUint16(0, 2, Endian.big); // format = 2
-  v.setUint16(2, ranges.length, Endian.big);
-  for (int i = 0; i < ranges.length; i++) {
-    final int offset = 4 + i * 6;
-    v.setUint16(offset, ranges[i].$1, Endian.big);
-    v.setUint16(offset + 2, ranges[i].$2, Endian.big);
-    v.setUint16(offset + 4, ranges[i].$3, Endian.big);
-  }
-  return bytes;
-}
-
-// ---------------------------------------------------------------------------
 // GSUB binary builders
 // ---------------------------------------------------------------------------
 
@@ -255,95 +221,6 @@ Uint8List _buildGsubTable(
 }
 
 void main() {
-  // -------------------------------------------------------------------------
-  // Coverage table tests
-  // -------------------------------------------------------------------------
-  group('lookupCoverage', () {
-    group('Format 1', () {
-      test('returns correct index for glyph in list', () {
-        final Uint8List bytes = _buildCoverageFormat1(<int>[36, 42, 55]);
-        final BinaryReader reader = BinaryReader(bytes);
-        expect(lookupCoverage(reader, 0, 42), equals(1));
-      });
-
-      test('returns 0 for first glyph', () {
-        final Uint8List bytes = _buildCoverageFormat1(<int>[36, 42, 55]);
-        final BinaryReader reader = BinaryReader(bytes);
-        expect(lookupCoverage(reader, 0, 36), equals(0));
-      });
-
-      test('returns last index for last glyph', () {
-        final Uint8List bytes = _buildCoverageFormat1(<int>[36, 42, 55]);
-        final BinaryReader reader = BinaryReader(bytes);
-        expect(lookupCoverage(reader, 0, 55), equals(2));
-      });
-
-      test('returns -1 for glyph not in list', () {
-        final Uint8List bytes = _buildCoverageFormat1(<int>[36, 42, 55]);
-        final BinaryReader reader = BinaryReader(bytes);
-        expect(lookupCoverage(reader, 0, 99), equals(-1));
-      });
-    });
-
-    group('Format 2', () {
-      test('returns correct index for glyph in range', () {
-        final Uint8List bytes = _buildCoverageFormat2(<(int, int, int)>[
-          (100, 110, 0),
-        ]);
-        final BinaryReader reader = BinaryReader(bytes);
-        expect(lookupCoverage(reader, 0, 105), equals(5));
-      });
-
-      test('returns startCoverageIndex for startGlyph', () {
-        final Uint8List bytes = _buildCoverageFormat2(<(int, int, int)>[
-          (100, 110, 0),
-        ]);
-        final BinaryReader reader = BinaryReader(bytes);
-        expect(lookupCoverage(reader, 0, 100), equals(0));
-      });
-
-      test('returns correct index with non-zero startCoverageIndex', () {
-        final Uint8List bytes = _buildCoverageFormat2(<(int, int, int)>[
-          (50, 60, 10),
-        ]);
-        final BinaryReader reader = BinaryReader(bytes);
-        expect(lookupCoverage(reader, 0, 55), equals(15));
-      });
-
-      test('returns -1 for glyph not in any range', () {
-        final Uint8List bytes = _buildCoverageFormat2(<(int, int, int)>[
-          (100, 110, 0),
-        ]);
-        final BinaryReader reader = BinaryReader(bytes);
-        expect(lookupCoverage(reader, 0, 99), equals(-1));
-      });
-
-      test('handles multiple ranges', () {
-        final Uint8List bytes = _buildCoverageFormat2(<(int, int, int)>[
-          (10, 15, 0),
-          (100, 110, 6),
-        ]);
-        final BinaryReader reader = BinaryReader(bytes);
-        expect(lookupCoverage(reader, 0, 12), equals(2));
-        expect(lookupCoverage(reader, 0, 103), equals(9));
-      });
-
-      test('rangeCount exceeding maxCoverageRangeRecords throws '
-          'FontParseException (M3)', () {
-        final List<(int, int, int)> ranges = List<(int, int, int)>.generate(
-          ResourceLimits.maxCoverageRangeRecords + 1,
-          (int i) => (i * 2, i * 2, i),
-        );
-        final Uint8List bytes = _buildCoverageFormat2(ranges);
-        final BinaryReader reader = BinaryReader(bytes);
-        expect(
-          () => lookupCoverage(reader, 0, 4),
-          throwsA(isA<FontParseException>()),
-        );
-      });
-    });
-  });
-
   // -------------------------------------------------------------------------
   // GSUB table parser tests
   // -------------------------------------------------------------------------

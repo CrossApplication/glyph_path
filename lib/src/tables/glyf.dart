@@ -202,6 +202,15 @@ SimpleGlyph _parseSimpleGlyph(BinaryReader reader, int numberOfContours) {
     numberOfContours,
     (_) => reader.readUint16(),
   );
+  for (int c = 1; c < endPtsOfContours.length; c++) {
+    if (endPtsOfContours[c] <= endPtsOfContours[c - 1]) {
+      throw FontParseException(
+        'SimpleGlyph endPtsOfContours is not strictly increasing: '
+        'endPtsOfContours[$c] (${endPtsOfContours[c]}) <= '
+        'endPtsOfContours[${c - 1}] (${endPtsOfContours[c - 1]}).',
+      );
+    }
+  }
   final int numPoints = numberOfContours > 0 ? endPtsOfContours.last + 1 : 0;
 
   if (numPoints > ResourceLimits.maxPointsPerGlyph) {
