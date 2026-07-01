@@ -427,9 +427,14 @@ List<List<int>> _readIndexEntries(BinaryReader reader) {
     final int start = offsets[i] - 1;
     final int end = offsets[i + 1] - 1;
     final int absoluteStart = dataStart + start;
-    entries.add(
-      reader.bytes.sublist(absoluteStart, absoluteStart + (end - start)),
-    );
+    final int absoluteEnd = dataStart + end;
+    if (absoluteEnd > reader.bytes.length) {
+      throw FontParseException(
+        'CFF INDEX entry [$i] range $absoluteStart..$absoluteEnd exceeds '
+        'table buffer size ${reader.bytes.length}.',
+      );
+    }
+    entries.add(reader.bytes.sublist(absoluteStart, absoluteEnd));
   }
   // Advance past the data
   reader.seek(dataStart + offsets[count] - 1);
@@ -612,6 +617,12 @@ class _PrivateDict {
 }
 
 _PrivateDict _parsePrivateDict(BinaryReader reader, int start, int size) {
+  if (start < 0 || size < 0 || start + size > reader.bytes.length) {
+    throw FontParseException(
+      'CFF Private DICT range $start..${start + size} exceeds table buffer '
+      'size ${reader.bytes.length}.',
+    );
+  }
   final Uint8List data = reader.bytes.sublist(start, start + size);
 
   int defaultWidthX = 0;

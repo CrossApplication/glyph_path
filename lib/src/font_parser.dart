@@ -586,11 +586,14 @@ abstract class Font {
         'must not exceed ${ResourceLimits.maxInputTextLength} UTF-16 code units',
       );
     }
-    if (!fontSize.isFinite || fontSize <= 0.0) {
+    if (!fontSize.isFinite ||
+        fontSize <= 0.0 ||
+        fontSize > ResourceLimits.maxFontSize) {
       throw ArgumentError.value(
         fontSize,
         'fontSize',
-        'must be finite and positive',
+        'must be finite, positive, and not exceed '
+            '${ResourceLimits.maxFontSize}',
       );
     }
     final double scale = fontSize / _head.unitsPerEm.toDouble();
@@ -649,11 +652,14 @@ abstract class Font {
         'must not exceed ${ResourceLimits.maxInputTextLength} UTF-16 code units',
       );
     }
-    if (!fontSize.isFinite || fontSize <= 0.0) {
+    if (!fontSize.isFinite ||
+        fontSize <= 0.0 ||
+        fontSize > ResourceLimits.maxFontSize) {
       throw ArgumentError.value(
         fontSize,
         'fontSize',
-        'must be finite and positive',
+        'must be finite, positive, and not exceed '
+            '${ResourceLimits.maxFontSize}',
       );
     }
     return _generatePaths(
@@ -1007,6 +1013,18 @@ abstract class Font {
         final List<LigatureRule>? rules = lookup.ligatureSets[firstGlyph];
         if (rules == null) continue;
         for (final LigatureRule rule in rules) {
+          // Count every candidate rule visited, not only the component
+          // comparisons below — a rule that never reaches the inner loop
+          // (e.g. a degenerate 0-component rule, or one whose totalLength
+          // never exceeds matchLength) would otherwise cost nothing against
+          // the budget regardless of how many such rules a crafted font
+          // declares or how long the input text is.
+          if (++evalOps > ResourceLimits.maxLigatureEvalOps) {
+            throw FontParseException(
+              'GSUB ligature evaluation exceeded maxLigatureEvalOps '
+              '(${ResourceLimits.maxLigatureEvalOps}).',
+            );
+          }
           final int totalLength = 1 + rule.components.length;
           if (totalLength <= matchLength) continue;
           if (i + totalLength > glyphIds.length) continue;

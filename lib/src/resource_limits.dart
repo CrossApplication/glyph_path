@@ -172,14 +172,20 @@ abstract final class ResourceLimits {
   /// [maxCompositeOutputCommands] limit.
   static const int maxPathCommandsPerGlyph = 131072;
 
-  /// Maximum cumulative component-comparison operations allowed during GSUB
-  /// ligature evaluation for a single text string.
+  /// Maximum cumulative rule-visit and component-comparison operations
+  /// allowed during GSUB ligature evaluation for a single text string.
   ///
-  /// Counted by [Font._resolveGlyphIdsWithSource] inside the innermost
-  /// `for c` loop. Prevents CPU exhaustion from crafted GSUB tables that
-  /// combine large LigatureSet rule counts with long input strings. Exceeding
-  /// this limit throws [FontParseException] (Fatal: the full evaluation
-  /// cannot complete safely).
+  /// Counted by [Font._resolveGlyphIdsWithSource]: once per candidate
+  /// ligature rule visited (at the top of the `for rule in rules` loop) and
+  /// once more per component comparison in the innermost `for c` loop. The
+  /// per-rule count is required because a rule can be skipped before the
+  /// component loop ever runs (e.g. a degenerate 0-component rule, or one
+  /// whose length never exceeds the current match) — without it, such rules
+  /// would cost nothing against the budget no matter how many a crafted font
+  /// declares. Prevents CPU exhaustion from crafted GSUB tables that combine
+  /// large LigatureSet rule counts with long input strings. Exceeding this
+  /// limit throws [FontParseException] (Fatal: the full evaluation cannot
+  /// complete safely).
   static const int maxLigatureEvalOps = 1000000;
 
   /// Maximum total ligature rules accumulated across all LigatureSet lookups
@@ -225,6 +231,19 @@ abstract final class ResourceLimits {
   /// [FontParseException] (Non-Fatal: ligatures are silently disabled).
   static const int maxGsubFeatureLookupRefs = 65535;
 
+  /// Maximum cumulative lookup-index references accumulated while scanning
+  /// `kern` features in the GPOS FeatureList.
+  ///
+  /// Mirrors [maxGsubFeatureLookupRefs]. The `kern`-feature collection loop
+  /// in `parseGpos` iterates `featureCount` features and, for each
+  /// `kern`-tagged feature, `lookupIndexCount` lookup-index entries. Both are
+  /// independent uint16 fields (max 65535 each); a crafted font with
+  /// thousands of `kern` features sharing one FeatureTable offset can drive
+  /// hundreds of millions of reads from a buffer of a few hundred kilobytes
+  /// without this cap. Exceeding this limit throws [FontParseException]
+  /// (Non-Fatal: GPOS is swallowed by the caller, disabling GPOS kerning).
+  static const int maxGposFeatureLookupRefs = 65535;
+
   /// Maximum number of subtables allowed in a single GSUB Lookup table.
   ///
   /// Real-world fonts rarely declare more than a handful of subtables per
@@ -256,4 +275,20 @@ abstract final class ResourceLimits {
   /// Violations throw [FontParseException] inside [parseGsub], which the
   /// Non-Fatal boundary then swallows (ligatures silently disabled).
   static const int maxLigatureComponentCount = 16;
+
+  /// Maximum `fontSize` value accepted by the public text-rendering API
+  /// (`Font.generateGlyphPaths`, `Font.measureText`, `TextLayout.layout`).
+  ///
+  /// A `fontSize` value that is finite and positive can still be large enough
+  /// that `fontSize / unitsPerEm` scaling pushes glyph coordinates to literal
+  /// `Infinity` (an IEEE 754 double overflow) or into scientific notation,
+  /// corrupting SVG/PDF export syntax (PDF numeric operands do not support
+  /// exponents). `1e6` provides enormous headroom over any legitimate
+  /// rendering use case while keeping the maximum possible scaled coordinate
+  /// many orders of magnitude below both the `double` overflow threshold and
+  /// the point (~1e21) at which `double.toStringAsFixed` switches to
+  /// scientific notation. Exceeding this limit throws [ArgumentError] before
+  /// any parsing or glyph-resolution work begins (DoS/output-corruption
+  /// guard).
+  static const double maxFontSize = 1e6;
 }

@@ -66,6 +66,12 @@ Map<int, int> _parseGposInternal(BinaryReader reader, {int numGlyphs = 0}) {
   }
 
   final Set<int> kernLookupIndices = <int>{};
+  // Cumulative lookup-index references read across all `kern` features.
+  // featureCount and each feature's lookupIndexCount are independent uint16
+  // fields, so their product (not either factor alone) is the real DoS risk:
+  // sharing one FeatureTable offset across thousands of `kern` features lets
+  // a small buffer be re-read hundreds of millions of times.
+  int totalKernLookupRefs = 0;
   for (int i = 0; i < featureCount; i++) {
     if (featureTags[i] == 'kern') {
       final int featureOffset = featureListBase + featureRelOffsets[i];
@@ -74,6 +80,14 @@ Map<int, int> _parseGposInternal(BinaryReader reader, {int numGlyphs = 0}) {
       reader.readUint16(); // featureParamsOffset
       final int lookupIndexCount = reader.readUint16();
       for (int j = 0; j < lookupIndexCount; j++) {
+        totalKernLookupRefs++;
+        if (totalKernLookupRefs > ResourceLimits.maxGposFeatureLookupRefs) {
+          throw FontParseException(
+            'GPOS FeatureList kern lookup-index reference count exceeds '
+            'maxGposFeatureLookupRefs limit '
+            '(${ResourceLimits.maxGposFeatureLookupRefs})',
+          );
+        }
         kernLookupIndices.add(reader.readUint16());
       }
     }

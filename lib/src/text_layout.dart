@@ -152,6 +152,21 @@ class TextLayout {
         'must not exceed ${ResourceLimits.maxInputTextLength} UTF-16 code units',
       );
     }
+    // Validated directly (rather than relying on Font.generateGlyphPaths)
+    // because that method is never called for text made only of empty lines
+    // (e.g. '' or '\n\n'), which would otherwise let an invalid fontSize
+    // silently bypass the "finite, positive, and bounded" contract enforced
+    // everywhere else in the public API.
+    if (!fontSize.isFinite ||
+        fontSize <= 0.0 ||
+        fontSize > ResourceLimits.maxFontSize) {
+      throw ArgumentError.value(
+        fontSize,
+        'fontSize',
+        'must be finite, positive, and not exceed '
+            '${ResourceLimits.maxFontSize}',
+      );
+    }
     final double scale = fontSize / _font.unitsPerEm;
     final double lineHeight =
         (_font.ascender - _font.descender + _font.lineGap) * scale;

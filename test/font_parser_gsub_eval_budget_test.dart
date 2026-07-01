@@ -1,7 +1,8 @@
 // Tests for the cumulative evalOps budget enforced during GSUB ligature
 // evaluation.  The budget is a local counter in _resolveGlyphIdsWithSource
 // that resets at the start of each text-string evaluation and increments
-// once per component-comparison (inner `for c` loop iteration).  Exceeding
+// once per candidate rule visited (outer `for rule in rules` loop) and once
+// more per component comparison (inner `for c` loop iteration).  Exceeding
 // ResourceLimits.maxLigatureEvalOps throws FontParseException.
 import 'dart:typed_data';
 import 'package:test/test.dart';
@@ -277,11 +278,17 @@ Uint8List _buildGsubTable(Map<int, List<(List<int>, int)>> ligatureSets) {
 
 // Builds a 3-glyph font ('A' -> glyph 1) with [numRules] ligature rules
 // for firstGlyph=1, each rule having component=[0] (glyph 0, which is
-// .notdef and never appears in an 'A'-only input string).
+// .notdef and never appears in an 'A'-only input string), unless
+// [component] overrides it (e.g. an empty list for a degenerate
+// zero-component rule).
 //
 // evalOps per valid text position = numRules x 1 (each rule checks 1
-// component, then breaks because glyphIds[i+1] != 0).
-Uint8List _buildEvalBudgetFont(int numRules) {
+// component, then breaks because glyphIds[i+1] != 0) — for the default
+// 1-component case.
+Uint8List _buildEvalBudgetFont(
+  int numRules, {
+  List<int> component = const <int>[0],
+}) {
   final Uint8List tri = _simpleTriangle();
   final Uint8List glyfData = Uint8List.fromList(
     <List<int>>[tri.toList(), tri.toList()].expand((List<int> x) => x).toList(),
@@ -295,7 +302,7 @@ Uint8List _buildEvalBudgetFont(int numRules) {
 
   final List<(List<int>, int)> rules = List<(List<int>, int)>.generate(
     numRules,
-    (_) => (const <int>[0], 2),
+    (_) => (component, 2),
   );
   final Uint8List gsub = _buildGsubTable(<int, List<(List<int>, int)>>{
     1: rules,
@@ -349,6 +356,30 @@ void main() {
       expect(
         () => font.generateGlyphPaths(longText, fontSize: 10, ligatures: false),
         returnsNormally,
+      );
+    });
+
+    // Regression test: a candidate rule whose totalLength never exceeds the
+    // current matchLength (e.g. a degenerate 0-component rule, compCount=1)
+    // is skipped by the `totalLength <= matchLength` guard before the
+    // component-comparison loop ever runs. evalOps must still count this
+    // rule visit — otherwise a font with thousands of such rules bypasses
+    // maxLigatureEvalOps entirely regardless of text length, since these
+    // rules can never match and therefore never reach the counted inner
+    // loop.
+    //
+    // 245 rules x 4096 positions x 1 visit-op = 1 003 520 > maxLigatureEvalOps
+    // (1 000 000). Before the fix this scenario returned normally (0 evalOps
+    // accumulated, since the component loop never executed).
+    test('zero-component rules are counted per rule visit, not silently '
+        'exempt from the evalOps budget', () {
+      final Font font = Font.parse(
+        _buildEvalBudgetFont(245, component: const <int>[]),
+      );
+      final String longText = 'A' * 4096;
+      expect(
+        () => font.generateGlyphPaths(longText, fontSize: 10),
+        throwsA(isA<FontParseException>()),
       );
     });
   });

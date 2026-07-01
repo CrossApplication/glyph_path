@@ -50,11 +50,12 @@ the associated feature (non-fatal tables: `kern`, `GPOS`, `GSUB`):
 | `maxKernPairs` | 65535 | Cumulative across all kern subtables |
 | `maxGposPairs` | 65535 | Cumulative across all GPOS PairPos subtables |
 | `maxGposMatrixCells` | 65535 | Per GPOS PairPos Format 2 subtable |
+| `maxGposFeatureLookupRefs` | 65535 | Cumulative `kern` lookup-index references across the GPOS FeatureList |
 | `maxCoverageGlyphs` | 65535 | GPOS Coverage Format 2 expansion |
 | `maxClassDefEntries` | 65535 | GPOS ClassDef Format 2 expansion |
 | `maxLigaRules` | 10000 | Cumulative GSUB ligature rules |
 | `maxLigatureComponentCount` | 16 | Components per GSUB ligature record |
-| `maxLigatureEvalOps` | 1000000 | GSUB ligature comparison operations per text call |
+| `maxLigatureEvalOps` | 1000000 | GSUB ligature rule visits and component comparisons per text call |
 | `maxCffSubrDepth` | 10 | CFF Type 2 subroutine call nesting |
 | `maxCffStackDepth` | 513 | CFF Type 2 charstring operand stack, and CFF DICT operand stacks |
 | `maxCffStemCount` | 96 | CFF Type 2 cumulative hstem/vstem/hintmask pairs per glyph |
@@ -119,12 +120,19 @@ Format 2 matrix size (`class1Count × class2Count`) is checked against `maxGposM
 before the nested loop executes. PairPos Format 1 counts every visited pair record
 (not only those with a non-zero XAdvance) against `maxGposPairs`, so a crafted font
 whose pairs all encode a zero XAdvance still trips the cumulative cap instead of
-iterating unbounded.
+iterating unbounded. The FeatureList's `kern`-feature collection loop counts every
+lookup-index reference read (`featureCount × lookupIndexCount`, both independent
+uint16 fields) against `maxGposFeatureLookupRefs`, preventing a crafted font from
+sharing one small FeatureTable offset across thousands of `kern` features to force
+hundreds of millions of reads from a buffer of a few hundred kilobytes.
 
 **`GSUB`** — ligature `compCount` values of 0 (spec violation) or greater than
 `maxLigatureComponentCount` are rejected. Cumulative rule count is capped at `maxLigaRules`.
-During text shaping, the total number of ligature comparison operations per call is capped
-at `maxLigatureEvalOps`, preventing CPU exhaustion from fonts with large rule sets.
+During text shaping, the total number of ligature rule visits and component comparisons
+per call is capped at `maxLigatureEvalOps` — counted once per candidate rule considered
+in addition to once per component compared, so a rule that never reaches the component
+loop (e.g. a degenerate 0-component rule) cannot evade the budget — preventing CPU
+exhaustion from fonts with large rule sets.
 Lookup subtable counts are capped at `maxGsubSubtablesPerLookup`, and the cumulative
 liga lookup-index references scanned across the FeatureList are capped at
 `maxGsubFeatureLookupRefs` — both independent uint16 fields whose product would
@@ -148,7 +156,11 @@ charstring interpreter) are also capped at `maxCffStackDepth`, and the Top DICT'
 opcode (byte 12) is bounds-checked before reading its second byte. `_readIndexEntries`
 rejects INDEX offset arrays that are not non-decreasing, rather than relying on
 `Uint8List.sublist` to reject the resulting negative-length entry with a raw
-`RangeError`. The Font DICT parser (used for CID-keyed FDArray entries) handles the
+`RangeError`. `_readIndexEntries` and `_parsePrivateDict` both validate that the
+byte range they are about to read (derived from attacker-controlled DICT operands)
+fits within the table buffer before calling `Uint8List.sublist`, raising
+`FontParseException` directly instead of letting an out-of-range slice surface as a
+raw `RangeError`. The Font DICT parser (used for CID-keyed FDArray entries) handles the
 real-number operand (byte 30) the same way the Top DICT and Private DICT parsers do —
 without it, a real number's continuation bytes could be misread as a premature
 `Private` operator or a truncated multi-byte integer, corrupting the Private DICT

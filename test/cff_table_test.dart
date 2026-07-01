@@ -706,7 +706,7 @@ void main() {
       ]);
     }
 
-    test('throws FontParseException when INDEX offsets are not '
+    test('[Red→Green] throws FontParseException when INDEX offsets are not '
         'monotonically non-decreasing', () {
       final Uint8List bytes = buildCffWithNonMonotonicTopDictOffsets();
       expect(
@@ -717,6 +717,48 @@ void main() {
 
     test('monotonic offsets in a valid CFF parse without error', () {
       expect(() => parseCff(BinaryReader(buildMinimalCff())), returnsNormally);
+    });
+  });
+
+  group('parseCff – raw sublist bounds sanitization', () {
+    // _readIndexEntries validates that INDEX offsets are >= 1 and
+    // non-decreasing, but previously read entry byte ranges via
+    // `reader.bytes.sublist(...)` without checking that the resulting range
+    // fits within the buffer. A crafted or truncated font whose declared
+    // Top DICT INDEX entry length exceeds the actual remaining buffer bytes
+    // must raise FontParseException, not a raw RangeError.
+    test('[Red→Green] INDEX entry range beyond the buffer throws '
+        'FontParseException (not RangeError)', () {
+      // buildMinimalCff()'s Top DICT INDEX declares offsets=[1,12] (an
+      // 11-byte entry starting at buffer position 18). Truncating the
+      // buffer to 20 bytes leaves only 2 of those 11 bytes actually present.
+      final Uint8List truncated = buildMinimalCff().sublist(0, 20);
+      expect(
+        () => parseCff(BinaryReader(truncated)),
+        throwsA(isA<FontParseException>()),
+      );
+    });
+
+    // _parsePrivateDict likewise read `reader.bytes.sublist(start, start +
+    // size)` using the Top DICT's declared (offset, size) operands without
+    // checking that the range fits within the buffer.
+    test('[Red→Green] Private DICT declared size beyond the buffer throws '
+        'FontParseException (not RangeError)', () {
+      // _buildCffWithPrivateDictData encodes a Private DICT declared size
+      // equal to privateData.length; truncating the returned buffer after
+      // encoding leaves the declared size larger than the actual remaining
+      // bytes at the Private DICT's absolute offset.
+      final Uint8List full = _buildCffWithPrivateDictData(<int>[
+        216,
+        20,
+        227,
+        21,
+      ]);
+      final Uint8List truncated = full.sublist(0, full.length - 2);
+      expect(
+        () => parseCff(BinaryReader(truncated)),
+        throwsA(isA<FontParseException>()),
+      );
     });
   });
 }

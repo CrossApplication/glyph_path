@@ -2,6 +2,7 @@ import 'dart:typed_data';
 import 'package:test/test.dart';
 import 'package:glyph_path/src/font_parser.dart';
 import 'package:glyph_path/src/path_commands.dart';
+import 'package:glyph_path/src/resource_limits.dart';
 
 // ---------------------------------------------------------------------------
 // Font builders
@@ -1055,6 +1056,51 @@ void main() {
       );
       expect(result.glyphs, isNotEmpty);
     });
+
+    test(
+      'fontSize exceeding ResourceLimits.maxFontSize throws ArgumentError',
+      () {
+        // An extreme but technically finite/positive fontSize must still be
+        // rejected: without an upper bound, `fontSize / unitsPerEm` scaling
+        // can push glyph coordinates to literal Infinity or to scientific
+        // notation, corrupting SVG/PDF export syntax.
+        expect(
+          () => font.generateGlyphPaths(
+            'A',
+            fontSize: ResourceLimits.maxFontSize + 1,
+          ),
+          throwsA(isA<ArgumentError>()),
+        );
+      },
+    );
+
+    test(
+      'fontSize: double.maxFinite (finite but astronomically large) throws ArgumentError',
+      () {
+        expect(
+          () => font.generateGlyphPaths('A', fontSize: double.maxFinite),
+          throwsA(isA<ArgumentError>()),
+        );
+      },
+    );
+
+    test('fontSize: exactly ResourceLimits.maxFontSize returns normally', () {
+      expect(
+        () =>
+            font.generateGlyphPaths('A', fontSize: ResourceLimits.maxFontSize),
+        returnsNormally,
+      );
+    });
+
+    test(
+      'measureText: fontSize exceeding ResourceLimits.maxFontSize throws ArgumentError',
+      () {
+        expect(
+          () => font.measureText('A', fontSize: ResourceLimits.maxFontSize + 1),
+          throwsA(isA<ArgumentError>()),
+        );
+      },
+    );
 
     test(
       'generateRawGlyphPaths returns design-unit TextPathResult without throwing',

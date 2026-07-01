@@ -1545,4 +1545,56 @@ void main() {
       expect(() => engine.layout(atLimit, fontSize: 16.0), returnsNormally);
     });
   });
+
+  group('TextLayout – fontSize validation', () {
+    late TextLayout engine;
+
+    setUpAll(() {
+      final Uint8List bytes = File(
+        'test/fixtures/NotoSans-Regular.ttf',
+      ).readAsBytesSync();
+      engine = TextLayout(Font.parse(bytes));
+    });
+
+    // Regression test: Font.generateGlyphPaths validates fontSize, but
+    // TextLayout.layout() previously never called it for empty text/lines
+    // (paragraphs consisting only of empty strings never reach
+    // Font.generateGlyphPaths), silently bypassing the "fontSize must be
+    // finite and positive" contract and returning NaN/Infinite metrics.
+    test('layout throws ArgumentError for NaN fontSize with empty text', () {
+      expect(
+        () => engine.layout('', fontSize: double.nan),
+        throwsA(isA<ArgumentError>()),
+      );
+    });
+
+    test(
+      'layout throws ArgumentError for astronomically large fontSize with empty text',
+      () {
+        expect(
+          () => engine.layout('', fontSize: double.maxFinite),
+          throwsA(isA<ArgumentError>()),
+        );
+      },
+    );
+
+    test('layout throws ArgumentError for non-positive fontSize', () {
+      expect(
+        () => engine.layout('Hello', fontSize: 0.0),
+        throwsA(isA<ArgumentError>()),
+      );
+    });
+
+    test('layout throws ArgumentError when fontSize exceeds maxFontSize even '
+        'for text made only of newlines', () {
+      expect(
+        () => engine.layout('\n\n\n', fontSize: ResourceLimits.maxFontSize + 1),
+        throwsA(isA<ArgumentError>()),
+      );
+    });
+
+    test('layout accepts a normal fontSize with empty text', () {
+      expect(() => engine.layout('', fontSize: 16.0), returnsNormally);
+    });
+  });
 }

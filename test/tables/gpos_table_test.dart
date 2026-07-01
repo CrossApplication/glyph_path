@@ -2,6 +2,7 @@ import 'dart:typed_data';
 import 'package:test/test.dart';
 import 'package:glyph_path/src/binary_reader.dart';
 import 'package:glyph_path/src/font_header.dart';
+import 'package:glyph_path/src/resource_limits.dart';
 import 'package:glyph_path/src/tables/gpos.dart';
 
 // ---------------------------------------------------------------------------
@@ -921,5 +922,120 @@ void main() {
       final Map<int, int> result = parseGpos(BinaryReader(gposBytes));
       expect(result, isEmpty);
     });
+  });
+
+  group('Security: GPOS FeatureList kern lookup-index reference limit', () {
+    test('featureCount × lookupIndexCount exceeding maxGposFeatureLookupRefs '
+        'throws FontParseException', () {
+      // 300 'kern' features, all sharing one FeatureTable that declares 300
+      // lookup-index entries. Cumulative refs = 300 × 300 = 90 000 >
+      // maxGposFeatureLookupRefs (65535). All features share the same
+      // FeatureTable offset, so the binary stays small regardless of
+      // featureCount — only the iteration cost scales (mirrors the crafted
+      // font that took ~1.9s to parse for a ~157KB input before this fix).
+      const int featureCount = 300;
+      const int lookupIndexCount = 300;
+      expect(
+        featureCount * lookupIndexCount,
+        greaterThan(ResourceLimits.maxGposFeatureLookupRefs),
+      );
+      const int headerSize = 10;
+      const int scriptListOffset = headerSize;
+      const int featureListOffset = scriptListOffset + 2;
+      const int featureListSize = 2 + featureCount * 6;
+      const int featureTableOffset = featureListOffset + featureListSize;
+      const int featureTableSize = 4 + lookupIndexCount * 2;
+      const int lookupListOffset = featureTableOffset + featureTableSize;
+      const int totalSize = lookupListOffset + 2;
+
+      final Uint8List bytes = Uint8List(totalSize);
+      final ByteData v = ByteData.sublistView(bytes);
+
+      v.setUint16(0, 1, Endian.big); // majorVersion
+      v.setUint16(2, 0, Endian.big); // minorVersion
+      v.setUint16(4, scriptListOffset, Endian.big);
+      v.setUint16(6, featureListOffset, Endian.big);
+      v.setUint16(8, lookupListOffset, Endian.big);
+
+      v.setUint16(scriptListOffset, 0, Endian.big); // ScriptList: 0 scripts
+
+      v.setUint16(featureListOffset, featureCount, Endian.big);
+      for (int i = 0; i < featureCount; i++) {
+        final int recordOffset = featureListOffset + 2 + i * 6;
+        bytes[recordOffset] = 0x6b; // 'k'
+        bytes[recordOffset + 1] = 0x65; // 'e'
+        bytes[recordOffset + 2] = 0x72; // 'r'
+        bytes[recordOffset + 3] = 0x6e; // 'n'
+        v.setUint16(
+          recordOffset + 4,
+          featureTableOffset - featureListOffset,
+          Endian.big,
+        );
+      }
+
+      v.setUint16(featureTableOffset, 0, Endian.big); // featureParamsOffset
+      v.setUint16(
+        featureTableOffset + 2,
+        lookupIndexCount,
+        Endian.big,
+      ); // lookupIndexCount
+      // lookupIndex entries left as zero — only the iteration count matters.
+
+      v.setUint16(lookupListOffset, 0, Endian.big); // lookupCount = 0
+
+      expect(
+        () => parseGpos(BinaryReader(bytes)),
+        throwsA(isA<FontParseException>()),
+      );
+    });
+
+    test(
+      'featureCount × lookupIndexCount within the limit parses normally',
+      () {
+        // 10 × 10 = 100 references, far below maxGposFeatureLookupRefs.
+        const int featureCount = 10;
+        const int lookupIndexCount = 10;
+        const int headerSize = 10;
+        const int scriptListOffset = headerSize;
+        const int featureListOffset = scriptListOffset + 2;
+        const int featureListSize = 2 + featureCount * 6;
+        const int featureTableOffset = featureListOffset + featureListSize;
+        const int featureTableSize = 4 + lookupIndexCount * 2;
+        const int lookupListOffset = featureTableOffset + featureTableSize;
+        const int totalSize = lookupListOffset + 2;
+
+        final Uint8List bytes = Uint8List(totalSize);
+        final ByteData v = ByteData.sublistView(bytes);
+
+        v.setUint16(0, 1, Endian.big);
+        v.setUint16(2, 0, Endian.big);
+        v.setUint16(4, scriptListOffset, Endian.big);
+        v.setUint16(6, featureListOffset, Endian.big);
+        v.setUint16(8, lookupListOffset, Endian.big);
+
+        v.setUint16(scriptListOffset, 0, Endian.big);
+
+        v.setUint16(featureListOffset, featureCount, Endian.big);
+        for (int i = 0; i < featureCount; i++) {
+          final int recordOffset = featureListOffset + 2 + i * 6;
+          bytes[recordOffset] = 0x6b;
+          bytes[recordOffset + 1] = 0x65;
+          bytes[recordOffset + 2] = 0x72;
+          bytes[recordOffset + 3] = 0x6e;
+          v.setUint16(
+            recordOffset + 4,
+            featureTableOffset - featureListOffset,
+            Endian.big,
+          );
+        }
+
+        v.setUint16(featureTableOffset, 0, Endian.big);
+        v.setUint16(featureTableOffset + 2, lookupIndexCount, Endian.big);
+
+        v.setUint16(lookupListOffset, 0, Endian.big);
+
+        expect(() => parseGpos(BinaryReader(bytes)), returnsNormally);
+      },
+    );
   });
 }
