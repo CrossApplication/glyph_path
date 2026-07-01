@@ -553,6 +553,13 @@ abstract class Font {
   ///
   /// Used internally by [TextLayout] for single-pass glyph resolution in the
   /// word-wrap algorithm.
+  ///
+  /// Throws [FontParseException] if GSUB ligature evaluation for [text]
+  /// exceeds [ResourceLimits.maxLigatureEvalOps] — this can occur even for a
+  /// well-formed font when combined with `text` that drives the font's
+  /// ligature rule set past the per-call evaluation budget, and is not
+  /// swallowed the way other GSUB parse failures are (see
+  /// [SECURITY.md](https://github.com/CrossApplication/glyph_path/blob/main/SECURITY.md#exception-model)).
   List<({int glyphId, String sourceText})> resolveGlyphIdsForLayout(
     String text, {
     bool ligatures = true,
@@ -573,6 +580,13 @@ abstract class Font {
   /// Useful for layout calculations such as line-width measurement before word-wrap.
   /// When [kerning] is `true` (the default), kern pair adjustments are included.
   /// When [ligatures] is `true` (the default), GSUB substitutions are applied before measuring.
+  ///
+  /// Throws [FontParseException] if GSUB ligature evaluation for [text]
+  /// exceeds [ResourceLimits.maxLigatureEvalOps] — this can occur even for a
+  /// well-formed font when combined with `text` that drives the font's
+  /// ligature rule set past the per-call evaluation budget, and is not
+  /// swallowed the way other GSUB parse failures are (see
+  /// [SECURITY.md](https://github.com/CrossApplication/glyph_path/blob/main/SECURITY.md#exception-model)).
   TextMeasurement measureText(
     String text, {
     required double fontSize,
@@ -637,7 +651,12 @@ abstract class Font {
   /// For design-unit (scale-independent) output use [generateRawGlyphPaths].
   ///
   /// Throws [FontParseException] if a composite glyph in [text] contains a
-  /// circular reference in the font binary data.
+  /// circular reference in the font binary data, or if GSUB ligature
+  /// evaluation for [text] exceeds [ResourceLimits.maxLigatureEvalOps] — the
+  /// latter can occur even for a well-formed font when combined with `text`
+  /// that drives the font's ligature rule set past the per-call evaluation
+  /// budget, and is not swallowed the way other GSUB parse failures are (see
+  /// [SECURITY.md](https://github.com/CrossApplication/glyph_path/blob/main/SECURITY.md#exception-model)).
   TextPathResult generateGlyphPaths(
     String text, {
     required double fontSize,
@@ -678,7 +697,12 @@ abstract class Font {
   /// and morphing workflows that need scale-independent shape data.
   ///
   /// Throws [FontParseException] if a composite glyph in [text] contains a
-  /// circular reference in the font binary data.
+  /// circular reference in the font binary data, or if GSUB ligature
+  /// evaluation for [text] exceeds [ResourceLimits.maxLigatureEvalOps] — the
+  /// latter can occur even for a well-formed font when combined with `text`
+  /// that drives the font's ligature rule set past the per-call evaluation
+  /// budget, and is not swallowed the way other GSUB parse failures are (see
+  /// [SECURITY.md](https://github.com/CrossApplication/glyph_path/blob/main/SECURITY.md#exception-model)).
   TextPathResult generateRawGlyphPaths(
     String text, {
     bool kerning = true,

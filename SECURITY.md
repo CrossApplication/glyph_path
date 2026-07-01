@@ -36,10 +36,16 @@ This package parses binary font data (`.ttf` / `.otf`). Treat all font bytes as 
 text-shaping API calls (`generateGlyphPaths`, `measureText`, `resolveGlyphIdsForLayout`,
 `TextLayout.layout`). Exceeding a limit tied to the font's own binary structure raises
 `FontParseException` (fatal tables) or silently disables the associated feature (non-fatal
-tables: `kern`, `GPOS`, `GSUB`). Exceeding a limit on the caller-supplied input itself
-(`maxInputTextLength`, `maxFontSize`) raises `ArgumentError` instead, since these validate
-the public API contract rather than the font data — see [Exception model](#exception-model)
-below for the full distinction:
+tables: `kern`, `GPOS`, `GSUB`) — but this Fatal/Non-Fatal split describes *parse-time*
+behavior only, i.e. what happens while `Font.parse()` reads the table itself. A small
+number of limits are instead evaluated lazily, once per text-shaping call, well after
+`Font.parse()` has already returned successfully; these always raise `FontParseException`
+to the caller of that call regardless of whether the table they belong to is otherwise
+classified Non-Fatal — see `maxLigatureEvalOps` below and
+[Exception model](#exception-model) for the one currently affected case. Exceeding a limit
+on the caller-supplied input itself (`maxInputTextLength`, `maxFontSize`) raises
+`ArgumentError` instead, since these validate the public API contract rather than the font
+data:
 
 | Limit | Value | Scope |
 |---|---|---|
@@ -70,6 +76,7 @@ below for the full distinction:
 | `maxPathCommandsPerGlyph` | 131072 | Cumulative PathCommands across all composite levels |
 | `maxCoverageRangeRecords` | 20000 | Per-call range-record scan in GSUB Coverage Format 2 |
 | `maxGsubCoverageScanSteps` | 1000000 | Cumulative GSUB ligature coverage scan cost per parse |
+| `maxGsubLigSetVisits` | 1000000 | Cumulative LigatureSet visits across all GSUB `liga` lookups/subtables per parse |
 | `maxGsubSubtablesPerLookup` | 64 | Subtables per GSUB Lookup table |
 | `maxGsubFeatureLookupRefs` | 65535 | Cumulative liga lookup-index references across the FeatureList |
 | `maxInputTextLength` | 4096 | UTF-16 code units per API call |
@@ -135,11 +142,26 @@ hundreds of millions of reads from a buffer of a few hundred kilobytes.
 
 **`GSUB`** — ligature `compCount` values of 0 (spec violation) or greater than
 `maxLigatureComponentCount` are rejected. Cumulative rule count is capped at `maxLigaRules`.
-During text shaping, the total number of ligature rule visits and component comparisons
+All limits described so far in this section are checked inside `parseGsub()` itself, so a
+violation is caught and swallowed by the Non-Fatal boundary described under
+[Exception model](#exception-model) below — `Font.parse()` succeeds and ligatures are
+simply disabled.
+
+`maxLigatureEvalOps` is different: it is *not* checked during `parseGsub()`. It is checked
+inside `Font._resolveGlyphIdsWithSource`, which runs on every call to
+`generateGlyphPaths`, `generateRawGlyphPaths`, `measureText`, `resolveGlyphIdsForLayout`,
+and `TextLayout.layout` — i.e. after `Font.parse()` has already returned successfully, once
+per text-shaping call. The total number of ligature rule visits and component comparisons
 per call is capped at `maxLigatureEvalOps` — counted once per candidate rule considered
 in addition to once per component compared, so a rule that never reaches the component
 loop (e.g. a degenerate 0-component rule) cannot evade the budget — preventing CPU
-exhaustion from fonts with large rule sets.
+exhaustion from fonts with large rule sets combined with long input strings. Because the
+check fires mid-evaluation rather than while `parseGsub()` builds the table's data
+structures, there is no Non-Fatal boundary to swallow it at: exceeding this limit raises
+`FontParseException` directly to the caller of that text-shaping call, even though GSUB
+itself is otherwise a Non-Fatal table. Applications that call these APIs with long,
+caller-supplied strings against untrusted fonts should be prepared to catch
+`FontParseException` from them, not only from `Font.parse()`.
 Lookup subtable counts are capped at `maxGsubSubtablesPerLookup`, and the cumulative
 liga lookup-index references scanned across the FeatureList are capped at
 `maxGsubFeatureLookupRefs` — both independent uint16 fields whose product would
@@ -148,6 +170,16 @@ otherwise be unbounded. Coverage Format 2 range-record scans are capped per call
 first-glyph lookups in a single parse is capped at `maxGsubCoverageScanSteps`,
 preventing the `ligSetCount × rangeCount` combination from driving billions of
 comparisons even though neither factor alone exceeds its uint16 range.
+Independently of that per-visit coverage-scan cost, the cumulative number of
+LigatureSet visits itself — across every subtable of every `liga` lookup in a
+single parse — is capped at `maxGsubLigSetVisits`. Without this cap, a
+Coverage Format 1 table (or a sparse Format 2 table) makes each visit O(1),
+so `maxGsubCoverageScanSteps` never fires; a crafted font could still reuse
+the same physical subtable and LigatureSet bytes across every offset entry to
+declare hundreds of billions of visits (the product of the number of distinct
+`liga` lookup indices, `subtableCount`, and `ligSetCount` — three
+independently uint16-bounded fields) from a binary of only a few tens of
+kilobytes.
 
 **CFF** — `_skipIndex` validates that `offSize` is in [1, 4] before reading any INDEX
 offsets. The charstring interpreter verifies that the byte position advances each
@@ -181,13 +213,20 @@ interchangeable:
 
 - **`FontParseException`** — the font's own binary data is structurally invalid: a
   missing or truncated table, an out-of-range offset, a cyclic composite glyph, or a
-  resource limit tied to the font's structure (e.g. `maxCffSubrDepth`,
-  `maxLigatureEvalOps`) being exceeded. Fatal-table parsers (`head`, `hhea`, `maxp`,
-  `cmap`, `hmtx`, `glyf`/`loca`, `CFF `) validate bounds *before* reading and raise
-  `FontParseException` directly at the point of failure, rather than depending on a
-  global handler to catch a `RangeError` after the fact — there is no such global
-  handler for fatal tables. Every `FontParseException` carries a descriptive `message`
-  and an optional `offset` pointing to the problematic byte position.
+  resource limit tied to the font's structure being exceeded. Most such limits (e.g.
+  `maxCffSubrDepth`) are checked by a Fatal-table parser (`head`, `hhea`, `maxp`, `cmap`,
+  `hmtx`, `glyf`/`loca`, `CFF `) *during* `Font.parse()`, which validates bounds before
+  reading and raises `FontParseException` directly at the point of failure rather than
+  depending on a global handler to catch a `RangeError` after the fact — there is no such
+  global handler for fatal tables. One limit, `maxLigatureEvalOps`, is checked later
+  instead: during a text-shaping call (`generateGlyphPaths`, `generateRawGlyphPaths`,
+  `measureText`, `resolveGlyphIdsForLayout`, or `TextLayout.layout`), not during
+  `Font.parse()` — see the `GSUB` entry under [Per-table bounds checks](#per-table-bounds-checks)
+  above. It still raises `FontParseException`, but to the caller of that later call rather
+  than to the caller of `Font.parse()`, even though GSUB itself is a Non-Fatal table for
+  every other kind of failure. Every `FontParseException` carries a descriptive `message`
+  and an optional `offset` pointing to the problematic byte position (`offset` is `null`
+  for the `maxLigatureEvalOps` case, since it is not tied to a specific byte).
 - **`ArgumentError`** — the *caller* violated the public API's own contract, independent
   of the font's contents: `maxGlyphCacheSize`/`maxShapeCacheSize` ≤ 0 passed to
   `Font.parse`, `text` longer than `maxInputTextLength`, or `fontSize` non-finite,
@@ -197,7 +236,13 @@ interchangeable:
 
 Non-fatal table failures (`kern`, `GPOS`, `GSUB`, `OS/2`) are swallowed silently at the
 point each table is parsed: both `FontParseException` and `RangeError` are caught locally
-(the `GPOS` and `GSUB` parsers additionally catch `ArgumentError` as defensive
-best-effort), the associated feature is disabled, and parsing continues. Callers have no
+(the `GPOS` and `GSUB` parsers additionally catch internal `ArgumentError`s raised while
+parsing the table's own bytes, as defensive best-effort — unrelated to the public-API-boundary
+`ArgumentError` described above, which is never caught or converted), the associated
+feature is disabled, and parsing continues. Callers have no
 direct notification when these tables are rejected; a malformed font will simply produce
 output without kerning or ligature substitution.
+
+The one exception is `maxLigatureEvalOps` (see above): because it fires during a
+text-shaping call rather than while `GSUB` is parsed, it is not covered by this swallow —
+`FontParseException` propagates out of that call normally.

@@ -111,11 +111,18 @@ void main() {
 ```
 
 `Font.parse()` throws `FontParseException` for malformed input or exceeded resource limits.
-Always wrap it in a try-catch when processing fonts from untrusted sources:
+Always wrap it in a try-catch when processing fonts from untrusted sources — and note that
+`generateGlyphPaths`, `measureText`, `resolveGlyphIdsForLayout`, and `TextLayout.layout` can
+also throw `FontParseException`, even for otherwise ordinary-length text, if the font's GSUB
+ligature table is crafted to exceed the per-call evaluation budget
+(`ResourceLimits.maxLigatureEvalOps`). Wrap those calls too whenever the font itself is not
+fully trusted:
 
 ```dart
 try {
   final font = Font.parse(untrustedBytes);
+  final result = font.generateGlyphPaths('Hello Dart', fontSize: 48.0);
+  print('generated ${result.glyphs.length} glyphs');
 } on FontParseException catch (e) {
   print('Font rejected: ${e.message}');
 }
@@ -343,7 +350,7 @@ For **glyph morphing**, interpolate in font coordinates (before any scale or fli
 
 | Type | Description |
 |---|---|
-| `Font` | Parses a `Uint8List` font (`.ttf`/`.otf`) via `Font.parse()`. Exposes `generateGlyphPaths()`, `generateRawGlyphPaths()`, `measureText()`, `metrics`, and `lineGap`. |
+| `Font` | Parses a `Uint8List` font (`.ttf`/`.otf`) via `Font.parse()`. Exposes `generateGlyphPaths()`, `generateRawGlyphPaths()`, `measureText()`, `resolveGlyphIdsForLayout()`, `metrics`, and `lineGap`. |
 | `FontMetrics` | Typographic values (`unitsPerEm`, `ascender`, `descender`) in design units; from `Font.metrics`. |
 | `TextMeasurement` | Result of `measureText()` — `width`, `ascent`, and `descent` in scaled pixels. |
 | `TextLayout` | Multi-line layout engine; wraps a `Font` and exposes `layout()` with word-wrap and alignment. |
@@ -358,7 +365,7 @@ For **glyph morphing**, interpolate in font coordinates (before any scale or fli
 | `TextLayoutResult` | Output of `TextLayout.layout()` — `lines` and `totalHeight`. |
 | `TextLineResult` | One rendered line — `commands`, `baselineY`, `lineWidth`, `glyphs`, and `alignmentOffset`. |
 | `PathCommand` | Sealed base class; subtypes: `MoveTo`, `LineTo`, `QuadTo`, `CubicTo`, `ClosePath`. |
-| `FontParseException` | Thrown by `Font.parse()` and `generateGlyphPaths()` for malformed input or exceeded limits. |
+| `FontParseException` | Thrown by `Font.parse()` for malformed input or exceeded limits, and by `generateGlyphPaths()`/`measureText()`/`resolveGlyphIdsForLayout()`/`TextLayout.layout()` if GSUB ligature evaluation exceeds its per-call budget. |
 | `ResourceLimits` | Abstract class of `static const` hard caps on all parsing operations. |
 | `SvgExporter` | Extension on `TextPathResult`; `toSvgPathData()` returns an SVG `d` string. |
 | `PdfContentStreamExporter` | Extension on `TextPathResult`; `toPdfContentStream()` returns PDF path operators. |

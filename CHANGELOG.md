@@ -2,8 +2,7 @@
 
 All notable changes to this project will be documented in this file.
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [1.0.0]
 
@@ -15,7 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **CFF `hhcurveto`/`vvcurveto`** — multi-group sequences with a leading delta value are correctly rendered
 - **cmap format 4 & 12** — Unicode character-to-glyph mapping with priority-based subtable selection
 - **OS/2 table parsing** — typographic metrics (`sTypoAscender`, `sTypoDescender`, `sTypoLineGap`) resolved from the `USE_TYPO_METRICS` flag when set, falling back to `hhea` values; exposed as `Font.ascender`, `Font.descender`, and `Font.lineGap`
-- **`advanceWidthForGlyph` out-of-range fallback** — glyph IDs beyond `numberOfHMetrics` fall back to the `.notdef` advance width per the OpenType spec
+- **`advanceWidthForGlyph` out-of-range fallback** — glyph IDs beyond `numberOfHMetrics`, and negative glyph IDs, fall back to the `.notdef` advance width per the OpenType spec instead of throwing `RangeError`
 - **GSUB ligature set isolation** — each glyph's ligature rule set is independently allocated, preventing cross-glyph interference
 - **GPOS PairPos Format 2 `cellSize = 0`** — subtables where both value formats are empty are correctly skipped
 
@@ -76,7 +75,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `maxKernPairs` (65535), `maxGposPairs` (65535), `maxGposMatrixCells` (65535), `maxGposFeatureLookupRefs` (65535) — kern and GPOS pair/feature data
   - `maxCoverageGlyphs` (65535), `maxClassDefEntries` (65535) — GPOS Coverage/ClassDef expansion
   - `maxLigaRules` (10000), `maxLigatureComponentCount` (16), `maxLigatureEvalOps` (1000000) — GSUB ligature table size and per-call evaluation budget
-  - `maxCoverageRangeRecords` (20000), `maxGsubCoverageScanSteps` (1000000), `maxGsubSubtablesPerLookup` (64), `maxGsubFeatureLookupRefs` (65535) — GSUB coverage-scan and lookup/feature-reference budgets
+  - `maxCoverageRangeRecords` (20000), `maxGsubCoverageScanSteps` (1000000), `maxGsubLigSetVisits` (1000000), `maxGsubSubtablesPerLookup` (64), `maxGsubFeatureLookupRefs` (65535) — GSUB coverage-scan, LigatureSet-visit, and lookup/feature-reference budgets
   - `maxCffSubrDepth` (10), `maxCffTotalSubrCalls` (10000), `maxCffStackDepth` (513), `maxCffStemCount` (96), `maxCffOutputCommands` (32768) — CFF Type 2 subroutine nesting/fanout, operand stack, and output size
   - `maxInputTextLength` (4096 UTF-16 code units), `maxFontSize` (1e6) — public API argument validation; both throw `ArgumentError` before any parsing or glyph-resolution work begins
 - **Composite glyph cycle detection** — `Font` detects circular component references during composite glyph resolution and throws `FontParseException`; previously a crafted font could cause infinite recursion
@@ -84,10 +83,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **cmap format 12 DoS guard** — group count bounded by `maxCmapGroups` before allocation; cumulative code-point span bounded by `maxCmapFormat12Span` (prevents CPU exhaustion from overlapping groups); total character map entries bounded by `maxGlyphs`
 - **CFF INDEX validation** — `offSize` validated to be in [1, 4] before reading any INDEX data; offsets using the invalid 1-based encoding are rejected
 - **CFF FDSelect Format 3 sentinel** — range boundaries are validated for strict monotonic order; a non-monotonic sentinel triggers `FontParseException`
+- **CFF FDSelect Format 0 bounds check** — the per-glyph FD-index byte count is validated against the remaining buffer before reading, raising `FontParseException` directly instead of a raw `RangeError`
 - **CFF charstring interpreter** — multi-byte number encodings (byte 28, byte 255, bytes 247–254) checked for sufficient remaining bytes; byte position verified to advance each iteration (stalled iteration → `FontParseException`); subroutine call depth capped at `maxCffSubrDepth`; operand stack depth capped at `maxCffStackDepth`
 - **GPOS Non-Fatal boundary** — all GPOS parse errors are caught and swallowed; GPOS kerning is silently disabled on malformed data rather than aborting font load
-- **GSUB Non-Fatal boundary** — GSUB parse failures disable ligatures without propagating to the caller; `FontParseException`, `RangeError`, and `ArgumentError` are all caught (mirrors the GPOS Non-Fatal boundary)
+- **GSUB Non-Fatal boundary** — GSUB parse failures disable ligatures without propagating to the caller; `FontParseException`, `RangeError`, and internal `ArgumentError`s raised while parsing the table's own bytes are all caught (mirrors the GPOS Non-Fatal boundary) — unrelated to the public-API-boundary `ArgumentError` (see the `FontParseException` entry above), which is never caught or converted. This covers every limit checked inside `parseGsub()` itself; `maxLigatureEvalOps` is checked later, once per text-shaping call, and its `FontParseException` is not swallowed — see [SECURITY.md](SECURITY.md#exception-model)
+- **GSUB LigatureSet-visit budget** — cumulative LigatureSet visits across all `liga` lookups/subtables in a single parse are bounded by `maxGsubLigSetVisits`, independent of `maxGsubCoverageScanSteps`; without it, a Coverage Format 1 table makes each visit O(1), so a font of only a few tens of kilobytes could reuse one physical subtable across every offset entry to declare hundreds of billions of visits
 - **kern table bounds** — at least 4 bytes required before reading the table header; each subtable requires at least 6 bytes; subtables with `length < 6` are rejected; cumulative pair count bounded by `maxKernPairs`
+- **kern Apple-format header detection** — a table version of `0x00010000` (Apple's Fixed-point kern version, laid out as uint32 version + uint32 nTables) is detected explicitly and treated as unsupported (no kerning), rather than relying on the incidental fact that reinterpreting its header as the Microsoft/OpenType uint16+uint16 layout happens to yield `nTables = 0`
 - **loca offset validation** — every offset is checked to fall within the `glyf` table's byte range; descending offsets (negative glyph size) are rejected
 - **glyf SimpleGlyph flag consistency** — flag array length and on-curve point consistency validated during outline parsing
 - **Dependency audit** — `cacherine 2.4.0` and its transitive dependency `synchronized 3.4.0+1` have no known advisories as of 2026-06-24; see [SECURITY.md](SECURITY.md)

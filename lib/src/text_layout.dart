@@ -136,6 +136,13 @@ class TextLayout {
   /// When [normalizeToCubic] is `true` (the default), all [QuadTo] commands
   /// are converted to [CubicTo] in both [TextLineResult.glyphs] and
   /// [TextLineResult.commands].
+  ///
+  /// Throws [FontParseException] if GSUB ligature evaluation for any line of
+  /// [text] exceeds [ResourceLimits.maxLigatureEvalOps] — this can occur even
+  /// for a well-formed font when combined with `text` that drives the font's
+  /// ligature rule set past the per-call evaluation budget, and is not
+  /// swallowed the way other GSUB parse failures are (see
+  /// [SECURITY.md](https://github.com/CrossApplication/glyph_path/blob/main/SECURITY.md#exception-model)).
   TextLayoutResult layout(
     String text, {
     required double fontSize,
