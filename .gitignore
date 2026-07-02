@@ -1,0 +1,31 @@
+# Dart / Pub
+.dart_tool/
+.packages
+build/
+pubspec.lock
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# Generated dart doc output (not committed)
+doc/api/
+
+# macOS
+.DS_Store
+
+# Generated output files
+*.pdf
+example/*.svg
+example/*.json
+coverage/
+
+# Project-specific
+CLAUDE.md
+.claude/
+openspec/
+
+# Fuzz crash corpus — CI archives these as Artifacts; commit only minimized
+# reproducers to test/fixtures/crashes/ if a bug warrants a regression test.
+/test/fuzz/corpus/

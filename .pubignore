@@ -1,0 +1,9 @@
+test/
+doc/
+example/fonts/
+example/flutter_demo/
+example/06_flutter_canvas.dart
+example/04_multiline_alignment.svg
+example/06_json_export.json
+openspec/
+CLAUDE.md
