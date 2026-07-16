@@ -1,4 +1,3 @@
-/// Extension that converts a [TextPathResult] to a Flutter `dart:ui` [ui.Path].
 import 'dart:ui' as ui;
 
 import '../path_commands.dart';

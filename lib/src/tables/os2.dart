@@ -1,4 +1,6 @@
 /// Parser for the OpenType `OS/2` table (vertical metrics subset).
+library;
+
 import '../binary_reader.dart';
 
 /// Parsed vertical metric fields from the OpenType `OS/2` table.

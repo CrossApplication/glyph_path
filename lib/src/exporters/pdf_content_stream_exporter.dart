@@ -1,4 +1,3 @@
-/// Extension that converts a [TextPathResult] to a PDF content stream path string.
 import '../path_commands.dart';
 import 'fmt_coord.dart';
 

@@ -1,4 +1,6 @@
 /// Parser for the OpenType/TrueType `kern` table (format 0).
+library;
+
 import '../binary_reader.dart';
 import '../font_header.dart';
 import '../resource_limits.dart';

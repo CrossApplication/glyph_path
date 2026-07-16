@@ -1,4 +1,6 @@
 /// Multi-line text layout engine for the glyph_path package.
+library;
+
 import 'package:meta/meta.dart';
 
 import 'font_parser.dart';

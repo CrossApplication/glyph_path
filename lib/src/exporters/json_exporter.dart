@@ -1,4 +1,3 @@
-/// Extension that converts a [TextPathResult] to a JSON-encodable list of maps.
 import '../path_commands.dart';
 
 /// Exports a [TextPathResult] as a JSON-encodable list of path command maps.

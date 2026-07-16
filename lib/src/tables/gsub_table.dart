@@ -2,6 +2,8 @@
 ///
 /// Only Lookup Type 4 (Ligature Substitution) is supported.
 /// Lookups are filtered to those referenced by the `liga` (Standard Ligatures) feature.
+library;
+
 import '../binary_reader.dart';
 import '../font_header.dart';
 import '../resource_limits.dart';
