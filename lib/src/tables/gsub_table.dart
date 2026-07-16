@@ -80,8 +80,9 @@ GsubTable? parseGsub(BinaryReader reader) {
     reader,
     featureListOffset,
   );
-  if (ligaIndices.isEmpty)
+  if (ligaIndices.isEmpty) {
     return const GsubTable(ligaLookupIndices: <int>[], lookups: <GsubLookup>[]);
+  }
 
   final List<GsubLookup> lookups = _parseLookupList(
     reader,
