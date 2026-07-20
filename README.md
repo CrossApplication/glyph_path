@@ -299,8 +299,11 @@ final String json = const JsonEncoder.withIndent('  ')
 All path commands use the **font coordinate system**: Y increases upward, baseline at `Y = 0`.
 Glyph outlines span from the descender line (negative Y) to the ascender line (positive Y).
 
-To render in Y-down environments (e.g. HTML canvas), apply a flip at render time using
-`Contour.flipY()` or `PathCommandListTransform.flipY()`.
+To render in Y-down environments (e.g. HTML canvas), either flip the data before rendering —
+via `PathCommandListTransform.flipY()` on a raw command list, or `Contour.flipY()` when working
+with `Contour` objects so that `winding` and `signedArea` stay consistent with the flipped
+coordinates — or apply an equivalent transform in the renderer itself (e.g. a canvas
+`scale(1, -1)`, as shown for SVG above).
 
 For **glyph morphing**, interpolate in font coordinates (before any scale or flip), then apply
 `scale(1, -1)` once at render time. This avoids re-inverting normals between keyframes:
