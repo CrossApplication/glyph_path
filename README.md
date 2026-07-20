@@ -67,7 +67,7 @@ Or add to `pubspec.yaml` manually:
 
 ```yaml
 dependencies:
-  glyph_path: ^1.0.0
+  glyph_path: ^2.0.0
 ```
 
 ## Usage
