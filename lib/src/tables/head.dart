@@ -1,4 +1,6 @@
 /// Parser for the OpenType `head` (Font Header) table.
+library;
+
 import '../binary_reader.dart';
 import '../font_header.dart';
 

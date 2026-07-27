@@ -1,4 +1,6 @@
 /// High-level font parser that converts TrueType/OpenType font bytes into path commands.
+library;
+
 import 'dart:math' as math;
 import 'dart:typed_data';
 
