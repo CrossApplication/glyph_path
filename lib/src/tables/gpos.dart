@@ -1,4 +1,6 @@
 /// Parser for the OpenType `GPOS` table, extracting PairPos (LookupType 2) kerning.
+library;
+
 import '../binary_reader.dart';
 import '../font_header.dart';
 import '../resource_limits.dart';

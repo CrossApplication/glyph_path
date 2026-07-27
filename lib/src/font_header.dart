@@ -1,4 +1,6 @@
 /// OpenType/TrueType font offset table and table directory parsing.
+library;
+
 import 'binary_reader.dart';
 
 /// Thrown when font binary data is malformed or an unsupported format is encountered.

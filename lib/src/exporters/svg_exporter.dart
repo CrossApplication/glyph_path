@@ -1,4 +1,3 @@
-/// Extension that converts a [TextPathResult] to an SVG path data string.
 import '../path_commands.dart';
 import 'fmt_coord.dart';
 

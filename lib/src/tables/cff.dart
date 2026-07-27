@@ -1,4 +1,6 @@
 /// Parser for the OpenType `CFF ` (Compact Font Format) table and Type 2 charstring interpreter.
+library;
+
 import 'dart:typed_data';
 
 import '../binary_reader.dart';
