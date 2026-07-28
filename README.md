@@ -49,7 +49,6 @@ vector path commands — no Flutter, no native code, no external dependencies.
 - SVG path data — `toSvgPathData()` emits an SVG `d` attribute string
 - PDF content stream — `toPdfContentStream()` emits PDF path operators (PDF 1.7 §8.5.2)
 - JSON — `toJson()` serialises all commands to `List<Map<String, dynamic>>`
-- Flutter `ui.Path` — `toUiPath()` via conditional export; Pure Dart stub included
 
 **Safety**
 - `ResourceLimits` — hard caps on table count, glyph count, cmap entries, kern pairs,
@@ -68,7 +67,7 @@ Or add to `pubspec.yaml` manually:
 
 ```yaml
 dependencies:
-  glyph_path: ^1.0.0
+  glyph_path: ^2.0.0
 ```
 
 ## Usage
@@ -293,37 +292,6 @@ final String json = const JsonEncoder.withIndent('  ')
 // [{ "type": "MoveTo", "x": 0.0, "y": 0.0 }, …]
 ```
 
-#### Flutter (`dart:ui`)
-
-Add `glyph_path` to your Flutter project's `pubspec.yaml`, then use `toUiPath()` to
-draw directly on a `Canvas`:
-
-```dart
-import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show rootBundle;
-import 'package:glyph_path/glyph_path.dart';
-
-class GlyphPainter extends CustomPainter {
-  const GlyphPainter({required this.result});
-  final TextPathResult result;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    // Flip Y: font coordinates grow upward, Canvas grows downward.
-    canvas.translate(0, size.height);
-    canvas.scale(1, -1);
-    canvas.drawPath(result.toUiPath(), Paint()..color = Colors.black);
-  }
-
-  @override
-  bool shouldRepaint(GlyphPainter old) => old.result != result;
-}
-```
-
-See [`example/06_flutter_canvas.dart`](example/06_flutter_canvas.dart) for a complete
-`StatefulWidget` + `FutureBuilder` integration example.
-
-
 ## API Reference
 
 ### Coordinate system
@@ -331,13 +299,11 @@ See [`example/06_flutter_canvas.dart`](example/06_flutter_canvas.dart) for a com
 All path commands use the **font coordinate system**: Y increases upward, baseline at `Y = 0`.
 Glyph outlines span from the descender line (negative Y) to the ascender line (positive Y).
 
-To render in Y-down environments (Flutter Canvas, SVG, HTML canvas), apply a flip at render time:
-
-```dart
-canvas.translate(offsetX, offsetY + ascenderHeight);
-canvas.scale(1, -1);
-canvas.drawPath(result.toUiPath(), paint);
-```
+To render in Y-down environments (e.g. HTML canvas), either flip the data before rendering —
+via `PathCommandListTransform.flipY()` on a raw command list, or `Contour.flipY()` when working
+with `Contour` objects so that `winding` and `signedArea` stay consistent with the flipped
+coordinates — or apply an equivalent transform in the renderer itself (e.g. a canvas
+`scale(1, -1)`, as shown for SVG above).
 
 For **glyph morphing**, interpolate in font coordinates (before any scale or flip), then apply
 `scale(1, -1)` once at render time. This avoids re-inverting normals between keyframes:
@@ -430,8 +396,8 @@ used in compliance with its license terms.
 
 ## Examples
 
-The [`example/`](example/) directory contains runnable examples (01–05 via `dart run`;
-06 requires a Flutter project). Each requires a font file path as a command-line argument.
+The [`example/`](example/) directory contains runnable examples (via `dart run`).
+Each requires a font file path as a command-line argument.
 Free fonts are available at [Google Fonts](https://fonts.google.com) and [Noto Fonts](https://notofonts.github.io).
 
 | File | Run command | Description |
@@ -441,7 +407,6 @@ Free fonts are available at [Google Fonts](https://fonts.google.com) and [Noto F
 | [`03_pdf_content_stream.dart`](example/03_pdf_content_stream.dart) | `dart run example/03_pdf_content_stream.dart path/to/font.ttf` | PDF operator export via `toPdfContentStream()` |
 | [`04_multiline_layout.dart`](example/04_multiline_layout.dart) | `dart run example/04_multiline_layout.dart path/to/font.ttf` | Multi-line layout with left / center / right alignment |
 | [`05_json_export.dart`](example/05_json_export.dart) | `dart run example/05_json_export.dart path/to/font.ttf` | Serialising path commands to JSON via `toJson()` |
-| [`06_flutter_canvas.dart`](example/06_flutter_canvas.dart) | *(copy into a Flutter project)* | Flutter `CustomPainter` integration using `toUiPath()` |
 
 ## Contributing
 

@@ -1,7 +1,7 @@
 name: glyph_path
 description: >-
   A pure Dart OpenType/TrueType parser and text-to-path converter.
-version: 1.0.0
+version: 2.0.0
 repository: https://github.com/CrossApplication/glyph_path
 issue_tracker: https://github.com/CrossApplication/glyph_path/issues
 

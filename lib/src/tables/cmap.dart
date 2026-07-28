@@ -1,4 +1,6 @@
 /// Parser for the OpenType `cmap` format 4 and format 12 character-to-glyph mapping subtables.
+library;
+
 import 'dart:math' show min;
 
 import 'package:meta/meta.dart';

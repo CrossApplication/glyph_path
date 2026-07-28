@@ -1,4 +1,5 @@
 /// Core path command types and result structure for text-to-path conversion.
+library;
 
 /// Orientation of a closed contour outline, computed in font coordinate space (Y-axis up).
 ///

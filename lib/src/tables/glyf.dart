@@ -1,4 +1,6 @@
 /// Parser for the OpenType `glyf` (Glyph Data) table.
+library;
+
 import '../binary_reader.dart';
 import '../font_header.dart';
 import '../resource_limits.dart';

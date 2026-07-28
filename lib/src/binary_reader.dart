@@ -1,4 +1,6 @@
 /// Sequential big-endian binary reader backed by a [Uint8List].
+library;
+
 import 'dart:typed_data';
 
 /// Reads primitive integer types from a byte buffer in big-endian order.

@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.0]
+
+### Breaking
+
+- **Removed `toUiPath()` and the `dart:ui` exporter** — `lib/src/exporters/ui_path_exporter.dart`, its stub, and the conditional export from `glyph_path.dart` are gone. pana cannot resolve `dart:ui` in its pure-Dart analysis environment, which zeroed out the Platform support, Pass static analysis, and Compatible with dependency constraint lower bounds pub.dev scores. Flutter `ui.Path` conversion will move to a separate `glyph_path_flutter` package.
+
 ## [1.0.0]
 
 ### Added
