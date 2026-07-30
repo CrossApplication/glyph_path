@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.1]
+
+### Changed
+
+- **`SECURITY.md` moved to `.github/`** — previously at the package root, it was not excluded from the published archive, so it shipped to pub.dev consumers. Dot-directories are excluded from the pub package by default, so this also removes it from published output without an explicit `.pubignore` entry.
+- **Removed an unauthorized SLA sentence from `SECURITY.md`** — "We aim to acknowledge reports within 5 business days and publish a fix within 30 days." was never an agreed-upon commitment and has been deleted.
+- Linked the now-published [`glyph_path_flutter`](https://pub.dev/packages/glyph_path_flutter) package from the README — the Flutter `ui.Path` conversion split out in 2.0.0.
+
 ## [2.0.0]
 
 ### Breaking
@@ -70,7 +78,7 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 - **`Font.parse()` preflight** — validates the sfnt magic bytes and all required tables (`head`, `hhea`, `maxp`, `cmap`, `hmtx`) before any further parsing; unsupported sfnt versions are rejected immediately
 - **`BinaryReader.slice()`** — every table parser receives a reader scoped to the table's declared byte range, making cross-table reads structurally impossible
-- **`FontParseException`** — structural errors encountered while parsing the font binary itself (missing/truncated tables, out-of-range offsets, malformed structures) are raised as a single typed exception with a descriptive message and optional byte offset. This is distinct from invalid *caller* input (oversized `text`, non-finite/out-of-range `fontSize`, non-positive cache sizes), which raises `ArgumentError` directly and is never converted to `FontParseException` — see [SECURITY.md](SECURITY.md#exception-model) for the full distinction
+- **`FontParseException`** — structural errors encountered while parsing the font binary itself (missing/truncated tables, out-of-range offsets, malformed structures) are raised as a single typed exception with a descriptive message and optional byte offset. This is distinct from invalid *caller* input (oversized `text`, non-finite/out-of-range `fontSize`, non-positive cache sizes), which raises `ArgumentError` directly and is never converted to `FontParseException` — see [SECURITY.md](https://github.com/CrossApplication/glyph_path/blob/main/.github/SECURITY.md#exception-model) for the full distinction
 - **`ResourceLimits`** — abstract class of `static const` hard caps enforced throughout parsing and text shaping:
   - `maxTables` (64), `maxGlyphs` (65535)
   - `maxCompositeDepth` (8), `maxCompositeComponents` (64) — composite glyph nesting and component count
@@ -92,13 +100,13 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - **CFF FDSelect Format 0 bounds check** — the per-glyph FD-index byte count is validated against the remaining buffer before reading, raising `FontParseException` directly instead of a raw `RangeError`
 - **CFF charstring interpreter** — multi-byte number encodings (byte 28, byte 255, bytes 247–254) checked for sufficient remaining bytes; byte position verified to advance each iteration (stalled iteration → `FontParseException`); subroutine call depth capped at `maxCffSubrDepth`; operand stack depth capped at `maxCffStackDepth`
 - **GPOS Non-Fatal boundary** — all GPOS parse errors are caught and swallowed; GPOS kerning is silently disabled on malformed data rather than aborting font load
-- **GSUB Non-Fatal boundary** — GSUB parse failures disable ligatures without propagating to the caller; `FontParseException`, `RangeError`, and internal `ArgumentError`s raised while parsing the table's own bytes are all caught (mirrors the GPOS Non-Fatal boundary) — unrelated to the public-API-boundary `ArgumentError` (see the `FontParseException` entry above), which is never caught or converted. This covers every limit checked inside `parseGsub()` itself; `maxLigatureEvalOps` is checked later, once per text-shaping call, and its `FontParseException` is not swallowed — see [SECURITY.md](SECURITY.md#exception-model)
+- **GSUB Non-Fatal boundary** — GSUB parse failures disable ligatures without propagating to the caller; `FontParseException`, `RangeError`, and internal `ArgumentError`s raised while parsing the table's own bytes are all caught (mirrors the GPOS Non-Fatal boundary) — unrelated to the public-API-boundary `ArgumentError` (see the `FontParseException` entry above), which is never caught or converted. This covers every limit checked inside `parseGsub()` itself; `maxLigatureEvalOps` is checked later, once per text-shaping call, and its `FontParseException` is not swallowed — see [SECURITY.md](https://github.com/CrossApplication/glyph_path/blob/main/.github/SECURITY.md#exception-model)
 - **GSUB LigatureSet-visit budget** — cumulative LigatureSet visits across all `liga` lookups/subtables in a single parse are bounded by `maxGsubLigSetVisits`, independent of `maxGsubCoverageScanSteps`; without it, a Coverage Format 1 table makes each visit O(1), so a font of only a few tens of kilobytes could reuse one physical subtable across every offset entry to declare hundreds of billions of visits
 - **kern table bounds** — at least 4 bytes required before reading the table header; each subtable requires at least 6 bytes; subtables with `length < 6` are rejected; cumulative pair count bounded by `maxKernPairs`
 - **kern Apple-format header detection** — a table version of `0x00010000` (Apple's Fixed-point kern version, laid out as uint32 version + uint32 nTables) is detected explicitly and treated as unsupported (no kerning), rather than relying on the incidental fact that reinterpreting its header as the Microsoft/OpenType uint16+uint16 layout happens to yield `nTables = 0`
 - **loca offset validation** — every offset is checked to fall within the `glyf` table's byte range; descending offsets (negative glyph size) are rejected
 - **glyf SimpleGlyph flag consistency** — flag array length and on-curve point consistency validated during outline parsing
-- **Dependency audit** — `cacherine 2.4.0` and its transitive dependency `synchronized 3.4.0+1` have no known advisories as of 2026-06-24; see [SECURITY.md](SECURITY.md)
+- **Dependency audit** — `cacherine 2.4.0` and its transitive dependency `synchronized 3.4.0+1` have no known advisories as of 2026-06-24; see [SECURITY.md](https://github.com/CrossApplication/glyph_path/blob/main/.github/SECURITY.md)
 - **`SECURITY.md`** added — vulnerability reporting instructions and full dependency audit record
 
 [1.0.0]: https://github.com/CrossApplication/glyph_path/releases/tag/v1.0.0

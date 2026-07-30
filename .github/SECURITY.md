@@ -11,7 +11,7 @@
 Please report security vulnerabilities by opening a **private** GitHub Security Advisory at:
 <https://github.com/CrossApplication/glyph_path/security/advisories/new>
 
-Do **not** open a public issue for security vulnerabilities. We aim to acknowledge reports within 5 business days and publish a fix within 30 days.
+Do **not** open a public issue for security vulnerabilities.
 
 ## Dependency Audit
 

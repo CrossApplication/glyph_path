@@ -7,6 +7,10 @@ vector path commands — no Flutter, no native code, no external dependencies.
 [![Dart SDK](https://img.shields.io/badge/dart-%3E%3D3.8.0-blue.svg)](https://dart.dev)
 [![CI](https://github.com/CrossApplication/glyph_path/actions/workflows/ci.yml/badge.svg)](https://github.com/CrossApplication/glyph_path/actions/workflows/ci.yml)
 
+> Need to render output on a Flutter `Canvas`? See
+> [`glyph_path_flutter`](https://pub.dev/packages/glyph_path_flutter), which
+> converts a `TextPathResult` into a `dart:ui` `Path`.
+
 ## Preview
 
 | Basic Latin | Kerning & Ligatures |
@@ -67,7 +71,7 @@ Or add to `pubspec.yaml` manually:
 
 ```yaml
 dependencies:
-  glyph_path: ^2.0.0
+  glyph_path: ^2.0.1
 ```
 
 ## Usage
@@ -342,7 +346,7 @@ For **glyph morphing**, interpolate in font coordinates (before any scale or fli
 `Font.parse()` validates the sfnt magic bytes and all required table headers before any
 further parsing. Font-structure parse errors are unified to `FontParseException`; invalid
 public API arguments (oversized text, out-of-range font size, non-positive cache sizes)
-raise `ArgumentError` instead — see [SECURITY.md](SECURITY.md#exception-model) for the
+raise `ArgumentError` instead — see [SECURITY.md](https://github.com/CrossApplication/glyph_path/blob/main/.github/SECURITY.md#exception-model) for the
 full distinction.
 
 `ResourceLimits` enforces hard caps during both font parsing and text-shaping API calls:
@@ -358,7 +362,7 @@ full distinction.
 Each table parser receives a `BinaryReader.slice()` scoped to the table's declared byte
 range, making cross-table reads structurally impossible.
 
-For full details on parser-level bounds checks, see [SECURITY.md](SECURITY.md).
+For full details on parser-level bounds checks, see [SECURITY.md](https://github.com/CrossApplication/glyph_path/blob/main/.github/SECURITY.md).
 
 ### Reporting vulnerabilities
 
