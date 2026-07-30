@@ -8,7 +8,7 @@ vector path commands — no Flutter, no native code, no external dependencies.
 [![CI](https://github.com/CrossApplication/glyph_path/actions/workflows/ci.yml/badge.svg)](https://github.com/CrossApplication/glyph_path/actions/workflows/ci.yml)
 
 > Need to render output on a Flutter `Canvas`? See
-> [`glyph_path_flutter`](https://github.com/CrossApplication/glyph_path_flutter), which
+> [`glyph_path_flutter`](https://pub.dev/packages/glyph_path_flutter), which
 > converts a `TextPathResult` into a `dart:ui` `Path`.
 
 ## Preview

@@ -10,7 +10,7 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 - **`SECURITY.md` moved to `.github/`** — previously at the package root, it was not excluded from the published archive, so it shipped to pub.dev consumers. Dot-directories are excluded from the pub package by default, so this also removes it from published output without an explicit `.pubignore` entry.
 - **Removed an unauthorized SLA sentence from `SECURITY.md`** — "We aim to acknowledge reports within 5 business days and publish a fix within 30 days." was never an agreed-upon commitment and has been deleted.
-- Linked the now-public [`glyph_path_flutter`](https://github.com/CrossApplication/glyph_path_flutter) package from the README — the Flutter `ui.Path` conversion split out in 2.0.0.
+- Linked the now-published [`glyph_path_flutter`](https://pub.dev/packages/glyph_path_flutter) package from the README — the Flutter `ui.Path` conversion split out in 2.0.0.
 
 ## [2.0.0]
 
