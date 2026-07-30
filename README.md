@@ -346,7 +346,7 @@ For **glyph morphing**, interpolate in font coordinates (before any scale or fli
 `Font.parse()` validates the sfnt magic bytes and all required table headers before any
 further parsing. Font-structure parse errors are unified to `FontParseException`; invalid
 public API arguments (oversized text, out-of-range font size, non-positive cache sizes)
-raise `ArgumentError` instead — see [SECURITY.md](.github/SECURITY.md#exception-model) for the
+raise `ArgumentError` instead — see [SECURITY.md](https://github.com/CrossApplication/glyph_path/blob/main/.github/SECURITY.md#exception-model) for the
 full distinction.
 
 `ResourceLimits` enforces hard caps during both font parsing and text-shaping API calls:
@@ -362,7 +362,7 @@ full distinction.
 Each table parser receives a `BinaryReader.slice()` scoped to the table's declared byte
 range, making cross-table reads structurally impossible.
 
-For full details on parser-level bounds checks, see [SECURITY.md](.github/SECURITY.md).
+For full details on parser-level bounds checks, see [SECURITY.md](https://github.com/CrossApplication/glyph_path/blob/main/.github/SECURITY.md).
 
 ### Reporting vulnerabilities
 
